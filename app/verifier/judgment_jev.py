@@ -40,33 +40,52 @@ def distribution(values, keys):
     return result
 
 
-def parse_reply(raw):
+def applicable_questions(state):
+    keys = {"success", "hand_hold"}
+    if state.get("baseline") == "FAIL":
+        keys.update(("fault", "severity"))
+        if state.get("system") == "Linux":
+            keys.add("newcomer")
+    return {key: question for key, question in QUESTIONS.items() if key in keys}
+
+
+def parse_reply(raw, questions=QUESTIONS):
     envelope = json.loads(raw)
     answers = envelope["answers"]
     model = envelope["model"]
     if not isinstance(model, str) or not re.fullmatch(r"jev-[a-zA-Z0-9._-]{1,60}", model):
         raise ValueError("Invalid Jev model identifier")
-    if set(answers) != set(QUESTIONS) or any(answers[k]["type"] != q["type"] for k, q in QUESTIONS.items()):
+    if set(answers) != set(questions) or any(answers[k]["type"] != q["type"] for k, q in questions.items()):
         raise ValueError("Incomplete typed judgments")
-    fault = answers["fault"]
-    probs = distribution(fault["probabilities"], FAULTS)
-    if fault["choice"] not in probs or probs[fault["choice"]] < max(probs.values()):
-        raise ValueError("Invalid fault selection")
-    severity = answers["severity"]
-    score = number(severity["score"], upper=len(LEVELS) - 1)
-    levels = distribution(severity["probabilities"], [str(i) for i in range(len(LEVELS))])
-    judgments = {
-        "fault": {"choice": fault["choice"], "probabilities": probs},
-        "severity": {"score": score + 1, "probabilities": {str(i + 1): levels[str(i)] for i in range(len(LEVELS))}},
-    }
-    for key in ("success", "hand_hold", "newcomer"):
-        judgments[key] = {"p_yes": number(answers[key]["noul"])}
-    return model, judgments
+    judgments = {}
+    for key in answers:
+        answer = answers[key]
+        if answer["type"] == "choice":
+            probs = distribution(answer["probabilities"], FAULTS)
+            if answer["choice"] not in probs or probs[answer["choice"]] < max(probs.values()):
+                raise ValueError("Invalid fault selection")
+            judgments[key] = {"choice": answer["choice"], "probabilities": probs, "confidence": number(answer["confidence"])}
+        elif answer["type"] == "score":
+            score = number(answer["score"], upper=len(LEVELS) - 1)
+            legend = {str(i): name for i, name in enumerate(LEVELS)}
+            levels = distribution(answer["probabilities"], legend)
+            if answer["legend"] != legend or not math.isclose(score, sum(int(i) * p for i, p in levels.items()), abs_tol=0.02):
+                raise ValueError("Severity rubric or weighted score mismatch")
+            judgments[key] = {"score": score + 1, "confidence": number(answer["confidence"]),
+                              "probabilities": {str(int(i) + 1): p for i, p in levels.items()}}
+        else:
+            judgments[key] = {"p_yes": number(answer["noul"])}
+    usage = {key: envelope["usage"][key] for key in ("input_tokens", "output_tokens")}
+    if any(type(value) is not int or value < 0 for value in usage.values()):
+        raise ValueError("Invalid Jev token counts")
+    return model, judgments, usage
 
 
 def assess(state, api_key):
-    body = {"state": state, "model": MODEL, "questions": QUESTIONS}
-    result = {"requested_model": MODEL, "input_sha256": hashlib.sha256(encode(body).encode()).hexdigest()}
+    questions = applicable_questions(state)
+    body = {"state": state, "model": MODEL, "questions": questions}
+    result = {"requested_model": MODEL, "input_sha256": hashlib.sha256(encode(body).encode()).hexdigest(),
+              "questions": list(questions)}
     started = time.monotonic()
     try:
         with httpx.Client(timeout=httpx.Timeout(15, connect=4), trust_env=False, follow_redirects=False) as client:
@@ -76,14 +95,16 @@ def assess(state, api_key):
                 response.raise_for_status()
                 if response.headers.get("content-encoding", "identity").lower() != "identity":
                     raise ValueError("Unexpected content encoding")
+                if not 0 <= int(response.headers.get("content-length", 0)) <= 65536:
+                    raise ValueError("Oversized Jev reply")
                 raw = bytearray()
-                for chunk in response.iter_bytes():
+                for chunk in response.iter_bytes(chunk_size=8192):
                     if len(raw) + len(chunk) > 65536 or time.monotonic() - started > 20:
                         raise ValueError("Oversized or late Jev reply")
                     raw.extend(chunk)
         result["response_sha256"] = hashlib.sha256(raw).hexdigest()
-        model, judgments = parse_reply(raw)
-        result.update(status="ACCEPTED", model=model, answers=judgments)
+        model, judgments, usage = parse_reply(raw, questions)
+        result.update(status="ACCEPTED", model=model, answers=judgments, usage=usage)
     except httpx.TimeoutException:
         result["status"] = "TIMEOUT"
     except httpx.HTTPError:

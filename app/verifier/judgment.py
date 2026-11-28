@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS jev_assessments (
     result TEXT
 );
 """
-POLICY_VERSION = "jev-fixture-v1"
+POLICY_VERSION = "jev-fixture-v2"
 THRESHOLDS = {"docs": 0.85, "docs_review": 0.50, "newcomer": 0.80, "upstream": 0.50, "success": 0.90, "hand_hold": 0.80}
 
 
@@ -57,7 +57,7 @@ def observed_state(plan, proof):
         "signal": signal, "baseline": baseline, "exit_nonzero": step.get("exit_code", 0) != 0,
         "reproduced": reproduced, "comparable": comparable,
         "final_observation": "numeric output" if observed.get("stdout") in ("42\n", "21\n") else "no numeric output",
-        "oracle": oracle,
+        "oracle": oracle, "has_deterministic_oracle": True,
     }
 
 
@@ -67,15 +67,16 @@ def assess_policy(state, answers):
               "human_step": "UNSCORED", "rule_hypothesis": "MISSING_PREREQUISITE" if state["signal"] == "BUNDLED_SDK_MISSING" else "UNKNOWN"}
     if answers:
         result["human_step"] = "REVIEW_CANDIDATE" if answers["hand_hold"]["p_yes"] >= THRESHOLDS["hand_hold"] else "BELOW_THRESHOLD"
-        if oracle == "UNAVAILABLE" and answers["success"]["p_yes"] >= THRESHOLDS["success"]:
+        if (oracle == "UNAVAILABLE" and state.get("has_deterministic_oracle") is False
+                and state.get("final_observation") == "numeric output" and answers["success"]["p_yes"] >= THRESHOLDS["success"]):
             result["success"] = "JUDGED_OBSERVATION"
     if state["baseline"] == "PASS":
         result["attribution"] = "NO_BASELINE_FAILURE"
     elif (state["signal"] == "UPSTREAM_OR_NETWORK" or
-          (state["signal"] == "POSSIBLE_NETWORK_FAILURE" and answers and
+          (state["signal"] == "POSSIBLE_NETWORK_FAILURE" and answers and "fault" in answers and
            answers["fault"]["probabilities"]["UPSTREAM_OR_NETWORK"] >= THRESHOLDS["upstream"])):
         result.update(attribution="INCONCLUSIVE", retry_after_seconds=600)
-    elif answers:
+    elif answers and "fault" in answers:
         fault = answers["fault"]
         selected = fault["choice"]
         probability = fault["probabilities"][selected]
@@ -83,7 +84,7 @@ def assess_policy(state, answers):
             result["attribution"] = "NEEDS_REVIEW"
         elif selected.startswith("DOCS_") and probability >= THRESHOLDS["docs_review"]:
             result["attribution"] = "NEEDS_REVIEW" if state["reproduced"] else "SEEN_ONCE"
-            if (probability >= THRESHOLDS["docs"] and answers["newcomer"]["p_yes"] >= THRESHOLDS["newcomer"]
+            if (probability >= THRESHOLDS["docs"] and "newcomer" in answers and answers["newcomer"]["p_yes"] >= THRESHOLDS["newcomer"]
                     and state["reproduced"] and state["comparable"] and state["system"] == "Linux"):
                 result["attribution"] = "AWAITING_OWNER_REVIEW"
     return result
@@ -117,7 +118,7 @@ def judged_outcome(store, key, *, use_jev=False):
         if saved and saved["proof_sha256"] != proof_digest:
             raise JudgmentUnavailable("The stored judgment refers to different experiment evidence")
         if reserved:
-            safe_input = {k: v for k, v in state.items() if k != "oracle"}
+            safe_input = {k: v for k, v in state.items() if k not in {"oracle", "has_deterministic_oracle"}}
             call = judgment_jev.assess(safe_input, api_key)
             with db:
                 db.execute("UPDATE jev_assessments SET result=? WHERE request_id=? AND proof_sha256=? AND result IS NULL",
@@ -126,6 +127,10 @@ def judged_outcome(store, key, *, use_jev=False):
             call = json.loads(saved["result"]) if saved["result"] else {"status": "PENDING_OR_INTERRUPTED"}
         else:
             call = {"status": "NOT_CONFIGURED" if use_jev else "NOT_REQUESTED"}
+        applicable = judgment_jev.applicable_questions(state)
+        if call.get("answers"):
+            call = {**call, "answers": {k: v for k, v in call["answers"].items() if k in applicable}}
+        result["inapplicable_questions"] = sorted(set(judgment_jev.QUESTIONS) - set(applicable))
         answers = call.get("answers")
         return {**result, "source": "JEV" if answers else "UNSCORED_RULE", "provider": call,
                 "assessment": assess_policy(state, answers)}

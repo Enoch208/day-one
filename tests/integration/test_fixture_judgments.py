@@ -30,9 +30,9 @@ def assessed(tmp_path, monkeypatch):
 def provider_reply():
     probabilities = {label: 0 for label in judgment_jev.FAULTS}
     probabilities.update(DOCS_MISSING_STEP=0.85, UNKNOWN=0.15)
-    return {"model": "jev-1.14.0", "answers": {
-        "fault": {"type": "choice", "choice": "DOCS_MISSING_STEP", "probabilities": probabilities},
-        "severity": {"type": "score", "score": 3.25, "probabilities": {"0": 0, "1": 0, "2": 0, "3": 0.75, "4": 0.25}},
+    return {"model": "jev-1.14.0", "usage": {"input_tokens": 320, "output_tokens": 65}, "answers": {
+        "fault": {"type": "choice", "choice": "DOCS_MISSING_STEP", "probabilities": probabilities, "confidence": 0.7},
+        "severity": {"type": "score", "score": 3.25, "confidence": 0.5, "legend": {str(i): s for i, s in enumerate(judgment_jev.LEVELS)}, "probabilities": {"0": 0, "1": 0, "2": 0, "3": 0.75, "4": 0.25}},
         "newcomer": {"type": "noul", "noul": 0.8}, "success": {"type": "noul", "noul": 0.91},
         "hand_hold": {"type": "noul", "noul": 0.8},
     }}
@@ -61,12 +61,14 @@ def test_opt_in_sends_bounded_facts_once_and_keeps_final_oracle(assessed, monkey
         assert request.method == "POST" and str(request.url) == "https://api.typesafe.ai/v1/systemone"
         assert request.headers["Authorization"] == "Bearer test-key"
         body = json.loads(request.content)
-        assert set(body["questions"]) == {"fault", "newcomer", "severity", "success", "hand_hold"}
+        assert set(body["questions"]) == set(judgment_jev.applicable_questions(body["state"]))
         assert body["state"]["signal"] == "BUNDLED_SDK_MISSING" and body["state"]["reproduced"]
         assert not any(item in request.content for item in [b"test-key", b"42", b"sqlite", b"oracle", b"trial"])
         entered.set()
         assert leave.wait(5)
-        return httpx.Response(200, json=provider_reply())
+        envelope = provider_reply()
+        envelope["answers"] = {key: envelope["answers"][key] for key in body["questions"]}
+        return httpx.Response(200, json=envelope)
 
     monkeypatch.setattr(httpx.HTTPTransport, "handle_request", reply)
     with ThreadPoolExecutor() as pool:
@@ -113,7 +115,7 @@ def test_jev_adapter_abstains_on_bad_reply(monkeypatch, mode, status):
         return httpx.Response(200, content=json.dumps(envelope).encode())
 
     monkeypatch.setattr(httpx.HTTPTransport, "handle_request", mock)
-    receipt = judgment_jev.assess({"target": "owned-calculator"}, "test")
+    receipt = judgment_jev.assess({"target": "owned-calculator", "baseline": "FAIL", "system": "Linux"}, "test")
     assert receipt["status"] == status and "answers" not in receipt
     assert "provider detail" not in str(receipt)
 
@@ -129,7 +131,7 @@ def test_jev_adapter_abstains_on_bad_reply(monkeypatch, mode, status):
     (0.85, 0.80, True, True, "Darwin", "NEEDS_REVIEW"),
 ])
 def test_fault_candidate_requires_all_thresholds_and_evidence(docs, newcomer, reproduced, matched, system, expected):
-    _, answers = judgment_jev.parse_reply(json.dumps(provider_reply()))
+    _, answers, _ = judgment_jev.parse_reply(json.dumps(provider_reply()))
     answers["fault"]["probabilities"]["DOCS_MISSING_STEP"] = docs
     answers["newcomer"]["p_yes"] = newcomer
     state = {"baseline": "FAIL", "signal": "BUNDLED_SDK_MISSING", "reproduced": reproduced,
@@ -139,9 +141,10 @@ def test_fault_candidate_requires_all_thresholds_and_evidence(docs, newcomer, re
 
 
 def test_network_evidence_and_judged_success_never_certify():
-    _, answers = judgment_jev.parse_reply(json.dumps(provider_reply()))
+    _, answers, _ = judgment_jev.parse_reply(json.dumps(provider_reply()))
     state = {"baseline": "ERROR", "signal": "POSSIBLE_NETWORK_FAILURE", "reproduced": False,
-             "comparable": False, "system": "Linux", "oracle": "UNAVAILABLE"}
+             "comparable": False, "system": "Linux", "oracle": "UNAVAILABLE",
+             "has_deterministic_oracle": False, "final_observation": "numeric output"}
     answers["fault"] = {"choice": "UPSTREAM_OR_NETWORK", "probabilities": {"UPSTREAM_OR_NETWORK": 0.5}}
     answers["success"]["p_yes"] = 0.9
     assert judgment.assess_policy(state, answers)["success"] == "JUDGED_OBSERVATION"
@@ -152,3 +155,70 @@ def test_network_evidence_and_judged_success_never_certify():
     assert below["success"] == "UNDETERMINED" and below["human_step"] == "BELOW_THRESHOLD"
     state["signal"] = "UPSTREAM_OR_NETWORK"
     assert judgment.assess_policy(state, None)["attribution"] == "INCONCLUSIVE"
+
+
+@pytest.mark.parametrize(("system", "baseline", "expected"), [
+    ("Darwin", "FAIL", {"fault", "severity", "success", "hand_hold"}),
+    ("unknown", "FAIL", {"fault", "severity", "success", "hand_hold"}),
+    ("Linux", "FAIL", set(judgment_jev.QUESTIONS)),
+    ("Linux", "PASS", {"success", "hand_hold"}),
+    ("Darwin", "ERROR", {"success", "hand_hold"}),
+])
+def test_questions_match_observed_failure_and_actual_platform(monkeypatch, system, baseline, expected):
+    def gateway(transport, request):
+        payload = json.loads(request.content)
+        assert set(payload["questions"]) == expected
+        assert payload["state"]["system"] == system
+        if system != "Linux":
+            assert b"Linux" not in request.content
+        envelope = provider_reply()
+        envelope["answers"] = {key: envelope["answers"][key] for key in expected}
+        return httpx.Response(200, json=envelope)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", gateway)
+    result = judgment_jev.assess({"system": system, "baseline": baseline}, "test-key")
+    assert result["status"] == "ACCEPTED" and set(result["answers"]) == expected
+    assert result["usage"]["input_tokens"] == 320
+
+
+@pytest.mark.parametrize("field", ["severity_legend", "weighted_score", "confidence", "usage"])
+def test_rejects_malformed_labels_confidence_or_token_counts(field):
+    envelope = provider_reply()
+    if field == "severity_legend":
+        envelope["answers"]["severity"]["legend"]["0"] = "wrong meaning"
+    elif field == "weighted_score":
+        envelope["answers"]["severity"]["score"] = 0.0
+    elif field == "confidence":
+        envelope["answers"]["fault"]["confidence"] = 1.1
+    else:
+        envelope["usage"]["input_tokens"] = True
+    with pytest.raises(ValueError):
+        judgment_jev.parse_reply(json.dumps(envelope))
+
+
+def test_judgment_cannot_recover_an_unobserved_calculator_result():
+    _, answers, _ = judgment_jev.parse_reply(json.dumps(provider_reply()))
+    _, answers_without_fault, _ = judgment_jev.parse_reply(json.dumps({
+        **provider_reply(), "answers": {k: provider_reply()["answers"][k] for k in ("success", "hand_hold")}
+    }), judgment_jev.applicable_questions({"baseline": "ERROR", "system": "Darwin"}))
+    state = {"oracle": "UNAVAILABLE", "signal": "UNKNOWN", "baseline": "ERROR", "system": "Darwin",
+             "has_deterministic_oracle": True, "final_observation": "numeric output"}
+    assert judgment.assess_policy(state, answers_without_fault)["success"] == "UNDETERMINED"
+    state.update(has_deterministic_oracle=False, final_observation="no numeric output", reproduced=False, comparable=False)
+    assert judgment.assess_policy(state, answers)["success"] == "UNDETERMINED"
+
+
+@pytest.mark.parametrize("mode", ["chunked", "compressed"])
+def test_jev_bounds_stream_even_without_length_and_refuses_compression(monkeypatch, mode):
+    class Data(httpx.SyncByteStream):
+        def __iter__(self):
+            for _ in range(3):
+                yield b" " * 32768
+
+    def gateway(transport, req):
+        headers = {"Content-Encoding": "gzip"} if mode == "compressed" else {}
+        return httpx.Response(200, stream=Data(), headers=headers)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", gateway)
+    result = judgment_jev.assess({"system": "Darwin", "baseline": "FAIL"}, "test-key")
+    assert result["status"] == "INVALID_REPLY" and "answers" not in result

@@ -23,6 +23,7 @@ def read_arm(db, key):
         return arm, None, None
     proof, plan = json.loads(row["receipt"]), json.loads(row["plan"])
     if proof.get("repair_mode") != "fly-ollama":
+        arm["outcome"] = "FIXTURE_RULE"
         arm["exclusions"].append("Fixture-rule experiments cannot enter a model pair")
         return arm, row["owner"], None
     arms, call = proof.get("arms", {}), proof.get("connector", {})
@@ -73,9 +74,9 @@ def read_arm(db, key):
                 "oracle_sha256": revision(plan["oracle"]), "profile": plan["profile"], "runner": manifests[0] if manifests else None,
                 "connector": configuration, "implementation": impl}
     arm["controls_sha256"] = revision(controls)
-    if arm["decision"] == "stop":
+    if call.get("outcome") == "accepted" and arm["decision"] == "stop":
         arm["outcome"] = "ABSTAINED"
-    elif arm["decision"] == "insert_before":
+    elif call.get("outcome") == "accepted" and arm["decision"] == "insert_before":
         arm["outcome"] = "PROPOSED_PATCH"
     return arm, row["owner"], controls
 
