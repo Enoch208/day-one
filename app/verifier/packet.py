@@ -1,6 +1,8 @@
 import difflib
 import hashlib
 import json
+import os
+import re
 import subprocess
 from contextlib import closing
 from pathlib import Path
@@ -81,19 +83,50 @@ def repaired_verdict(original, patched, arms):
     return "VERIFIED_REPAIR" if approved and comparable else "CONDITIONAL_REPAIR"
 
 
+def implementation_commit(root, file_hashes):
+    git_dir = root / ".git"
+    if git_dir.exists() and not git_dir.is_symlink():
+        try:
+            result = subprocess.run(
+                ["git", "--git-dir", str(git_dir), "rev-parse", "--verify", "HEAD^{commit}"],
+                cwd=root, env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+                capture_output=True, text=True, timeout=2, check=True,
+            )
+            commit = result.stdout.strip()
+            return commit if re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", commit) else None
+        except (OSError, subprocess.SubprocessError):
+            return None
+    try:
+        stamp = root / ".mentor-manifest.sha256"
+        manifest = root / "manifest.json"
+        if stamp.is_symlink() or manifest.is_symlink():
+            return None
+        raw = manifest.read_bytes()
+        if stamp.read_text().strip() != hashlib.sha256(raw).hexdigest():
+            return None
+        data = json.loads(raw)
+        files = data["files"]
+        if (data["format"] != "day-one-mentor-source-v1" or not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", data["commit"])
+                or not file_hashes.items() <= files.items() or data["dependencies"]["sha256"] != files["uv.lock"]):
+            return None
+        for name, expected in files.items():
+            path = root / name
+            if not path.is_relative_to(root) or path.resolve() != path or not path.is_file():
+                return None
+            with path.open("rb") as source:
+                if hashlib.file_digest(source, "sha256").hexdigest() != expected:
+                    return None
+        return data["commit"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
+        return None
+
+
 def implementation():
     root = Path(__file__).resolve().parents[2]
-    try:
-        result = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, timeout=2)
-        commit = result.stdout.strip() if result.returncode == 0 else None
-    except (OSError, subprocess.TimeoutExpired):
-        commit = None
     paths = ("app/orchestrator/fixture.py", "app/verifier/experiment.py", "app/verifier/packet.py",
              "app/verifier/replay.py", "app/connectors/ollama.py")
-    return {
-        "checkout_commit": commit,
-        "file_sha256": {path: hashlib.sha256((root / path).read_bytes()).hexdigest() for path in paths},
-    }
+    hashes = {path: hashlib.sha256((root / path).read_bytes()).hexdigest() for path in paths}
+    return {"checkout_commit": implementation_commit(root, hashes), "file_sha256": hashes}
 
 
 def source_snapshot(plan):

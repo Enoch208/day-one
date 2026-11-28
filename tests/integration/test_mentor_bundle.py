@@ -1,0 +1,153 @@
+import hashlib
+import io
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tarfile
+import time
+import tomllib
+from pathlib import Path
+
+import httpx
+import pytest
+
+from app.verifier import packet
+from scripts import mentor_bundle
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def git(repo, *args):
+    return subprocess.run(["git", "-C", str(repo), "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                           "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_release_only_reads_allowlisted_regular_commit_blobs(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q")
+    for name in mentor_bundle.RELEASE_FILES:
+        dest = repo / name
+        dest.parent.mkdir(exist_ok=True, parents=True)
+        shutil.copyfile(ROOT / name, dest)
+    hidden = ["private/demo.db", ".env", ".sprite/token", "tests/test_sample.py", "app/api/accidental_key.py"]
+    for name in hidden:
+        item = repo / name
+        item.parent.mkdir(exist_ok=True, parents=True)
+        item.write_text("private-sentinel")
+    git(repo, "add", "--all")
+    git(repo, "commit", "-qm", "Release")
+    commit = git(repo, "rev-parse", "HEAD")
+    (repo / "app/main.py").write_text("working-tree-sentinel")
+    (repo / "notes.md").write_text("untracked-sentinel")
+    path = tmp_path / "release.tar"
+    first = mentor_bundle.save(repo, path)
+    assert first == mentor_bundle.save(repo, path)
+    data = path.read_bytes()
+    assert first["commit"] == commit and first["sha256"] == hashlib.sha256(data).hexdigest()
+    assert not any(value in data for value in [b"private-sentinel", b"working-tree-sentinel", b"untracked-sentinel"])
+    with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+        assert set(archive.getnames()) == set(mentor_bundle.RELEASE_FILES) | {"manifest.json"}
+        assert all(member.isfile() and member.mtime == 0 for member in archive)
+        manifest = json.load(archive.extractfile("manifest.json"))
+        assert manifest["commit"] == commit
+        assert manifest["files"] == {name: hashlib.sha256(archive.extractfile(name).read()).hexdigest()
+                                     for name in mentor_bundle.RELEASE_FILES}
+        lock = tomllib.loads(archive.extractfile("uv.lock").read().decode())
+        assert manifest["dependencies"]["sha256"] == manifest["files"]["uv.lock"]
+        assert manifest["dependencies"]["locked_packages"] == sorted(f"{p['name']}=={p['version']}" for p in lock["package"])
+    path.write_bytes(b"existing")
+    with pytest.raises(ValueError, match="different contents"):
+        mentor_bundle.save(repo, path)
+    assert path.read_bytes() == b"existing"
+    (repo / "app/main.py").unlink()
+    (repo / "app/main.py").symlink_to(repo / ".env")
+    git(repo, "add", "app/main.py")
+    git(repo, "commit", "-qm", "Broken release")
+    with pytest.raises(ValueError, match="regular"):
+        mentor_bundle.archive(repo)
+
+
+def test_extracted_release_boots_in_its_own_locked_environment(tmp_path):
+    receipt = mentor_bundle.save(ROOT, tmp_path / "mentor.tar")
+    release = tmp_path / "release"
+    with tarfile.open(receipt["path"]) as bundle:
+        bundle.extractall(release, filter="data")
+    env = {k: os.environ[k] for k in ["PATH", "HOME", "UV_CACHE_DIR", "XDG_CACHE_HOME", "TMPDIR"] if k in os.environ}
+    sync = subprocess.run(["uv", "sync", "--locked", "--offline", "--no-dev", "--python", sys.executable],
+                          cwd=release, env=env, capture_output=True, text=True, timeout=60)
+    assert sync.returncode == 0, sync.stderr
+    python = release / ".venv" / "bin" / "python"
+    check_code = "import app.main, importlib.util\nprint(app.main.__file__)\nassert importlib.util.find_spec('pytest') is None"
+    check = subprocess.run([python, "-c", check_code],
+                           cwd=release, env=env, check=True, text=True, capture_output=True, timeout=10)
+    assert Path(check.stdout.strip()).resolve() == release / "app/main.py"
+    with socket.socket() as port:
+        port.bind(("127.0.0.1", 0))
+        port.listen()
+        origin = f"http://127.0.0.1:{port.getsockname()[1]}"
+        env.update(DAY_ONE_DB=str(tmp_path / "state" / "mentor.db"), DAY_ONE_ORIGIN=origin)
+        with subprocess.Popen([python, "-m", "uvicorn", "app.main:app", "--fd", str(port.fileno())],
+                              cwd=release, env=env, pass_fds=(port.fileno(),),
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True) as service:
+            try:
+                with httpx.Client(base_url=origin, trust_env=False, timeout=2, headers={"Origin": origin}) as client:
+                    deadline = time.monotonic() + 10
+                    while time.monotonic() < deadline:
+                        if service.poll() is not None:
+                            pytest.fail(service.stderr.read())
+                        try:
+                            assert client.get("/health", timeout=.5).json() == {"status": "ok"}
+                            break
+                        except httpx.TransportError:
+                            time.sleep(.05)
+                    else:
+                        pytest.fail("Extracted Mentor did not become healthy")
+                    assert "Day One" in client.get("/").raise_for_status().text
+                    assert client.get("/static/site.css").status_code == 200
+                    schema = client.get("/openapi.json").raise_for_status().json()
+                    assert "/api/session" in schema["paths"]
+                    if (release / "app/api/url_watch.py").is_file():
+                        assert "post" in schema["paths"]["/api/url-watch"]
+                        assert "post" in schema["paths"]["/api/url-watch/{watch_id}/wake"]
+                    assert "Owner sign-in" in client.get("/app").raise_for_status().text
+                    owner = subprocess.run([python, "-m", "app.auth", "release-check"], cwd=release, env=env,
+                                           check=True, text=True, capture_output=True, timeout=10)
+                    login = client.post("/api/session", headers={"Authorization": "Bearer " + owner.stdout.strip()})
+                    assert login.status_code == 204
+                    client.headers["Cookie"] = login.headers["set-cookie"].split(";", 1)[0]
+                    assert "Preparation queue" in client.get("/app").raise_for_status().text
+                    assert "Pinecone" in client.get("/app/targets").raise_for_status().text
+            finally:
+                service.terminate()
+                service.wait(timeout=5)
+
+
+def test_packet_provenance_uses_verified_release_instead_of_enclosing_repo(tmp_path, monkeypatch):
+    outer = tmp_path / "unrelated"
+    outer.mkdir()
+    git(outer, "init", "-q")
+    git(outer, "commit", "--allow-empty", "-qm", "Other project")
+    release = outer / "installed"
+    meta = mentor_bundle.save(ROOT, tmp_path / "release.tar")
+    with tarfile.open(meta["path"]) as bundle:
+        bundle.extractall(release, filter="data")
+        verified_manifest = bundle.extractfile("manifest.json").read()
+    monkeypatch.setenv("GIT_DIR", str(outer / ".git"))
+    assert packet.implementation()["checkout_commit"] == meta["commit"]
+    monkeypatch.setattr(packet, "__file__", str(release / "app/verifier/packet.py"))
+    assert packet.implementation()["checkout_commit"] is None
+    stamp = release / ".mentor-manifest.sha256"
+    stamp.write_text(hashlib.sha256(verified_manifest).hexdigest() + "\n")
+    assert packet.implementation()["checkout_commit"] == meta["commit"]
+    core = release / "app/orchestrator/fixture.py"
+    original = core.read_bytes()
+    core.write_bytes(original + b"\n")
+    assert packet.implementation()["checkout_commit"] is None
+    core.write_bytes(original)
+    manifest = release / "manifest.json"
+    manifest.write_bytes(verified_manifest.replace(meta["commit"].encode(), b"1" * len(meta["commit"]), 1))
+    assert packet.implementation()["checkout_commit"] is None
