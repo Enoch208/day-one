@@ -233,3 +233,81 @@ async def test_experiment_through_handoff(service, guide, verdict):
         assert ready["receipt"]["revision"] == arms.get("B", arms["A"])["revision"]
         assert (await http.get(f"/api/handoffs/{key}/starter")).status_code == 200
         assert (await http.get(path)).json() == baseline
+
+
+@pytest.mark.anyio
+async def test_native_connector_through_handoff(service, monkeypatch):
+    monkeypatch.setenv("DAY_ONE_OLLAMA_CONNECTION_ID", "conn-demo")
+    monkeypatch.setenv("DAY_ONE_OLLAMA_MODEL", "example-model")
+    calls = []
+
+    def reply(transport, request):
+        calls.append(request)
+        assert str(request.url) == "https://api.sprites.dev/v1/gateway/ollama/conn-demo/v1/chat/completions"
+        assert "Authorization" not in request.headers
+        body = json.loads(request.content)
+        assert body["model"] == "example-model" and body["stream"] is False
+        assert "42" not in str(body) and "stdout" not in str(body)
+        action = {"action": "insert_before", "anchor": "calculate", "step": "install-sdk"}
+        return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(action)}}]})
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", reply)
+    async with client() as http:
+        await login(http, service, "native-owner")
+        approved = await approve(http, "incomplete")
+        new = await http.post("/api/requests", json={"revision": approved, "idempotency_key": "native"})
+        path = "/api/requests/" + new.json()["request_id"]
+        assert (await http.post(path + "/run")).json()["state"] == "FAILED"
+        consent = {"allow_fixture_install": True, "repair_mode": "fly-ollama"}
+        outcomes = await asyncio.gather(*(http.post(path + "/experiment", json=consent) for _ in range(2)))
+        first, second = (response.json() for response in outcomes)
+        assert first == second and len(calls) == 1
+        assert first["proposal"]["source"] == "fly-ollama"
+        assert first["connector"]["http_status"] == 200 and first["connector"]["model"] == "example-model"
+        assert first["verdict"] == "VERIFIED_REPAIR"
+        assert first["arms"]["B"]["steps"][-1]["stdout"] == "42\n"
+        assert (await http.post(path + "/handoff")).json()["state"] == "READY"
+        assert (await http.post(path + "/experiment", json={"allow_fixture_install": True})).status_code == 409
+
+
+@pytest.mark.anyio
+async def test_native_configuration_and_interrupted_dispatch(service, monkeypatch):
+    monkeypatch.delenv("DAY_ONE_OLLAMA_CONNECTION_ID", raising=False)
+    async with client() as http:
+        await login(http, service, "owner")
+        approved = await approve(http, "incomplete")
+        new = await http.post("/api/requests", json={"revision": approved, "idempotency_key": "crash"})
+        key = new.json()["request_id"]
+        path = f"/api/requests/{key}"
+        await http.post(path + "/run")
+        consent = {"allow_fixture_install": True, "repair_mode": "fly-ollama"}
+        missing = await http.post(path + "/experiment", json=consent)
+        assert missing.status_code == 409 and "CONNECTION_ID" in missing.json()["detail"]
+        with closing(service.connect()) as db, db:
+            db.execute("INSERT INTO connector_dispatches VALUES (?, CURRENT_TIMESTAMP)", (key,))
+        for mode in ["fly-ollama", "fixture"]:
+            denied = await http.post(path + "/experiment", json={**consent, "repair_mode": mode})
+            assert denied.status_code == 409 and "Previous connector dispatch" in denied.json()["detail"]
+
+
+@pytest.mark.anyio
+async def test_qualification_command_reuses_owner_request(service, monkeypatch):
+    from app.qualify_connector import qualify
+
+    monkeypatch.setenv("DAY_ONE_OLLAMA_CONNECTION_ID", "adapter-check")
+    monkeypatch.setenv("DAY_ONE_OLLAMA_MODEL", "test-model")
+    calls = []
+
+    def gateway(transport, request):
+        calls.append(request)
+        return httpx.Response(403)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", gateway)
+    credential = service.create_owner("qualification")
+    async with client() as http:
+        first = await qualify(http, credential, "qualification-1")
+        again = await qualify(http, credential, "qualification-1")
+        assert first == again and len(calls) == 1
+        assert first["experiment"]["connector"]["http_status"] == 403
+        assert first["experiment"]["verdict"] == "INCONCLUSIVE"
+        assert (await http.get("/api/requests/" + first["request_id"])).status_code == 401

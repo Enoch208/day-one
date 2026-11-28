@@ -178,8 +178,9 @@ def download_starter(key: OwnedRequest, db: DB):
 class ExperimentConsent(BaseModel):
     model_config = ConfigDict(extra="forbid")
     allow_fixture_install: Literal[True]
+    repair_mode: Literal["fixture", "fly-ollama"] = "fixture"
 
 
 @router.post("/requests/{request_id}/experiment")
 def experiment(body: ExperimentConsent, key: OwnedRequest, db: DB):
-    return run_experiment(db, key)
+    return run_experiment(db, key, body.repair_mode)

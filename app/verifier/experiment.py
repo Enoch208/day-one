@@ -4,10 +4,15 @@ import time
 import uuid
 from datetime import UTC, datetime
 
+from app.connectors.ollama import ConnectorConfigError, OllamaRepair
 from app.orchestrator.fixture import check_result, encode, execute, preview, revision
 from app.orchestrator.requests import RequestStore
 
 EXPERIMENT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS connector_dispatches (
+    request_id TEXT PRIMARY KEY REFERENCES owner_requests(request_id),
+    started_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS fixture_experiments (
     request_id TEXT PRIMARY KEY REFERENCES owner_requests(request_id),
     receipt TEXT NOT NULL
@@ -38,9 +43,10 @@ def observe(plan):
     }
 
 
-def compare(plan: dict) -> dict:
+def compare(plan: dict, connector: OllamaRepair | None = None, before_dispatch=None) -> dict:
     arms = {"A": observe(plan)}
     result = {
+        "repair_mode": "fly-ollama" if connector else "fixture",
         "profile": plan["profile"],
         "original_revision": revision(plan),
         "oracle": plan["oracle"],
@@ -58,9 +64,30 @@ def compare(plan: dict) -> dict:
     last = arms["A"]["steps"][-1]
     if plan["steps"] != ["calculate"] or last.get("diagnostic") != "ModuleNotFoundError: No module named 'day_one_calc'":
         return {**result, "verdict": "UNRESOLVED"}
-    patched = {**plan, "steps": ["install-sdk", "calculate"]}
+    source = "owned-calculator-rule-v1"
+    if connector is not None:
+        evidence = {
+            "target": "owned-calculator", "steps": plan["steps"], "failed_step": "calculate",
+            "observed": "The fixture SDK module could not be imported on two independent runs.",
+            "approved_operations": {"install-sdk": "Install the bundled fixture SDK", "calculate": "Run the SDK example"},
+        }
+        if before_dispatch is not None:
+            before_dispatch()
+        call = connector.propose(evidence)
+        result["connector"] = call
+        if call["outcome"] != "accepted":
+            return result
+        decision = call["decision"]
+        if decision["action"] == "stop":
+            return {**result, "verdict": "UNRESOLVED"}
+        steps = plan["steps"].copy()
+        steps.insert(steps.index(decision["anchor"]), decision["step"])
+        source = "fly-ollama"
+    else:
+        steps = ["install-sdk", "calculate"]
+    patched = {**plan, "steps": steps}
     result["proposal"] = {
-        "source": "owned-calculator-rule-v1",
+        "source": source,
         "change": "Insert install-sdk before calculate",
         "steps": patched["steps"],
         "revision": revision(patched),
@@ -74,18 +101,34 @@ def compare(plan: dict) -> dict:
     return result
 
 
-def run_experiment(store: RequestStore, key: str) -> dict:
+def run_experiment(store: RequestStore, key: str, mode: str = "fixture") -> dict:
     with store.reserve_worker() as db:
         saved = db.execute("SELECT receipt FROM fixture_experiments WHERE request_id=?", (key,)).fetchone()
         if saved:
-            return json.loads(saved["receipt"])
+            receipt = json.loads(saved["receipt"])
+            if receipt.get("repair_mode", "fixture") != mode:
+                raise ExperimentConflict("This request has a different experiment mode. Submit a fresh request.")
+            return receipt
+        if db.execute("SELECT 1 FROM connector_dispatches WHERE request_id=?", (key,)).fetchone():
+            raise ExperimentConflict("Previous connector dispatch has no final receipt. Review before submitting a fresh request.")
+        if mode not in {"fixture", "fly-ollama"}:
+            raise ExperimentConflict("Unknown experiment mode")
         request = store.report(key)
         if request["state"] not in {"PASSED", "FAILED"}:
             raise ExperimentConflict("Complete the baseline run before starting an experiment")
         plan = request["plan"]
         if revision(plan) != request["revision"] or preview(request["guide"]) != plan:
             raise ExperimentConflict("Fixture or runtime changed. Approve a new request.")
-        receipt = compare(plan)
+        try:
+            connector = OllamaRepair.configured() if mode == "fly-ollama" else None
+        except ConnectorConfigError as error:
+            raise ExperimentConflict(str(error)) from error
+
+        def reserve_call():
+            with db:
+                db.execute("INSERT INTO connector_dispatches VALUES (?,?)", (key, datetime.now(UTC).isoformat()))
+
+        receipt = compare(plan, connector, reserve_call)
         with db:
             db.execute("INSERT INTO fixture_experiments VALUES (?,?)", (key, encode(receipt)))
         return receipt
