@@ -204,19 +204,23 @@ def current_sequence(store, owner, source):
 
 
 def record(store, owner, plan, snapshot, expected_sequence):
-    target = target_key(plan["source_url"])
-    digest = revision(plan)
-    now = datetime.now(UTC).isoformat()
     with closing(store.connect()) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
-        row = head(conn, owner, target)
-        if row is not None and row["sequence"] != expected_sequence and row["digest"] != digest:
-            raise StaleReview()
-        if row is None or row["digest"] != digest:
-            row = conn.execute(
-                """INSERT INTO url_reviews(owner,target,digest,plan,source,fetched_at)
-                   VALUES (?,?,?,?,?,?) RETURNING sequence,fetched_at""", (owner, target, digest, encode(plan), snapshot.data, now)
-            ).fetchone()
+        return record_in(conn, owner, plan, snapshot, expected_sequence)
+
+
+def record_in(conn, owner, plan, snapshot, expected_sequence):
+    target = target_key(plan["source_url"])
+    digest = revision(plan)
+    row = head(conn, owner, target)
+    if row is not None and row["sequence"] != expected_sequence and row["digest"] != digest:
+        raise StaleReview()
+    if row is None or row["digest"] != digest:
+        row = conn.execute(
+            """INSERT INTO url_reviews(owner,target,digest,plan,source,fetched_at)
+               VALUES (?,?,?,?,?,?) RETURNING sequence,fetched_at""",
+            (owner, target, digest, encode(plan), snapshot.data, datetime.now(UTC).isoformat()),
+        ).fetchone()
     return {"review_id": row["sequence"], "revision": digest, "target_id": target,
             "fetched_at": row["fetched_at"], "plan": plan}
 

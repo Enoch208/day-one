@@ -86,16 +86,16 @@ class Wake(BaseModel):
     timestamp: int = Field(ge=0, le=9999999999)
 
 
-def signing_payload(watch_id, body):
-    return "\n".join((str(body.timestamp), body.event_id, "POST", f"/api/watch/{watch_id}/wake",
+def signing_payload(watch_id, body, collection="watch"):
+    return "\n".join((str(body.timestamp), body.event_id, "POST", f"/api/{collection}/{watch_id}/wake",
                       fixture.encode(body.model_dump()))).encode()
 
 
-def signature_for(watch_id, body):
+def signature_for(watch_id, body, collection="watch"):
     secret = os.environ.get("DAY_ONE_WATCH_SECRET", "").encode()
     if len(secret) < 32:
         raise WatchUnavailable("Configure the scheduler signing secret")
-    return hmac.digest(secret, signing_payload(watch_id, body), "sha256").hex()
+    return hmac.digest(secret, signing_payload(watch_id, body, collection), "sha256").hex()
 
 
 def source_digests(plan):

@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app import workspace
-from app.api import board, publication, run_control, watch
+from app.api import board, publication, run_control, url_watch, watch
 from app.api.owner import router
 from app.docs_ingestion.fetch import ReviewError
 from app.docs_ingestion.review import MissingReview, StaleReview
@@ -29,6 +29,7 @@ app.include_router(router)
 app.include_router(workspace.router)
 app.include_router(publication.router)
 app.include_router(watch.router)
+app.include_router(url_watch.router)
 app.include_router(board.router)
 app.include_router(run_control.router)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

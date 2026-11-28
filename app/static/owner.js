@@ -158,9 +158,9 @@ if (requestView) {
           return;
         }
       } else if (action === "watch") {
-        await api("/api/watch", {body: {revision: requestView.dataset.revision}});
+        await api(requestView.dataset.watchBase, {body: {revision: requestView.dataset.revision}});
       } else if (action === "pause-watch") {
-        await api("/api/watch/" + encodeURIComponent(button.dataset.watch), {method: "DELETE"});
+        await api(requestView.dataset.watchBase + "/" + encodeURIComponent(button.dataset.watch), {method: "DELETE"});
       } else if (action === "experiment") {
         await api(base + "/experiment", {body: {allow_fixture_install: true, repair_mode: "fixture"}});
       } else {

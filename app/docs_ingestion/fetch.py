@@ -21,6 +21,10 @@ class ReviewError(ValueError):
     pass
 
 
+class RedirectScopeError(ReviewError):
+    pass
+
+
 def public_host(value: str) -> str:
     try:
         host = value.rstrip(".").encode("idna").decode().lower()
@@ -93,8 +97,10 @@ async def crawl(session, url, allowed):
     rules = {}
     for _ in range(MAX_REDIRECTS + 1):
         host = urlsplit(url).hostname
-        if host not in allowed or url in chain:
-            raise ReviewError("Unreviewed redirect host or redirect loop")
+        if host not in allowed:
+            raise RedirectScopeError("Unreviewed redirect host")
+        if url in chain:
+            raise ReviewError("Documentation redirect loop")
         chain.append(url)
         if host not in rules:
             async with session.get(f"https://{host}/robots.txt", allow_redirects=False) as response:

@@ -1,0 +1,244 @@
+import hmac
+import json
+import uuid
+from contextlib import closing
+from dataclasses import dataclass
+from typing import Literal
+
+from starlette.concurrency import run_in_threadpool
+
+from app import watch
+from app.docs_ingestion import fetch, review
+from app.orchestrator import rookies
+from app.orchestrator.fixture import encode
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS url_watches (
+    id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES owners(id), target TEXT NOT NULL,
+    approval TEXT NOT NULL, generation INTEGER NOT NULL DEFAULT 1, enabled INTEGER NOT NULL DEFAULT 1,
+    UNIQUE(owner,target), FOREIGN KEY(owner,approval) REFERENCES url_approvals(owner,digest)
+);
+CREATE TABLE IF NOT EXISTS url_watch_wakes (
+    nonce TEXT PRIMARY KEY, watch_id TEXT NOT NULL REFERENCES url_watches(id), generation INTEGER NOT NULL,
+    stamp INTEGER NOT NULL, attempted INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL,
+    source_sha256 TEXT, review_id INTEGER REFERENCES url_reviews(sequence)
+);
+CREATE INDEX IF NOT EXISTS url_wakes_by_watch ON url_watch_wakes(watch_id,stamp);
+CREATE TABLE IF NOT EXISTS url_watch_alerts (
+    id INTEGER PRIMARY KEY, watch_id TEXT NOT NULL REFERENCES url_watches(id), generation INTEGER NOT NULL,
+    review_id INTEGER NOT NULL REFERENCES url_reviews(sequence), kind TEXT NOT NULL, changes TEXT NOT NULL,
+    UNIQUE(watch_id,generation,review_id,kind)
+);
+"""
+
+FETCH_LEASE = 60
+MIN_FETCH_INTERVAL = 300
+DAILY_FETCHES = 4
+OWNER_HOURLY_FETCHES = 12
+
+
+class SourceWake(watch.Wake):
+    kind: Literal["source_change"]
+
+
+@dataclass(frozen=True)
+class Refresh:
+    owner: str
+    generation: int
+    review_id: int
+    plan: dict
+    policy: dict
+
+
+def owned(conn, owner, key):
+    row = conn.execute("SELECT * FROM url_watches WHERE id=? AND owner=?", (key, owner)).fetchone()
+    if row is None:
+        raise watch.WatchMissing()
+    return row
+
+
+def subscribe(store, owner, digest):
+    with closing(store.connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        approval = review.approval_record(db, owner, digest)
+        if approval is None:
+            raise watch.WatchMissing()
+        target = approval["target"]
+        if approval["current_digest"] != digest or review.head(db, owner, target)["sequence"] != approval["sequence"]:
+            raise watch.WatchConflict("Review and approve the current URL revision before enrollment")
+        row = db.execute(
+            """INSERT INTO url_watches(id,owner,target,approval) VALUES (?,?,?,?)
+               ON CONFLICT(owner,target) DO UPDATE SET enabled=1,approval=excluded.approval,
+               generation=generation+(enabled=0 OR approval!=excluded.approval) RETURNING id,generation""",
+            (str(uuid.uuid4()), owner, target, digest),
+        ).fetchone()
+        return {"watch_id": row["id"], "revision": digest, "generation": row["generation"], "enabled": True}
+
+
+def pause(store, owner, key):
+    with closing(store.connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        owned(db, owner, key)
+        db.execute("UPDATE url_watches SET generation=generation+enabled,enabled=0 WHERE id=?", (key,))
+        return {"watch_id": key, "enabled": False}
+
+
+def status(store, owner, key, *, review_only=False):
+    with closing(store.connect()) as db:
+        db.execute("BEGIN")
+        target = owned(db, owner, key)
+        if review_only:
+            current = review.head(db, owner, target["target"])
+            return {"review_id": current["sequence"], "revision": current["digest"], "plan": json.loads(current["plan"])}
+        wakes = db.execute(
+            """SELECT nonce AS event_id,stamp,state,source_sha256,review_id FROM url_watch_wakes
+               WHERE watch_id=? ORDER BY rowid DESC LIMIT 30""", (key,),
+        )
+        alerts = db.execute(
+            """SELECT kind,review_id,changes,generation FROM url_watch_alerts WHERE watch_id=? ORDER BY id DESC LIMIT 30""",
+            (key,),
+        )
+        return {"watch_id": key, "revision": target["approval"], "enabled": bool(target["enabled"]),
+                "generation": target["generation"], "wakes": [dict(row) for row in wakes],
+                "alerts": [{**dict(row), "changes": json.loads(row["changes"])} for row in alerts]}
+
+
+def alert(db, target, review_id, kind, changes):
+    db.execute(
+        """INSERT OR IGNORE INTO url_watch_alerts(watch_id,generation,review_id,kind,changes) VALUES (?,?,?,?,?)""",
+        (target["id"], target["generation"], review_id, kind, encode(changes)),
+    )
+
+
+def current(db, target):
+    owner = target["owner"]
+    head = review.head(db, owner, target["target"])
+    approval = review.approval_record(db, owner, target["approval"])
+    if approval["sequence"] != head["sequence"] or target["approval"] != approval["current_digest"]:
+        has_alert = db.execute(
+            "SELECT 1 FROM url_watch_alerts WHERE watch_id=? AND generation=? AND review_id=?",
+            (target["id"], target["generation"], head["sequence"]),
+        ).fetchone()
+        if not has_alert:
+            alert(db, target, head["sequence"], "review_superseded", [])
+        return None
+    return Refresh(owner, target["generation"], head["sequence"],
+                   json.loads(head["plan"]), json.loads(approval["policy"]))
+
+
+def receipt(db, key, body, state, source_sha256=None, review_id=None):
+    db.execute(
+        "UPDATE url_watch_wakes SET state=?,source_sha256=?,review_id=? WHERE nonce=?",
+        (state, source_sha256, review_id, body.event_id),
+    )
+    return {"watch_id": key, "kind": body.kind, "event_id": body.event_id, "state": state,
+            "source_sha256": source_sha256, "review_id": review_id}
+
+
+def reserve(store, key, body, signature):
+    if not hmac.compare_digest(watch.signature_for(key, body, "url-watch").encode(), signature.encode()):
+        raise watch.InvalidSignature()
+    with closing(store.connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        now = rookies.now()
+        stamp = int(now.timestamp())
+        if abs(stamp - body.timestamp) > 300:
+            raise watch.InvalidSignature()
+        target = db.execute("SELECT * FROM url_watches WHERE id=?", (key,)).fetchone()
+        if target is None:
+            raise watch.WatchMissing()
+        if db.execute("SELECT 1 FROM url_watch_wakes WHERE nonce=?", (body.event_id,)).fetchone():
+            raise watch.WatchConflict("Scheduler nonce already consumed")
+        accepted = db.execute(
+            "SELECT count(*) FROM url_watch_wakes WHERE watch_id=? AND stamp>?", (key, stamp - 3600),
+        ).fetchone()[0]
+        if accepted >= watch.HOURLY_WAKES:
+            raise watch.WatchConflict("Hourly documentation wake limit reached")
+        db.execute(
+            "INSERT INTO url_watch_wakes(nonce,watch_id,generation,stamp,state) VALUES (?,?,?,?,?)",
+            (body.event_id, key, target["generation"], stamp, "RECEIVED"),
+        )
+        db.execute(
+            "UPDATE url_watch_wakes SET state='INTERRUPTED' WHERE watch_id=? AND state='FETCHING' AND stamp<=?",
+            (key, stamp - FETCH_LEASE),
+        )
+        if not target["enabled"]:
+            return receipt(db, key, body, "PAUSED")
+        refresh = current(db, target)
+        if refresh is None:
+            head = review.head(db, target["owner"], target["target"])
+            return receipt(db, key, body, "AWAITING_APPROVAL", review_id=head["sequence"])
+        recent = db.execute(
+            "SELECT 1 FROM url_watch_wakes WHERE watch_id=? AND generation=? AND attempted=1 AND stamp>?",
+            (key, target["generation"], stamp - MIN_FETCH_INTERVAL),
+        ).fetchone()
+        if recent:
+            return receipt(db, key, body, "COALESCED")
+        midnight = now.astimezone(rookies.WAT).replace(hour=0, minute=0, second=0, microsecond=0)
+        daily = db.execute(
+            "SELECT count(*) FROM url_watch_wakes WHERE watch_id=? AND attempted=1 AND stamp>=?",
+            (key, int(midnight.timestamp())),
+        ).fetchone()[0]
+        hourly = db.execute(
+            """SELECT count(*) FROM url_watch_wakes s JOIN url_watches w ON w.id=s.watch_id
+               WHERE w.owner=? AND s.attempted=1 AND s.stamp>?""", (target["owner"], stamp - 3600),
+        ).fetchone()[0]
+        if daily >= DAILY_FETCHES or hourly >= OWNER_HOURLY_FETCHES:
+            return receipt(db, key, body, "DEFERRED")
+        db.execute("UPDATE url_watch_wakes SET attempted=1,state='FETCHING' WHERE nonce=?", (body.event_id,))
+        return refresh
+
+
+def finish(store, key, body, refresh, snapshot, plan, redirect_blocked):
+    with closing(store.connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        target = owned(db, refresh.owner, key)
+        request = db.execute("SELECT state,stamp FROM url_watch_wakes WHERE nonce=?", (body.event_id,)).fetchone()
+        if request["state"] != "FETCHING" or int(rookies.now().timestamp()) - request["stamp"] >= FETCH_LEASE:
+            return receipt(db, key, body, "INTERRUPTED")
+        if not target["enabled"] or target["generation"] != refresh.generation:
+            return receipt(db, key, body, "SUPERSEDED")
+        if current(db, target) is None:
+            return receipt(db, key, body, "SUPERSEDED")
+        if redirect_blocked:
+            alert(db, target, refresh.review_id, "redirect_review_required", ["redirect_scope"])
+            return receipt(db, key, body, "REDIRECT_REVIEW_REQUIRED", review_id=refresh.review_id)
+        if snapshot is None:
+            return receipt(db, key, body, "FETCH_FAILED")
+        digest = plan["source_sha256"]
+        old = refresh.plan
+        same_route = plan["redirect_chain"] == old["redirect_chain"] and plan["media_type"] == old["media_type"]
+        if same_route and digest == old["source_sha256"]:
+            return receipt(db, key, body, "UNCHANGED", digest, refresh.review_id)
+        if same_route:
+            old_bytes = db.execute("SELECT source FROM url_reviews WHERE sequence=?", (refresh.review_id,)).fetchone()[0]
+            if normalized(snapshot.data) == normalized(old_bytes):
+                return receipt(db, key, body, "COSMETIC", digest, refresh.review_id)
+        changes = [name for name in ("redirect_chain", "media_type", "referenced_hosts", "candidate_package_hosts",
+                                     "credential_names_mentioned", "examples") if old[name] != plan[name]]
+        new = review.record_in(db, refresh.owner, plan, snapshot, refresh.review_id)
+        alert(db, target, new["review_id"], "source_changed", changes or ["document_text"])
+        return receipt(db, key, body, "AWAITING_APPROVAL", digest, new["review_id"])
+
+
+def normalized(data):
+    return data.removeprefix(b"\xef\xbb\xbf").replace(b"\r\n", b"\n")
+
+
+async def wake(store, key, body, signature):
+    refresh = await run_in_threadpool(reserve, store, key, body, signature)
+    if not isinstance(refresh, Refresh):
+        return refresh
+    old = refresh.plan
+    redirect_blocked = False
+    try:
+        snapshot = await fetch.fetch(old["source_url"], old["redirect_hosts"])
+        candidate = review.Candidate(url=old["source_url"], goal=old["goal"], redirect_hosts=old["redirect_hosts"],
+                                     execution_hosts=refresh.policy["execution_hosts"], effects=refresh.policy["effects"])
+        plan = await run_in_threadpool(review.make_plan, candidate, old["goal"], snapshot)
+    except fetch.RedirectScopeError:
+        redirect_blocked = True
+        snapshot, plan = None, None
+    except (ValueError, OSError, TimeoutError):
+        snapshot, plan = None, None
+    return await run_in_threadpool(finish, store, key, body, refresh, snapshot, plan, redirect_blocked)

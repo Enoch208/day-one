@@ -1,4 +1,5 @@
 import uuid
+from contextlib import contextmanager
 from typing import Annotated
 
 from fastapi import APIRouter, Header, HTTPException
@@ -15,17 +16,23 @@ class Subscription(BaseModel):
     revision: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
-def call(operation, *args):
+@contextmanager
+def watch_errors():
     try:
-        return operation(*args)
+        yield
     except watch.WatchMissing as error:
-        raise HTTPException(404, "Watch or fixture approval unavailable") from error
+        raise HTTPException(404, "Watch or approval unavailable") from error
     except watch.InvalidSignature as error:
         raise HTTPException(401, "Invalid scheduler signature or timestamp") from error
     except watch.WatchConflict as error:
         raise HTTPException(409, str(error)) from error
     except watch.WatchUnavailable as error:
         raise HTTPException(503, str(error)) from error
+
+
+def call(operation, *args, **kwargs):
+    with watch_errors():
+        return operation(*args, **kwargs)
 
 
 @router.post("")

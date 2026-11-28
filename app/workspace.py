@@ -54,13 +54,17 @@ def detail(request: Request, key: OwnedRequest, db: DB):
     report = db.report(key)
     with closing(db.connect()) as conn:
         result = conn.execute("SELECT receipt FROM fixture_experiments WHERE request_id=?", (key,)).fetchone()
+        fixture = report["guide"] in GUIDES
         subscription = conn.execute(
             """SELECT w.id,w.enabled FROM watch_targets w JOIN owner_requests o ON o.owner=w.owner
                WHERE o.request_id=? AND w.guide=?""", (key, report["guide"]),
+        ).fetchone() if fixture else conn.execute(
+            """SELECT w.id,w.enabled,w.approval FROM url_watches w JOIN owner_requests o ON o.owner=w.owner
+               WHERE o.request_id=? AND w.target=?""", (key, report["guide"]),
         ).fetchone()
         handoff = conn.execute("SELECT state,generation,receipt FROM local_handoffs WHERE request_id=?", (key,)).fetchone()
     return templates.TemplateResponse(request, "run.html", {
-        "page": "workspace", "report": report, "fixture": report["guide"] in GUIDES,
+        "page": "workspace", "report": report, "fixture": fixture, "watch_base": "/api/watch" if fixture else "/api/url-watch",
         "proof": json.loads(result["receipt"]) if result else None, "subscription": subscription,
         "handoff": {**dict(handoff), "receipt": json.loads(handoff["receipt"])} if handoff else None,
     })

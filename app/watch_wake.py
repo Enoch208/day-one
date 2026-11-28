@@ -19,10 +19,13 @@ def mentor_origin():
     return origin
 
 
-def send(client, watch_id, kind):
+def send(client, watch_id, kind, *, url_watch=False):
+    if url_watch and kind != "source_change":
+        raise ValueError("URL Watch supports source_change wakes")
+    collection = "url-watch" if url_watch else "watch"
     body = Wake(event_id=uuid.uuid4().hex, kind=kind, timestamp=int(time.time()))
-    signature = signature_for(watch_id, body)
-    response = client.post(f"/api/watch/{watch_id}/wake", json=body.model_dump(),
+    signature = signature_for(watch_id, body, collection)
+    response = client.post(f"/api/{collection}/{watch_id}/wake", json=body.model_dump(),
                            headers={"X-Day-One-Signature": signature})
     response.raise_for_status()
     receipt = response.json()
@@ -37,10 +40,11 @@ def main():
     parser = argparse.ArgumentParser(description="Send one signed wake to an enrolled Mentor Watch")
     parser.add_argument("watch_id", type=uuid.UUID)
     parser.add_argument("kind", choices=("nightly", "source_change"))
+    parser.add_argument("--url-watch", action="store_true", help="Refresh an enrolled documentation URL")
     args = parser.parse_args()
     try:
-        with httpx.Client(base_url=mentor_origin(), trust_env=False, follow_redirects=False, timeout=10) as client:
-            receipt = send(client, str(args.watch_id), args.kind)
+        with httpx.Client(base_url=mentor_origin(), trust_env=False, follow_redirects=False, timeout=30 if args.url_watch else 10) as client:
+            receipt = send(client, str(args.watch_id), args.kind, url_watch=args.url_watch)
     except (WatchUnavailable, ValueError, httpx.HTTPError, httpx.InvalidURL) as error:
         parser.exit(2, f"{error}\n")
     print(json.dumps(receipt, indent=2))

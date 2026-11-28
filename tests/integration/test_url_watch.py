@@ -1,0 +1,241 @@
+import asyncio
+import uuid
+from contextlib import closing
+from datetime import datetime, timedelta
+
+import httpx
+import pytest
+
+from app import url_watch, watch, watch_wake
+from app.auth import OwnerStore
+from app.docs_ingestion import fetch, review
+from app.main import app
+from app.orchestrator import rookies
+
+ORIGIN = "https://dayone.test"
+SOURCE = "https://docs.example.com/guide"
+REDIRECTS = ["assets.example.com"]
+ORIGINAL = b"# Guide\n\n```text\nread example\n```\n"
+CHANGED = b"# Guide\n\n```text\npip install demo\nread https://api.example.com/ SANDBOX_API_KEY\n```\n"
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
+@pytest.fixture
+def enrolled(tmp_path, monkeypatch):
+    monkeypatch.setenv("DAY_ONE_WATCH_SECRET", "a-private-test-signing-secret-long-enough")
+    now = [datetime(2026, 11, 29, 12, tzinfo=rookies.WAT)]
+    monkeypatch.setattr(rookies, "now", lambda: now[0])
+    store = OwnerStore(tmp_path / "watch.db")
+    store.create_owner("builder")
+    candidate = review.Candidate(url=SOURCE, goal="Read one record", redirect_hosts=REDIRECTS,
+                                 execution_hosts=["sandbox.example.com"], effects=["read_sandbox"])
+    snapshot = fetch.Snapshot((SOURCE,), "text/markdown", ORIGINAL)
+    first = review.record(store, "builder", review.make_plan(candidate, candidate.goal, snapshot), snapshot, None)
+    narrowed = review.Consent(review_id=first["review_id"], revision=first["revision"], execution_hosts=[], effects=[])
+    approved = review.approve(store, "builder", narrowed)
+    key = url_watch.subscribe(store, "builder", approved["revision"])["watch_id"]
+    return store, key, now, approved["revision"], candidate
+
+
+def signed(key, now, event=None):
+    body = url_watch.SourceWake(kind="source_change", event_id=event or uuid.uuid4().hex, timestamp=int(now.timestamp()))
+    return body, watch.signature_for(key, body, "url-watch")
+
+
+async def wake(store, key, now):
+    return await url_watch.wake(store, key, *signed(key, now))
+
+
+@pytest.mark.anyio
+async def test_cosmetic_refresh_and_material_change_preserve_narrow_policy(enrolled, monkeypatch):
+    store, key, now, digest, candidate = enrolled
+    received = []
+    source = ORIGINAL
+
+    async def download(url, redirects):
+        assert (url, redirects) == (SOURCE, REDIRECTS)
+        received.append(url)
+        return fetch.Snapshot((url,), "text/markdown", source)
+
+    monkeypatch.setattr(fetch, "fetch", download)
+    assert (await wake(store, key, now[0]))["state"] == "UNCHANGED"
+    assert (await wake(store, key, now[0]))["state"] == "COALESCED"
+    now[0] += timedelta(minutes=6)
+    source = b"\xef\xbb\xbf" + ORIGINAL.replace(b"\n", b"\r\n")
+    assert (await wake(store, key, now[0]))["state"] == "COSMETIC"
+    assert review.current_sequence(store, "builder", SOURCE) == 1
+    now[0] += timedelta(minutes=6)
+    source = CHANGED
+    changed = await wake(store, key, now[0])
+    assert changed["state"] == "AWAITING_APPROVAL" and changed["review_id"] == 2
+    head = url_watch.status(store, "builder", key, review_only=True)
+    assert head["plan"]["examples"][0]["text"].startswith("pip install demo")
+    assert head["plan"]["policy"] == {"effects": [], "execution_hosts": [], "credential_scope": None}
+    assert set(head["plan"]["candidate_package_hosts"]) == {"pypi.org", "files.pythonhosted.org"}
+    for _ in range(3):
+        assert (await wake(store, key, now[0]))["state"] == "AWAITING_APPROVAL"
+    assert len(received) == 3
+    status = url_watch.status(store, "builder", key)
+    alert, = status["alerts"]
+    assert alert["kind"] == "source_changed" and alert["review_id"] == 2
+    assert set(alert["changes"]) >= {"examples", "credential_names_mentioned", "candidate_package_hosts", "referenced_hosts"}
+    with pytest.raises(watch.WatchConflict):
+        url_watch.subscribe(store, "builder", digest)
+    with closing(store.connect()) as db:
+        assert db.execute("SELECT count(*) FROM url_approvals").fetchone()[0] == 1
+        assert db.execute("SELECT count(*) FROM requests").fetchone()[0] == 0
+    approved = review.approve(store, "builder", review.Consent(review_id=2, revision=head["revision"]))
+    assert url_watch.subscribe(store, "builder", approved["revision"])["generation"] == 2
+    assert (await wake(store, key, now[0]))["state"] == "UNCHANGED"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("intervention", ["pause", "review", "policy"])
+async def test_inflight_refresh_cannot_overwrite_new_owner_state(enrolled, monkeypatch, intervention):
+    store, key, now, digest, candidate = enrolled
+    entered, resume = asyncio.Event(), asyncio.Event()
+    count = 0
+
+    async def download(url, redirects):
+        nonlocal count
+        count += 1
+        entered.set()
+        await resume.wait()
+        return fetch.Snapshot((url,), "text/markdown", CHANGED)
+
+    monkeypatch.setattr(fetch, "fetch", download)
+    checking = asyncio.create_task(wake(store, key, now[0]))
+    try:
+        await asyncio.wait_for(entered.wait(), 5)
+        assert (await wake(OwnerStore(store.path), key, now[0]))["state"] == "COALESCED"
+        if intervention == "pause":
+            assert url_watch.pause(store, "builder", key)["enabled"] is False
+            assert (await wake(store, key, now[0]))["state"] == "PAUSED"
+            assert url_watch.subscribe(store, "builder", digest)["generation"] == 3
+        elif intervention == "policy":
+            head = url_watch.status(store, "builder", key, review_only=True)
+            review.approve(store, "builder", review.Consent(review_id=head["review_id"], revision=head["revision"]))
+        else:
+            updated = fetch.Snapshot((SOURCE,), "text/plain", b"New owner preflight")
+            review.record(store, "builder", review.make_plan(candidate, candidate.goal, updated), updated, 1)
+    finally:
+        resume.set()
+    assert (await checking)["state"] == "SUPERSEDED" and count == 1
+    assert review.current_sequence(store, "builder", SOURCE) == (2 if intervention == "review" else 1)
+    with closing(store.connect()) as db:
+        assert db.execute("SELECT count(*) FROM url_reviews WHERE source=?", (CHANGED,)).fetchone()[0] == 0
+
+
+@pytest.mark.anyio
+async def test_interrupted_wake_nonce_clock_rate_and_redirect_hold(enrolled, monkeypatch):
+    store, key, now, _, _ = enrolled
+    calls = []
+
+    async def redirect(url, hosts):
+        calls.append((url, hosts))
+        raise fetch.RedirectScopeError("Unreviewed redirect host")
+
+    monkeypatch.setattr(fetch, "fetch", redirect)
+    event, signature = signed(key, now[0], "one")
+    with pytest.raises(watch.InvalidSignature):
+        await url_watch.wake(store, key, event, watch.signature_for(key, event))
+    with pytest.raises(watch.InvalidSignature):
+        await url_watch.wake(store, key, *signed(key, now[0] - timedelta(minutes=6)))
+    begun = url_watch.reserve(store, key, event, signature)
+    assert isinstance(begun, url_watch.Refresh)
+    reopened = OwnerStore(store.path)
+    with pytest.raises(watch.WatchConflict, match="consumed"):
+        await url_watch.wake(reopened, key, event, signature)
+    now[0] += timedelta(minutes=6)
+    assert (await wake(reopened, key, now[0]))["state"] == "REDIRECT_REVIEW_REQUIRED"
+    assert url_watch.finish(store, key, event, begun, None, None, False)["state"] == "INTERRUPTED"
+    for _ in range(2):
+        now[0] += timedelta(minutes=6)
+        assert (await wake(store, key, now[0]))["state"] == "REDIRECT_REVIEW_REQUIRED"
+    now[0] += timedelta(minutes=6)
+    assert (await wake(store, key, now[0]))["state"] == "DEFERRED"
+    assert len(calls) == 3
+    alert, = url_watch.status(store, "builder", key)["alerts"]
+    assert alert["kind"] == "redirect_review_required"
+    assert url_watch.status(store, "builder", key, review_only=True)["plan"]["redirect_hosts"] == REDIRECTS
+    now[0] += timedelta(days=1)
+    assert (await wake(store, key, now[0]))["state"] == "REDIRECT_REVIEW_REQUIRED"
+
+
+@pytest.mark.anyio
+async def test_url_watch_routes_bind_owner_origin_signature_and_stored_url(enrolled, monkeypatch):
+    store, key, now, digest, _ = enrolled
+    monkeypatch.setenv("DAY_ONE_DB", str(store.path))
+    monkeypatch.setenv("DAY_ONE_ORIGIN", ORIGIN)
+    calls = []
+    async def unavailable(url, hosts):
+        calls.append((url, hosts))
+        raise fetch.ReviewError("Unavailable")
+    monkeypatch.setattr(fetch, "fetch", unavailable)
+
+    def client():
+        return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=ORIGIN, headers={"Origin": ORIGIN})
+
+    async with app.router.lifespan_context(app), client() as visitor, client() as other:
+        token = store.create_owner("second")
+        assert (await other.post("/api/session", headers={"Authorization": "Bearer " + token})).status_code == 204
+        path = "/api/url-watch/" + key
+        for suffix in ["", "/review"]:
+            assert (await visitor.get(path + suffix)).status_code == 401
+            assert (await other.get(path + suffix)).status_code == 404
+        assert (await other.delete(path)).status_code == 404
+        assert (await other.post("/api/url-watch", json={"revision": digest})).status_code == 404
+        event, signature = signed(key, now[0])
+        body = event.model_dump()
+        assert (await visitor.post(path + "/wake", json=body)).status_code == 401
+        mark = {"X-Day-One-Signature": signature}
+        for extra in [{"url": SOURCE}, {"redirect_hosts": ["other.example.com"]}, {"effects": ["read_sandbox"]}]:
+            assert (await visitor.post(path + "/wake", json={**body, **extra}, headers=mark)).status_code == 422
+        assert not calls
+        outcome = await visitor.post(path + "/wake", json=body, headers=mark)
+        assert outcome.status_code == 200 and outcome.json()["state"] == "FETCH_FAILED"
+        assert (await visitor.post(path + "/wake", json=body, headers=mark)).status_code == 409
+        assert calls == [(SOURCE, REDIRECTS)]
+
+
+def test_scheduler_signs_url_watch_route_only(monkeypatch):
+    monkeypatch.setenv("DAY_ONE_WATCH_SECRET", "a-private-test-signing-secret-long-enough")
+    key = str(uuid.uuid4())
+    def handler(request):
+        assert request.url.path == f"/api/url-watch/{key}/wake"
+        body = url_watch.SourceWake.model_validate_json(request.content)
+        assert request.headers["X-Day-One-Signature"] == watch.signature_for(key, body, "url-watch")
+        return httpx.Response(200, json={"watch_id": key, "kind": body.kind, "event_id": body.event_id, "state": "UNCHANGED"})
+    with httpx.Client(base_url=ORIGIN, transport=httpx.MockTransport(handler)) as client:
+        assert watch_wake.send(client, key, "source_change", url_watch=True)["state"] == "UNCHANGED"
+        with pytest.raises(ValueError, match="source_change"):
+            watch_wake.send(client, key, "nightly", url_watch=True)
+
+
+@pytest.mark.anyio
+async def test_hourly_owner_network_budget_and_per_watch_nonce_budget(enrolled, monkeypatch):
+    store, key, now, _, candidate = enrolled
+    calls = []
+    async def download(url, hosts):
+        calls.append(url)
+        return fetch.Snapshot((url,), "text/markdown", ORIGINAL)
+    monkeypatch.setattr(fetch, "fetch", download)
+    monkeypatch.setattr(url_watch, "OWNER_HOURLY_FETCHES", 1)
+    assert (await wake(store, key, now[0]))["state"] == "UNCHANGED"
+    other = review.Candidate(url="https://other.example.com/start", goal=candidate.goal)
+    snapshot = fetch.Snapshot((other.url,), "text/markdown", ORIGINAL)
+    first = review.record(store, "builder", review.make_plan(other, other.goal, snapshot), snapshot, None)
+    grant = review.approve(store, "builder", review.Consent(review_id=first["review_id"], revision=first["revision"]))
+    second = url_watch.subscribe(store, "builder", grant["revision"])["watch_id"]
+    assert (await wake(store, second, now[0]))["state"] == "DEFERRED"
+    with monkeypatch.context() as limits:
+        limits.setattr(watch, "HOURLY_WAKES", 1)
+        with pytest.raises(watch.WatchConflict, match="Hourly"):
+            await wake(store, key, now[0])
+    now[0] += timedelta(hours=1, seconds=1)
+    assert (await wake(store, second, now[0]))["state"] == "UNCHANGED"
+    assert calls == [SOURCE, other.url]

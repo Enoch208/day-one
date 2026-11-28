@@ -63,6 +63,18 @@ def test_release_only_reads_allowlisted_regular_commit_blobs(tmp_path):
     with pytest.raises(ValueError, match="different contents"):
         mentor_bundle.save(repo, path)
     assert path.read_bytes() == b"existing"
+    watch_service, watch_router = mentor_bundle.URL_WATCH_FILES
+    (repo / watch_service).write_text("service = True\n")
+    git(repo, "add", watch_service)
+    git(repo, "commit", "-qm", "Partial Watch")
+    with pytest.raises(ValueError, match="Missing committed release files"):
+        mentor_bundle.archive(repo)
+    (repo / watch_router).write_text("router = True\n")
+    git(repo, "add", watch_router)
+    git(repo, "commit", "-qm", "Complete Watch")
+    _, with_watch = mentor_bundle.archive(repo)
+    with tarfile.open(fileobj=io.BytesIO(with_watch)) as bundle:
+        assert {watch_service, watch_router} <= set(bundle.getnames())
     (repo / "app/main.py").unlink()
     (repo / "app/main.py").symlink_to(repo / ".env")
     git(repo, "add", "app/main.py")
