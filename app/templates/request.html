@@ -3,7 +3,7 @@
 {% block body %}
 <section class="page-title compact"><a class="plain" href="/app">← Workspace</a><h1>Prepare a <em>technology.</em></h1><p class="lede">{% if identity %}Review the plan before approving a request.{% else %}Save a draft in this browser, then sign in to review the plan.{% endif %}</p></section>
 {% if identity %}
-<form id="preflight" class="panel form">
+<form id="preflight" class="panel form" method="post" action="/api/preflight">
 <label for="guide">Source</label><select name="guide" id="guide">
 <option value="url">Documentation URL</option><option value="complete">Owned calculator · complete guide</option>
 <option value="incomplete">Owned calculator · missing setup step</option></select>
@@ -15,7 +15,7 @@
 <p role="status" id="action-status"></p>
 <script defer src="/static/owner.js"></script>
 {% else %}
-<form id="request-form" class="form panel">
+<form id="request-form" class="form panel" method="post" action="/app/requests/new">
 <label for="source">Quickstart URL</label><input id="source" type="url" required placeholder="https://docs.example.com/quickstart">
 <label for="goal">What should work?</label><textarea id="goal" required maxlength="1000" placeholder="Start a local server and verify its first response."></textarea>
 <label for="profile">Runtime profile</label><select id="profile"><option value="stock-sprite-v1">Stock Sprite</option></select><p class="hint">Bare Linux becomes available after runtime qualification.</p>

@@ -21,7 +21,8 @@ async def test_workspace_controls_private_receipts_and_cached_pages(tmp_path, mo
         for http, owner in [(first, "first"), (other, "other")]:
             token = app.state.owners.create_owner(owner)
             assert (await http.post("/api/session", headers={"Authorization": "Bearer " + token})).status_code == 204
-        assert "Owner sign-in" in (await visitor.get("/app")).text
+        sign_in = (await visitor.get("/app")).text
+        assert 'method="post" action="/api/session"' in sign_in and 'name="credential"' not in sign_in
         assert "Preview plan" in (await first.get("/app/requests/new")).text
         draft = (await first.post("/api/preflight", json={"guide": "incomplete"})).json()
         approved = (await first.post("/api/approvals", json={"guide": "incomplete", "revision": draft["revision"]})).json()

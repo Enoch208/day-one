@@ -36,7 +36,7 @@ function onAction(element, eventType, run) {
 
 const login = find("#sign-in");
 onAction(login, "submit", async () => {
-  const input = login.elements.credential;
+  const input = find("#credential");
   try {
     await api("/api/session", {headers: {Authorization: "Bearer " + input.value}});
     location.reload();
