@@ -1,6 +1,6 @@
 # Day One build plan
 
-The local interface is available for review. The next engineering milestone is platform qualification. Ticket IDs below refer to [Appendix A.1](PRD_TRD.md#a1-suggested-implementation-tickets-in-dependency-order).
+The current interface is a mock for owner quality review. Start with the request lifecycle and independent success check. Fly qualification runs alongside local work once the organization and spend ceiling are confirmed. Ticket IDs below refer to [Appendix A.1](PRD_TRD.md#a1-suggested-implementation-tickets-in-dependency-order).
 
 | Order | Work | Acceptance |
 | --- | --- | --- |
@@ -10,6 +10,21 @@ The local interface is available for review. The next engineering milestone is p
 | 4 · T08–T09 | Rebuild the verified setup in Studio, validate it independently and connect real run events to the owner screens. | The owner can take over a verified environment. A public replay contains only reviewed evidence. |
 | 5 · T10–T14 | Add Watch, expand the six-target registry, evaluate controlled comparisons and assemble the demo. | Published rows distinguish measured results and blockers. The demo, claim ledger and evidence agree. |
 
+## Next implementation PR
+
+Deliver one approved request that survives a restart and produces an independently checked result on an owned, credential-free local fixture. This is a local milestone. Live Sprite qualification and model-driven repair have separate acceptance gates.
+
+1. Define a small quickstart fixture with a known calculation, a correct guide, and a second guide that omits one required setup step. Freeze both inputs and one expected answer. A process that exits successfully with the wrong answer must fail the check.
+2. Persist the request, approved plan revision, expected result and ordered events in SQLite. Accepting the same request twice must produce one job. A restart must preserve its state. A change to the approved plan must require fresh approval.
+3. Drive the fixture through the same application service that the UI will eventually call. Run the complete guide and the incomplete guide in separate fresh local directories. Save both observed outcomes and enough information to replay them.
+4. Review the tests and the two records before merging. Keep the browser mock available for design feedback.
+
+## First live demonstration
+
+Use one qualified Rookie and one approved operation. If the original guide fails, reproduce the failure on a fresh baseline, let the agent propose a bounded repair through a native connector, and rerun the frozen patch against the original success check. If the original guide passes, keep the pass. Then replay the successful plan independently on Studio and verify the owner can take it over.
+
+For the competition demo, prefer a verified third-party repair. The fallback from §18 is a real passing quickstart alongside a clearly labeled owned repair fixture. Begin eligible six-target attempts as soon as the core path works. Defer visual polish to owner review and lower-priority comparison work until the demo has evidence.
+
 ## Owner input
 
-Local design and development can proceed with the v3.1 specification. Before paid cloud work, record the intended Fly organization and approved spending cap. A preferred demo SDK is optional. The default candidate should support a credential-free first operation with a deterministic check.
+Local logic development can proceed with the v3.1 specification. Before paid cloud work, record the intended Fly organization and approved spending cap. A preferred demo SDK is optional. The default candidate should support a credential-free first operation with a deterministic check.
