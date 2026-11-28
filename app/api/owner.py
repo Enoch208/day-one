@@ -13,6 +13,8 @@ from app.auth import SESSION_SECONDS, OwnerStore
 from app.docs_ingestion import fetch as documents, review
 from app.handoff import studio
 from app.verifier.experiment import run_experiment
+from app.verifier.judgment import JudgmentUnavailable, judged_outcome
+from app.verifier.packet import PacketUnavailable, repair_packet
 from app.orchestrator.rookies import PRIORITIES, Priority
 from app.orchestrator.fixture import encode, preview, revision
 
@@ -198,6 +200,35 @@ class ExperimentConsent(BaseModel):
 @router.post("/requests/{request_id}/experiment")
 def experiment(body: ExperimentConsent, key: OwnedRequest, db: DB):
     return run_experiment(db, key, body.repair_mode)
+
+
+class JudgmentConsent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    allow_jev_call: Literal[True]
+
+
+@router.get("/requests/{request_id}/judgment")
+def inspect_judgment(key: OwnedRequest, db: DB):
+    try:
+        return judged_outcome(db, key)
+    except JudgmentUnavailable as error:
+        raise HTTPException(409, str(error)) from error
+
+
+@router.post("/requests/{request_id}/judgment")
+def assess_experiment(body: JudgmentConsent, key: OwnedRequest, db: DB):
+    try:
+        return judged_outcome(db, key, use_jev=True)
+    except JudgmentUnavailable as error:
+        raise HTTPException(409, str(error)) from error
+
+
+@router.get("/requests/{request_id}/repair-packet")
+def export_repair_packet(key: OwnedRequest, db: DB):
+    try:
+        return repair_packet(db, key)
+    except PacketUnavailable as error:
+        raise HTTPException(409, str(error)) from error
 
 
 @router.get("/targets")
