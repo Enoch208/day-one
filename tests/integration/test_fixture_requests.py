@@ -1,6 +1,7 @@
 import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 from subprocess import run
 
@@ -94,10 +95,58 @@ requests.RequestStore(Path(sys.argv[1])).run("recover")
     crash = run([sys.executable, "-c", script, str(path)], cwd=Path(fixture.__file__).resolve().parents[2])
     assert crash.returncode == 17
     assert store.report("recover")["state"] == "RUNNING"
-    result = RequestStore(path).run("recover")
+    approve(store, "complete", "waiting")
+    result = RequestStore(path).run_next()
+    assert result["request_key"] == "recover"
+    assert store.report("waiting")["state"] == "QUEUED"
     assert result["state"] == "PASSED"
     assert result["attempt"] == 2
     assert [(e["attempt"], e["kind"]) for e in result["events"]] == [
         (0, "approved"), (1, "started"), (1, "step"), (1, "interrupted"),
         (2, "started"), (2, "step"), (2, "step"), (2, "finished"),
     ]
+
+
+def test_worker_priority_fifo_and_concurrent_claims(tmp_path):
+    store = RequestStore(tmp_path / "queue.db")
+    approved = fixture.revision(fixture.preview("complete"))
+    for key, priority in [("night", "background"), ("first", "owner"), ("second", "owner")]:
+        store.approve(key, "complete", approved, priority)
+    assert store.run_next()["request_key"] == "first"
+    assert store.run_next()["request_key"] == "second"
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        reports = list(executor.map(lambda _: store.run_next(), range(4)))
+    completed = [report for report in reports if report]
+    assert len(completed) == 1
+    assert completed[0]["request_key"] == "night"
+    assert completed[0]["attempt"] == 1
+
+
+def test_stale_queued_approval_cannot_starve_next_request(tmp_path, monkeypatch):
+    source = tmp_path / "calculator"
+    shutil.copytree(fixture.FIXTURE, source)
+    monkeypatch.setattr(fixture, "FIXTURE", source)
+    store = RequestStore(tmp_path / "queue.db")
+    approve(store, "complete", "stale")
+    with (source / "complete.json").open("a") as guide:
+        guide.write("\n")
+    approve(store, "complete", "fresh")
+    blocked = store.run_next()
+    assert blocked["state"] == "BLOCKED"
+    assert blocked["events"][-1]["kind"] == "blocked"
+    assert store.run_next()["state"] == "PASSED"
+    assert store.run_next() is None
+
+
+def test_older_queued_requests_survive_upgrade(tmp_path):
+    path = tmp_path / "existing.db"
+    store = RequestStore(path)
+    approve(store, "complete", "legacy")
+    with closing(store.connect()) as db, db:
+        db.execute("DROP INDEX requests_pending")
+        db.execute("ALTER TABLE requests DROP COLUMN priority")
+    migrated = RequestStore(path)
+    receipt = migrated.run_next()
+    assert receipt["request_key"] == "legacy"
+    assert receipt["priority"] == 0
+    assert receipt["state"] == "PASSED"

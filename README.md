@@ -28,6 +28,10 @@ Repeat with the guide `incomplete`, its own revision and key `baseline-incomplet
 
 Each new request starts in a fresh temporary directory. Reusing a key returns the original result. To repeat the experiment, approve the same revision under a new key. Records live in `private/fixture.sqlite3`; set a separate path with `--db PATH` before the subcommand. This CLI runs only the two shipped fixtures on the local machine.
 
+### Pull the next job
+
+Run `uv run python -m app.fixture_cli work` from the repository root to process one pending local job. It returns the stored receipt or `{"state":"IDLE"}`. Multiple worker invocations on the same local database share one operating-system lock. The worker resumes interrupted jobs first, then takes owner requests in submission order, then background jobs. To enqueue a background fixture, pass `--priority background` to the CLI approval command. The owner API uses normal owner priority.
+
 ## Private owner API
 
 Start the server on loopback with the local startup command above. In a separate terminal, run `uv run python -m app.auth YOUR_OWNER_NAME` to generate an owner credential. Keep the printed credential private. Each owner has a separate approval and request history.

@@ -9,7 +9,7 @@ The current interface is a mock for owner quality review. The private owner API 
 | Tickets | Progress | What the evidence shows |
 | --- | --- | --- |
 | T05 · Frozen plan and independent result check | 1/1 | The owned calculator fixture freezes the guide and expected result, passes on 42 and rejects 21 even with exit code zero. The scope is local. |
-| T02–T03 · Owner requests and approval | 0/2 · underway | Authenticated owners can preview, approve, run and inspect owned fixtures through the API. Tests cover cross-owner denial, duplicate submissions and session revocation. Priority scheduling, Studio ownership and external URL preflight are pending. |
+| T02–T03 · Owner requests and approval | 0/2 · underway | Authenticated owners can preview, approve, run and inspect owned fixtures through the API. Tests cover cross-owner denial, duplicate submissions and session revocation. A local worker now schedules owner and background jobs, and recovers interrupted runs. Live Rookie reservations, Studio ownership and external URL preflight are pending. |
 | T01, T04 · Fly platform and runner | 0/2 | Local execution uses fresh directories. Live Sprite reset, isolation and connector qualification remain open. |
 | T06–T08 · Autonomous repair and handoff | 0/3 | A native connector must propose a repair, a fresh run must prove it and a separate Studio must pass before takeover. |
 | T09–T14 · Product screens, Watch, six targets, evaluation and submission | 0/6 | Mock screens and six registry entries exist. Live controls, approved evidence and submission remain open. |
@@ -35,7 +35,7 @@ Implemented through the [local fixture CLI](../README.md#run-the-local-fixture).
 
 ## Next implementation PR
 
-Implement the durable worker queue for approved requests. Test priority order, concurrent leasing, restart recovery and fencing before connecting a live Rookie. In parallel with local work, qualify the three Fly environments when the organization and spending limit are available.
+Add durable Studio ownership and generation checks for claim and release, then test competing claims and preservation of owner work. The local queue uses a single-host lock. Qualify remote Rookie reservations separately on Fly.
 
 ## First live demonstration
 
@@ -45,4 +45,4 @@ For the competition demo, prefer a verified third-party repair. The fallback fro
 
 ## Owner input
 
-Local logic development can proceed with the v3.1 specification. Before paid cloud work, record the intended Fly organization and approved spending cap. A preferred demo SDK is optional. The default candidate should support a credential-free first operation with a deterministic check.
+Local logic development can proceed with the v3.1 specification. The personal Fly organization has been identified. Before billable provisioning, confirm the total spending cap or confirm activation of the hackathon Free plan and its applicable limits. A preferred demo SDK is optional. The default candidate should support a credential-free first operation with a deterministic check.

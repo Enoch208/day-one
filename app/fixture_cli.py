@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 from app.orchestrator.fixture import GUIDES, preview, revision
-from app.orchestrator.requests import RequestStore
+from app.orchestrator.requests import PRIORITIES, RequestStore
 
 
 def main():
@@ -16,6 +16,8 @@ def main():
     approve.add_argument("guide", choices=GUIDES)
     approve.add_argument("revision")
     approve.add_argument("key")
+    approve.add_argument("--priority", choices=PRIORITIES, default="owner")
+    commands.add_parser("work", help="Process the next approved local request")
     for name in ("run", "show"):
         commands.add_parser(name).add_argument("key")
     args = parser.parse_args()
@@ -26,8 +28,13 @@ def main():
         else:
             store = RequestStore(args.db)
             if args.command == "approve":
-                store.approve(args.key, args.guide, args.revision)
-            result = store.run(args.key) if args.command == "run" else store.report(args.key)
+                store.approve(args.key, args.guide, args.revision, args.priority)
+            if args.command == "work":
+                result = store.run_next() or {"state": "IDLE"}
+            elif args.command == "run":
+                result = store.run(args.key)
+            else:
+                result = store.report(args.key)
     except ValueError as error:
         parser.exit(2, f"{error}\n")
     print(json.dumps(result, indent=2))
