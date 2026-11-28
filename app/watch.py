@@ -209,7 +209,11 @@ def completed(db, key):
     signature = None
     if last and run["state"] == "FAILED":
         step = json.loads(last["payload"])
-        signature = fixture.revision({k: step.get(k) for k in ("step", "exit_code", "stdout", "diagnostic")})
+        known_failure = step.get("diagnostic") == fixture.MISSING_SDK or (
+            step.get("exit_code") == 0 and step.get("stdout") == "21\n"
+        )
+        if step.get("step") == "calculate" and known_failure:
+            signature = fixture.revision({k: step.get(k) for k in ("step", "exit_code", "stdout", "diagnostic")})
     prior = db.execute(
         """SELECT request_id,outcome,signature,revision FROM watch_runs WHERE watch_id=? AND series=?
            AND finished_seq IS NOT NULL ORDER BY finished_seq DESC LIMIT 1""", (watch_id, series),

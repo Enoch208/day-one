@@ -159,6 +159,22 @@ def test_matching_regressions_open_one_outbox_entry_and_pass_closes_it(setup):
     assert watch.status(OwnerStore(store.path), "owner", target)["outbox"][0]["resolved_by"] == recovery
 
 
+def test_generic_redacted_output_cannot_confirm_a_matching_regression(setup):
+    store, target, clock = setup
+    trigger(store, target, clock[0])
+    assert store.run_next()["state"] == "PASSED"
+    sdk = fixture.FIXTURE / "day_one_calc.py"
+    sdk.write_text("def double(value):\n    return 17\n")
+    watch.subscribe(store, "owner", approve(store, "owner"))
+    for _ in range(2):
+        clock[0] += timedelta(days=1)
+        trigger(store, target, clock[0])
+        failed = store.run_next()
+        assert failed["state"] == "FAILED"
+        assert failed["events"][-2]["payload"]["stdout"] == "[output withheld]"
+    assert watch.status(store, "owner", target)["outbox"] == []
+
+
 def test_pause_cancels_queued_only_and_bounds_wakes(setup):
     store, target, clock = setup
     first = trigger(store, target, clock[0])
