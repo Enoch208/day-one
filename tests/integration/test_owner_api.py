@@ -196,3 +196,40 @@ async def test_failed_independent_replay_leaves_studio_available(service, monkey
         ready = (await http.post(route + "/handoff")).json()
         reopened = OwnerStore(service.path)
         assert studio.prepare(reopened, key) == ready
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("guide,verdict", [("complete", "NOT_NEEDED"), ("incomplete", "VERIFIED_REPAIR")])
+async def test_experiment_through_handoff(service, guide, verdict):
+    async with client() as http, client() as other:
+        await login(http, service, "builder")
+        await login(other, service, "observer")
+        approved = await approve(http, guide)
+        submitted = await http.post("/api/requests", json={"revision": approved, "idempotency_key": "experiment"})
+        key = submitted.json()["request_id"]
+        path = f"/api/requests/{key}"
+        consent = {"allow_fixture_install": True}
+        assert (await http.post(path + "/experiment", json=consent)).status_code == 409
+        baseline = (await http.post(path + "/run")).json()
+        assert (await http.post(path + "/experiment", json={})).status_code == 422
+        assert (await other.post(path + "/experiment", json=consent)).status_code == 404
+        proof = (await http.post(path + "/experiment", json=consent)).json()
+        assert proof["verdict"] == verdict
+        assert (await http.post(path + "/experiment", json=consent)).json() == proof
+        arms = proof["arms"]
+        if guide == "incomplete":
+            assert arms["A"]["steps"] == arms["A-prime"]["steps"]
+            assert len({arm["arm_id"] for arm in arms.values()}) == 4
+            assert arms["A"]["steps"][-1]["exit_code"] != 0
+            assert arms["X"]["status"] == arms["B"]["status"] == "PASS"
+            assert proof["proposal"]["source"] == "owned-calculator-rule-v1"
+            assert arms["B"]["revision"] != approved
+            assert arms["B"]["steps"][-1]["stdout"] == proof["oracle"]["stdout"]
+        else:
+            assert list(arms) == ["A"]
+            assert proof["proposal"] is None
+        ready = (await http.post(path + "/handoff")).json()
+        assert ready["state"] == "READY"
+        assert ready["receipt"]["revision"] == arms.get("B", arms["A"])["revision"]
+        assert (await http.get(f"/api/handoffs/{key}/starter")).status_code == 200
+        assert (await http.get(path)).json() == baseline

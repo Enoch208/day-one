@@ -45,7 +45,8 @@ Open [the API explorer](http://127.0.0.1:8000/docs), choose **Authorize**, enter
 | Create a request | POST /api/requests | Send the approved revision and an `idempotency_key`. Repeating the same submission returns the same request ID. |
 | Run it | POST /api/requests/{request_id}/run | Executes the frozen owned fixture locally and returns the receipt. |
 | Inspect evidence | GET /api/requests/{request_id} | Returns the stored state, attempt, frozen plan and ordered events. |
-| Prepare the local Studio | POST /api/requests/{request_id}/handoff | Independently replays a passing fixture in a fresh persistent directory. Returns its generation and verification receipt. |
+| Run a controlled repair experiment | POST /api/requests/{request_id}/experiment | After the baseline, send `{"allow_fixture_install":true}`. The incomplete guide runs twice from scratch, then a fixture-specific rule proposes the missing install. A fresh patched run checks the original expected answer. Each arm has its own recorded ID and timing. |
+| Prepare the local Studio | POST /api/requests/{request_id}/handoff | Independently replays a passing fixture or a verified local repair in a fresh persistent directory. Returns its generation and verification receipt. |
 | Claim the local Studio | POST /api/handoffs/{request_id}/claim | Send the returned generation to obtain the verified workspace path on the server host. |
 | Download the starter | GET /api/handoffs/{request_id}/starter | Returns the verified original fixture and a manifest containing the command, expected output, Python version and SHA-256 hashes. |
 | Release the local Studio | POST /api/handoffs/{request_id}/release | Send the generation and `"confirm_release": true`. The next build gets a new directory. Existing owner files stay on disk. |

@@ -8,6 +8,7 @@ from fastapi.templating import Jinja2Templates
 
 from app.api.owner import router
 from app.handoff.studio import StudioConflict
+from app.verifier.experiment import ExperimentConflict
 from app.auth import OwnerStore, TooManyRequests, database_path
 
 
@@ -31,8 +32,9 @@ async def private_cache(request: Request, call_next):
     return response
 
 
+@app.exception_handler(ExperimentConflict)
 @app.exception_handler(StudioConflict)
-async def studio_conflict(request: Request, error: StudioConflict):
+async def studio_conflict(request: Request, error: StudioConflict | ExperimentConflict):
     return JSONResponse({"detail": str(error)}, status_code=409)
 
 

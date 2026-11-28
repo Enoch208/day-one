@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.auth import SESSION_SECONDS, OwnerStore
 from app.handoff import studio
+from app.verifier.experiment import run_experiment
 from app.orchestrator.fixture import encode, preview, revision
 
 router = APIRouter(prefix="/api")
@@ -172,3 +173,13 @@ def release_handoff(body: Release, key: OwnedRequest, db: DB):
 def download_starter(key: OwnedRequest, db: DB):
     return Response(studio.starter(db, key), media_type="application/zip",
                     headers={"Content-Disposition": 'attachment; filename="day-one-calculator.zip"'})
+
+
+class ExperimentConsent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    allow_fixture_install: Literal[True]
+
+
+@router.post("/requests/{request_id}/experiment")
+def experiment(body: ExperimentConsent, key: OwnedRequest, db: DB):
+    return run_experiment(db, key)

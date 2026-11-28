@@ -8,6 +8,7 @@ from pathlib import Path
 
 from app.orchestrator.requests import RequestStore
 from app.handoff.studio import STUDIO_SCHEMA
+from app.verifier.experiment import EXPERIMENT_SCHEMA
 
 SESSION_SECONDS = 8 * 60 * 60
 OWNER_SCHEMA = """
@@ -57,7 +58,7 @@ class OwnerStore(RequestStore):
     def __init__(self, path: Path):
         super().__init__(path)
         with closing(self.connect()) as db:
-            db.executescript(OWNER_SCHEMA + STUDIO_SCHEMA)
+            db.executescript(OWNER_SCHEMA + STUDIO_SCHEMA + EXPERIMENT_SCHEMA)
 
     def create_owner(self, owner: str) -> str:
         token = secrets.token_urlsafe(32)

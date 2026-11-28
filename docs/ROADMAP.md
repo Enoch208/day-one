@@ -11,7 +11,7 @@ The current interface is a mock for owner quality review. The private owner API 
 | T05 · Frozen plan and independent result check | 1/1 | The owned calculator fixture freezes the guide and expected result, passes on 42 and rejects 21 even with exit code zero. The scope is local. |
 | T02–T03 · Owner requests and approval | 0/2 · underway | Authenticated owners can preview, approve, run and inspect owned fixtures through the API. Tests cover cross-owner denial, duplicate submissions and session revocation. A local worker now schedules owner and background jobs, and recovers interrupted runs. The local Studio now enforces a generation-checked ownership lock. Live Rookie reservations, scheduling windows and external URL preflight are pending. |
 | T01, T04 · Fly platform and runner | 0/2 | Local execution uses fresh directories. Live Sprite reset, isolation and connector qualification remain open. |
-| T06–T08 · Autonomous repair and handoff | 0/3 | The local owned fixture passes an independent Studio replay and exports a reproducible starter. Native repair and dedicated Sprite handoff remain pending. |
+| T06–T08 · Autonomous repair and handoff | 0/3 | A controlled local A/A′/X/B experiment verifies the calculator repair. Studio independently replays the verified plan and exports a starter. Native repair and dedicated Sprite handoff remain pending. |
 | T09–T14 · Product screens, Watch, six targets, evaluation and submission | 0/6 | Mock screens and six registry entries exist. Live controls, approved evidence and submission remain open. |
 
 Evidence for the completed ticket is in the [fixture integration tests](../tests/integration/test_fixture_requests.py) and the [passing CI run](https://github.com/Enoch208/day-one/actions/runs/46198275437). Update the count when an acceptance check passes.
@@ -35,7 +35,7 @@ Implemented through the [local fixture CLI](../README.md#run-the-local-fixture).
 
 ## Next implementation PR
 
-Implement the controlled repair experiment on the owned incomplete guide. Preserve two independent baseline observations, a separately recorded repair proposal and a clean patched run with the original oracle. Record the proposal source explicitly. Native-connector repair and dedicated Sprite qualification require live evidence.
+Replace the controlled fixture proposal with a bounded native connector proposal on a qualified Sprite. Preserve the baseline, source attribution, proposal digest, clean patched check and independent Studio receipt. The current owned rule demonstrates the experiment locally. T06 and T07 remain open pending the live model and its evidence.
 
 ## First live demonstration
 
