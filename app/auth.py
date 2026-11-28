@@ -6,6 +6,7 @@ import time
 from contextlib import closing
 from pathlib import Path
 
+from app import watch
 from app.orchestrator.requests import RequestStore
 from app.docs_ingestion.review import SCHEMA as URL_SCHEMA
 from app.handoff.studio import STUDIO_SCHEMA
@@ -60,7 +61,7 @@ class OwnerStore(RequestStore):
     def __init__(self, path: Path):
         super().__init__(path)
         with closing(self.connect()) as db:
-            db.executescript(OWNER_SCHEMA + STUDIO_SCHEMA + EXPERIMENT_SCHEMA + URL_SCHEMA + JUDGMENT_SCHEMA)
+            db.executescript(OWNER_SCHEMA + STUDIO_SCHEMA + EXPERIMENT_SCHEMA + URL_SCHEMA + JUDGMENT_SCHEMA + watch.SCHEMA)
 
     def create_owner(self, owner: str) -> str:
         token = secrets.token_urlsafe(32)

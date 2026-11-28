@@ -6,6 +6,7 @@ import subprocess
 from contextlib import closing, contextmanager
 from pathlib import Path
 
+from app import watch
 from app.orchestrator import rookies
 from app.orchestrator.fixture import check_result, encode, execute, preview, revision
 from app.orchestrator.rookies import PRIORITIES
@@ -174,6 +175,7 @@ class RequestStore:
             if attempt > 2:
                 db.execute("UPDATE requests SET state='INCONCLUSIVE' WHERE request_key=?", (key,))
                 self.event(db, key, record["attempt"], "finished", {"reason": "restart_budget_exhausted"})
+                watch.completed(db, key)
                 reservation.close(db)
             else:
                 db.execute("UPDATE requests SET state='RUNNING',attempt=? WHERE request_key=?", (attempt, key))
@@ -197,5 +199,6 @@ class RequestStore:
         with reservation.transaction() as db:
             db.execute("UPDATE requests SET state=? WHERE request_key=?", (state, key))
             self.event(db, key, attempt, "finished", receipt)
+            watch.completed(db, key)
             reservation.close(db)
         return self.report(key)
