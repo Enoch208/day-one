@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS requests (
     plan TEXT NOT NULL,
     state TEXT NOT NULL,
     attempt INTEGER NOT NULL DEFAULT 0,
-    priority INTEGER NOT NULL DEFAULT 0
+    priority INTEGER NOT NULL DEFAULT 0,
+    cancel_requested INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS events (
     seq INTEGER PRIMARY KEY,
@@ -31,6 +32,10 @@ CREATE TABLE IF NOT EXISTS events (
     occurred_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 """
+
+
+class BaselineCancelled(Exception):
+    pass
 
 
 class RequestStore:
@@ -47,8 +52,12 @@ class RequestStore:
             db.executescript(SCHEMA + rookies.SCHEMA)
             with db:
                 db.execute("BEGIN IMMEDIATE")
-                if "priority" not in {row["name"] for row in db.execute("PRAGMA table_info(requests)")}:
+                columns = {row["name"] for row in db.execute("PRAGMA table_info(requests)")}
+                if "priority" not in columns:
                     db.execute("ALTER TABLE requests ADD COLUMN priority INTEGER NOT NULL DEFAULT 0")
+                if "cancel_requested" not in columns:
+                    db.execute("ALTER TABLE requests ADD COLUMN cancel_requested INTEGER NOT NULL DEFAULT 0")
+                db.execute("CREATE INDEX IF NOT EXISTS events_by_request ON events(request_key,seq)")
                 db.execute("CREATE INDEX IF NOT EXISTS requests_pending ON requests(state,priority)")
 
     def connect(self):
@@ -105,6 +114,26 @@ class RequestStore:
                 "events": [{**dict(event), "payload": json.loads(event["payload"])} for event in events],
             }
 
+    def finish_cancelled(self, db, key, attempt):
+        db.execute("UPDATE requests SET state='CANCELLED' WHERE request_key=?", (key,))
+        self.event(db, key, attempt, "finished", {"reason": "owner_cancelled"})
+        watch.completed(db, key)
+
+    def cancel_baseline(self, key):
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT state,attempt,cancel_requested FROM requests WHERE request_key=?", (key,)).fetchone()
+            state = row["state"]
+            requested = bool(row["cancel_requested"])
+            if state in {"QUEUED", "RUNNING"} and not requested:
+                db.execute("UPDATE requests SET cancel_requested=1 WHERE request_key=?", (key,))
+                self.event(db, key, row["attempt"], "cancel_requested", {})
+                requested = True
+                if state == "QUEUED":
+                    self.finish_cancelled(db, key, row["attempt"])
+                    state = "CANCELLED"
+            return {"request_id": key, "state": state, "cancel_requested": requested}
+
     @contextmanager
     def lock_worker(self, key=None, worker=None):
         with closing(self.connect()) as db:
@@ -125,6 +154,14 @@ class RequestStore:
                             """UPDATE rookie_reservations SET state='INTERRUPTED',ended=?
                                WHERE worker=? AND state='ACTIVE'""", (rookies.now().isoformat(), worker),
                         )
+
+                        cancelled = db.execute(
+                            """SELECT r.request_key,r.attempt FROM requests r LEFT JOIN rookie_bindings b USING(request_key)
+                               WHERE r.state='RUNNING' AND r.cancel_requested=1 AND coalesce(b.worker,?)=?""",
+                            (rookies.PRIMARY, worker),
+                        ).fetchall()
+                        for row in cancelled:
+                            self.finish_cancelled(db, row["request_key"], row["attempt"])
 
                 interrupt_unfinished()
                 try:
@@ -158,47 +195,68 @@ class RequestStore:
         key = reservation.key
         record = self.report(key)
         plan = record["plan"]
-        attempt = record["attempt"] + 1
-        if revision(plan) != record["revision"] or preview(record["guide"]) != plan:
-            message = "Fixture or runtime changed. Preview and approve a new request."
-            with reservation.transaction() as db:
-                db.execute("UPDATE requests SET state='BLOCKED' WHERE request_key=?", (key,))
-                self.event(db, key, record["attempt"], "blocked", {"reason": message})
-                reservation.close(db)
-            if scheduled:
-                return self.report(key)
-            raise ValueError(message)
-
+        drift = revision(plan) != record["revision"] or preview(record["guide"]) != plan
+        message = "Fixture or runtime changed. Preview and approve a new request."
+        attempt = None
         with reservation.transaction() as db:
-            if record["state"] == "RUNNING":
-                self.event(db, key, record["attempt"], "interrupted", {})
-            if attempt > 2:
-                db.execute("UPDATE requests SET state='INCONCLUSIVE' WHERE request_key=?", (key,))
-                self.event(db, key, record["attempt"], "finished", {"reason": "restart_budget_exhausted"})
-                watch.completed(db, key)
+            current = db.execute(
+                "SELECT state,attempt,cancel_requested FROM requests WHERE request_key=?", (key,),
+            ).fetchone()
+            if current["cancel_requested"] or current["state"] == "CANCELLED":
+                if current["state"] != "CANCELLED":
+                    self.finish_cancelled(db, key, current["attempt"])
+                reservation.close(db)
+            elif drift:
+                db.execute("UPDATE requests SET state='BLOCKED' WHERE request_key=?", (key,))
+                self.event(db, key, current["attempt"], "blocked", {"reason": message})
                 reservation.close(db)
             else:
-                db.execute("UPDATE requests SET state='RUNNING',attempt=? WHERE request_key=?", (attempt, key))
-                self.event(db, key, attempt, "started", {
-                    "profile": plan["profile"], "worker": reservation.worker, "fence": reservation.fence,
-                })
-        if attempt > 2:
-            return self.report(key)
+                if current["state"] == "RUNNING":
+                    self.event(db, key, current["attempt"], "interrupted", {})
+                if current["attempt"] >= 2:
+                    db.execute("UPDATE requests SET state='INCONCLUSIVE' WHERE request_key=?", (key,))
+                    self.event(db, key, current["attempt"], "finished", {"reason": "restart_budget_exhausted"})
+                    watch.completed(db, key)
+                    reservation.close(db)
+                else:
+                    attempt = current["attempt"] + 1
+                    db.execute("UPDATE requests SET state='RUNNING',attempt=? WHERE request_key=?", (attempt, key))
+                    self.event(db, key, attempt, "started", {
+                        "profile": plan["profile"], "worker": reservation.worker, "fence": reservation.fence,
+                    })
+        if attempt is None:
+            report = self.report(key)
+            if report["state"] == "BLOCKED" and not scheduled:
+                raise ValueError(message)
+            return report
+
+        def before_step():
+            with reservation.transaction() as db:
+                if db.execute("SELECT cancel_requested FROM requests WHERE request_key=?", (key,)).fetchone()[0]:
+                    raise BaselineCancelled()
+
         observations = []
         try:
-            for observation in execute(plan, before_step=reservation.check):
+            for observation in execute(plan, before_step=before_step):
                 with reservation.transaction() as db:
                     self.event(db, key, attempt, "step", observation)
                 observations.append(observation)
             passed = check_result(plan, observations)
             state = "PASSED" if passed else "FAILED"
             receipt = {"oracle": plan["oracle"], "matched": passed}
+        except BaselineCancelled:
+            state = "CANCELLED"
+            receipt = {"reason": "owner_cancelled"}
         except (OSError, subprocess.TimeoutExpired) as error:
             state = "FAILED_INTERNAL"
             receipt = {"error": type(error).__name__}
         with reservation.transaction() as db:
-            db.execute("UPDATE requests SET state=? WHERE request_key=?", (state, key))
-            self.event(db, key, attempt, "finished", receipt)
-            watch.completed(db, key)
+            requested = db.execute("SELECT cancel_requested FROM requests WHERE request_key=?", (key,)).fetchone()[0]
+            if requested:
+                self.finish_cancelled(db, key, attempt)
+            else:
+                db.execute("UPDATE requests SET state=? WHERE request_key=?", (state, key))
+                self.event(db, key, attempt, "finished", receipt)
+                watch.completed(db, key)
             reservation.close(db)
         return self.report(key)
