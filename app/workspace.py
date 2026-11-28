@@ -1,0 +1,57 @@
+import json
+from contextlib import closing
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+
+from app.api.owner import COOKIE, DB, OwnedRequest
+from app.orchestrator.fixture import GUIDES
+
+router = APIRouter(prefix="/app")
+templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+
+
+@router.get("", response_class=HTMLResponse)
+def workspace(request: Request, db: DB, before: Annotated[int | None, Query(gt=0)] = None):
+    identity = db.session_owner(request.cookies.get(COOKIE, ""))
+    rows = []
+    if identity:
+        with closing(db.connect()) as conn:
+            rows = conn.execute(
+                """SELECT o.rowid AS sequence,o.request_id,r.guide,r.state,h.state AS studio,
+                          (SELECT MAX(e.occurred_at) FROM events e WHERE e.request_key=r.request_key) AS updated
+                   FROM owner_requests o JOIN requests r ON r.request_key=o.request_id
+                   LEFT JOIN local_handoffs h ON h.request_id=o.request_id
+                   WHERE o.owner=? AND (? IS NULL OR o.rowid<?) ORDER BY o.rowid DESC LIMIT 26""",
+                (identity, before, before),
+            ).fetchall()
+    return templates.TemplateResponse(request, "workspace.html", {
+        "page": "workspace", "identity": identity, "requests": rows[:25],
+        "next_page": rows[24]["sequence"] if len(rows) > 25 else None,
+    })
+
+
+@router.get("/requests/new", response_class=HTMLResponse)
+def new_request(request: Request, db: DB):
+    identity = db.session_owner(request.cookies.get(COOKIE, ""))
+    return templates.TemplateResponse(request, "request.html", {"page": "request", "identity": identity})
+
+
+@router.get("/requests/{request_id}", response_class=HTMLResponse)
+def detail(request: Request, key: OwnedRequest, db: DB):
+    report = db.report(key)
+    with closing(db.connect()) as conn:
+        result = conn.execute("SELECT receipt FROM fixture_experiments WHERE request_id=?", (key,)).fetchone()
+        subscription = conn.execute(
+            """SELECT w.id,w.enabled FROM watch_targets w JOIN owner_requests o ON o.owner=w.owner
+               WHERE o.request_id=? AND w.guide=?""", (key, report["guide"]),
+        ).fetchone()
+        handoff = conn.execute("SELECT state,generation,receipt FROM local_handoffs WHERE request_id=?", (key,)).fetchone()
+    return templates.TemplateResponse(request, "run.html", {
+        "page": "workspace", "report": report, "fixture": report["guide"] in GUIDES,
+        "proof": json.loads(result["receipt"]) if result else None, "subscription": subscription,
+        "handoff": {**dict(handoff), "receipt": json.loads(handoff["receipt"])} if handoff else None,
+    })

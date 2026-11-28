@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ report.guide }} · Request{% endblock %}
+{% block body %}
+<section class="page-title compact"><a href="/app">← Workspace</a><h1>{{ report.guide }}</h1><p class="status">{{ "Cancellation requested" if report.cancel_requested and report.state == "RUNNING" else report.state }}</p></section>
+<div id="request" data-key="{{ report.request_key }}" data-revision="{{ report.revision }}" data-state="{{ report.state }}" data-cursor="{{ report.events[-1].seq if report.events else 0 }}">
+<section class="panel"><h2>Run history</h2><ol id="history">{% for event in report.events %}<li><strong>{{ event.kind }}</strong>
+{% if event.payload.step %} · {{ event.payload.step }}{% endif %}{% if event.payload.reason %} · {{ event.payload.reason }}{% endif %} <time>{{ event.occurred_at }}</time></li>{% endfor %}</ol>
+<a class="plain" href="/api/requests/{{ report.request_key }}">Open private evidence</a>
+{% if fixture and report.state in ['QUEUED', 'RUNNING'] %}<button class="button" data-action="run">Run approved fixture</button> <button class="text-button" data-action="cancel" {% if report.cancel_requested %}disabled{% endif %}>Cancel baseline</button>{% endif %}
+</section>
+{% if fixture %}
+<section class="panel"><h2>Watch this guide</h2>
+{% if subscription and subscription.enabled %}<a href="/api/watch/{{ subscription.id }}">Checks and alerts</a>
+<button class="text-button" data-action="pause-watch" data-watch="{{ subscription.id }}">Pause Watch</button>
+{% else %}<button class="text-button" data-action="watch">Enable Watch for this approved revision</button>{% endif %}</section>
+{% endif %}
+{% if fixture and report.state in ['PASSED','FAILED'] %}
+<section class="panel"><h2>Verification</h2>
+{% if proof %}<p>{{ proof.verdict }}</p><ul>{% for name in ["A","A-prime","X","B"] if name in proof.arms %}<li>{{ name }} · {{ proof.arms[name].status }}</li>{% endfor %}</ul>
+{% if proof.verdict == 'VERIFIED_REPAIR' %}<a href="/api/requests/{{ report.request_key }}/repair-packet">Private repair packet</a>{% endif %} <a href="/api/requests/{{ report.request_key }}/judgment">Private assessment</a>
+{% else %}<button class="button" data-action="experiment">Verify with the owned fixture rule</button>{% endif %}
+</section>
+{% if report.state == 'PASSED' or (proof and proof.verdict == 'VERIFIED_REPAIR') %}
+<section class="panel"><h2>Local Studio</h2>
+{% if handoff %}
+<p>{{ handoff.state }} · generation {{ handoff.generation }}</p>
+{% if handoff.receipt.work_absorbed %}{% set work = handoff.receipt.work_absorbed %}
+<p>{{ work.successful_setup_actions }} successful setup action{{ "" if work.successful_setup_actions == 1 else "s" }} · {{ work.resolved_interventions|length }} resolved intervention{{ "" if work.resolved_interventions|length == 1 else "s" }} · {{ work.verified_dead_ends|length }} verified dead end{{ "" if work.verified_dead_ends|length == 1 else "s" }}</p>{% endif %}
+<a class="plain" href="/api/handoffs/{{ report.request_key }}/starter">Download verified starter</a>
+{% if handoff.state == 'READY' %}<button class="button" data-action="claim" data-generation="{{ handoff.generation }}">Claim workspace</button>
+{% elif handoff.state == 'OWNED' %}<button class="text-button" data-action="claim" data-generation="{{ handoff.generation }}">Show workspace path</button>
+<label><input type="checkbox" id="release-confirm"> I have saved my work and approve release.</label>
+<button class="text-button" data-action="release" data-generation="{{ handoff.generation }}">Release Studio</button>{% endif %}
+{% else %}<button class="button" data-action="handoff">Prepare Studio</button>{% endif %}</section>
+{% endif %}
+<section class="panel"><h2>Public replay</h2><button class="text-button" data-action="preview">Review public fields</button>
+<div id="publication" hidden><pre id="public-fields"></pre>
+<button class="button" id="publish">Approve this public replay</button>
+<p id="public-link"></p><button class="text-button" id="revoke" hidden>Revoke public access</button></div></section>
+{% endif %}
+<p id="action-status" role="status"></p></div>
+<script defer src="/static/owner.js"></script>
+{% endblock %}

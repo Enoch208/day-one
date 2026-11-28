@@ -1,0 +1,182 @@
+const find = (selector) => document.querySelector(selector);
+const feedback = find("#action-status");
+const requestView = find("#request");
+
+async function api(path, {method = "POST", body, headers = {}} = {}) {
+  const response = await fetch(path, {
+    method, headers: {"Content-Type": "application/json", ...headers},
+    body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store",
+  });
+  if (response.status === 204) return null;
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(typeof data.detail === "string" ? data.detail : "Check the inputs and try again.");
+  }
+  return data;
+}
+
+function onAction(element, eventType, run) {
+  if (!element) return;
+  element.addEventListener(eventType, async (event) => {
+    event.preventDefault();
+    const control = event.submitter || element;
+    if (control.disabled) return;
+    control.disabled = true;
+    feedback.textContent = "Working…";
+    try {
+      await run();
+      if (feedback.textContent === "Working…") feedback.textContent = "";
+    } catch (error) {
+      feedback.textContent = error.message;
+    } finally {
+      control.disabled = false;
+    }
+  });
+}
+
+const login = find("#sign-in");
+onAction(login, "submit", async () => {
+  const input = login.elements.credential;
+  try {
+    await api("/api/session", {headers: {Authorization: "Bearer " + input.value}});
+    location.reload();
+  } finally {
+    input.value = "";
+  }
+});
+onAction(find("#sign-out"), "click", async () => {
+  await api("/api/session", {method: "DELETE"});
+  location.replace("/app");
+});
+
+const preflightForm = find("#preflight");
+if (preflightForm) {
+  let reviewed;
+  const urlFields = find("#url-fields");
+  const review = find("#review");
+  const inputs = preflightForm.elements;
+
+  function clearReview() {
+    reviewed = null;
+    review.hidden = true;
+    const needsUrl = inputs.guide.value === "url";
+    urlFields.hidden = !needsUrl;
+    inputs.source.required = needsUrl;
+    inputs.goal.required = needsUrl;
+  }
+  const draft = readDraft();
+  if (draft) {
+    inputs.source.value = draft.source;
+    inputs.goal.value = draft.goal;
+  }
+  clearReview();
+  preflightForm.addEventListener("input", clearReview);
+  function candidate() {
+    return inputs.guide.value === "url"
+      ? {url: inputs.source.value, goal: inputs.goal.value}
+      : {guide: inputs.guide.value};
+  }
+
+  onAction(preflightForm, "submit", async () => {
+    clearReview();
+    const body = candidate();
+    const result = await api("/api/preflight", {body});
+    if (JSON.stringify(body) !== JSON.stringify(candidate())) return;
+    reviewed = {
+      consent: result.review_id ? {revision: result.revision, review_id: result.review_id}
+        : {revision: result.revision, guide: body.guide},
+      key: crypto.randomUUID(),
+    };
+    find("#review-plan").textContent = JSON.stringify(result.plan, null, 2);
+    review.hidden = false;
+  });
+  onAction(find("#approve-request"), "click", async () => {
+    const snapshot = reviewed;
+    if (!snapshot) return;
+    const approved = await api("/api/approvals", {body: snapshot.consent});
+    const job = await api("/api/requests", {body: {revision: approved.revision, idempotency_key: snapshot.key}});
+    location.assign("/app/requests/" + encodeURIComponent(job.request_id));
+  });
+}
+
+if (requestView) {
+  const key = encodeURIComponent(requestView.dataset.key);
+  const base = "/api/requests/" + key;
+  if (["QUEUED", "RUNNING"].includes(requestView.dataset.state)) {
+    const stream = new EventSource("/api/runs/" + key + "/events");
+    stream.addEventListener("run", (event) => {
+      if (Number(event.lastEventId) <= Number(requestView.dataset.cursor)) return;
+      requestView.dataset.cursor = event.lastEventId;
+      const item = JSON.parse(event.data);
+      const line = document.createElement("li");
+      line.textContent = [item.kind, item.payload.step || item.payload.reason, item.occurred_at].filter(Boolean).join(" · ");
+      find("#history").append(line);
+      if (["finished", "blocked", "cancelled"].includes(item.kind)) {
+        stream.close();
+        location.reload();
+      }
+    });
+    window.addEventListener("pagehide", () => stream.close(), {once: true});
+  }
+  let publication;
+  let activeSlug;
+  function showPublication(value) {
+    const link = find("#public-link");
+    activeSlug = value?.slug;
+    link.replaceChildren();
+    find("#revoke").hidden = !activeSlug;
+    find("#publish").hidden = Boolean(activeSlug && value.digest === publication.digest);
+    if (activeSlug) {
+      const anchor = document.createElement("a");
+      anchor.href = "/r/" + encodeURIComponent(activeSlug);
+      anchor.textContent = "Open approved replay";
+      link.append(anchor);
+    }
+  }
+
+  for (const button of requestView.querySelectorAll("[data-action]")) {
+    onAction(button, "click", async () => {
+      const action = button.dataset.action;
+      if (action === "preview") {
+        publication = await api(base + "/publication-preview");
+        find("#public-fields").textContent = JSON.stringify(publication.projection, null, 2);
+        find("#publication").hidden = false;
+        showPublication(publication.publication);
+        return;
+      }
+      if (action === "claim" || action === "release") {
+        const body = {generation: Number(button.dataset.generation)};
+        if (action === "release") {
+          if (!find("#release-confirm").checked) throw new Error("Confirm that your work is saved before release.");
+          body.confirm_release = true;
+        }
+        const result = await api("/api/handoffs/" + key + "/" + action, {body});
+        if (button.textContent === "Show workspace path") {
+          feedback.textContent = result.workspace;
+          return;
+        }
+      } else if (action === "watch") {
+        await api("/api/watch", {body: {revision: requestView.dataset.revision}});
+      } else if (action === "pause-watch") {
+        await api("/api/watch/" + encodeURIComponent(button.dataset.watch), {method: "DELETE"});
+      } else if (action === "experiment") {
+        await api(base + "/experiment", {body: {allow_fixture_install: true, repair_mode: "fixture"}});
+      } else {
+        await api(base + "/" + action);
+      }
+      location.reload();
+    });
+  }
+  onAction(find("#publish"), "click", async () => {
+    const published = await api("/api/publications", {
+      body: {preview_id: publication.preview_id, digest: publication.digest, approve_publication: true}
+    });
+    showPublication(published);
+  });
+  onAction(find("#revoke"), "click", async () => {
+    await api("/api/publications/" + encodeURIComponent(activeSlug), {method: "DELETE"});
+    find("#publication").hidden = true;
+    publication = null;
+    feedback.textContent = "Public access revoked.";
+  });
+}

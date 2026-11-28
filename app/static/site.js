@@ -81,7 +81,7 @@ if (summary) {
       summary.textContent = "You have no saved draft in this browser.";
       document.querySelector("#draft-actions").hidden = true;
       document.querySelector("#workspace-status").textContent = "Draft discarded.";
-      document.querySelector(".page-title .button").focus();
+      document.querySelector("#credential")?.focus();
     } catch {
       document.querySelector("#workspace-status").textContent = "The browser could not discard this draft.";
     }

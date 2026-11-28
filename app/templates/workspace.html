@@ -1,9 +1,23 @@
 {% extends "base.html" %}
 {% block title %}Workspace{% endblock %}
 {% block body %}
-<section class="page-title"><p class="eyebrow">Local workspace</p><h1>Your next <em>first day.</em></h1><p class="lede">Start with the SDK you want to try and the first thing you want it to do.</p>
-<a class="button" href="/app/requests/new">Prepare a technology <span aria-hidden="true">↗</span></a></section>
-<section class="workspace-grid"><div class="panel"><h2>Request draft</h2><div id="draft-summary">You have no saved draft in this browser.</div><p id="draft-actions" hidden><a class="plain" href="/app/requests/new">Edit draft →</a> <button class="text-button" id="discard">Discard draft</button></p><p role="status" id="workspace-status"></p></div>
-<div class="panel"><h2>Preparation activity</h2><dl class="activity">
-{% for label, value in [('Ready to start','No verified Studio handoffs'), ('In preparation','No active runs'), ('Needs your input','No pending approvals'), ('Watching','No scheduled checks')] %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl></div></section>
+<section class="page-title compact"><h1>Your <em>workspace.</em></h1></section>
+{% if identity %}
+<section class="panel"><div class="section-head"><h2>Preparation queue</h2><a class="button" href="/app/requests/new">Prepare a technology</a></div>
+{% if requests %}<ul class="request-list">{% for item in requests %}
+<li><a href="/app/requests/{{ item.request_id }}">{{ item.guide }}</a> <span class="status">{{ item.studio or item.state }}</span> <time>{{ item.updated }}</time></li>
+{% endfor %}</ul>{% else %}<p>No requests yet.</p>{% endif %}
+{% if next_page %}<a href="/app?before={{ next_page }}">Older requests</a>{% endif %}
+</section>
+<p><a class="plain" href="/api/board">Six-target evidence board</a></p>
+<p>Signed in as {{ identity }}. <button type="button" class="text-button" id="sign-out">Sign out</button></p>
+{% else %}
+<section class="workspace-grid"><form class="panel form" id="sign-in"><h2>Owner sign-in</h2>
+<label for="credential">Owner credential</label><input id="credential" name="credential" type="password" required autocomplete="current-password">
+<button class="button" type="submit">Sign in</button></form>
+<div class="panel"><h2>Request draft</h2><div id="draft-summary">You have no saved draft in this browser.</div>
+<p id="draft-actions" hidden><a class="plain" href="/app/requests/new">Edit draft</a> <button class="text-button" id="discard">Discard draft</button></p><p role="status" id="workspace-status"></p></div></section>
+{% endif %}
+<p role="status" id="action-status"></p>
+<script defer src="/static/owner.js"></script>
 {% endblock %}

@@ -1,11 +1,25 @@
 {% extends "base.html" %}
 {% block title %}Prepare a technology{% endblock %}
 {% block body %}
-<section class="page-title compact"><a class="plain" href="/app">← Workspace</a><h1>Prepare a <em>technology.</em></h1><p class="lede">Draft an onboarding request in this browser. Live preflight and execution still need a connected runner.</p></section>
+<section class="page-title compact"><a class="plain" href="/app">← Workspace</a><h1>Prepare a <em>technology.</em></h1><p class="lede">{% if identity %}Review the plan before approving a request.{% else %}Save a draft in this browser, then sign in to review the plan.{% endif %}</p></section>
+{% if identity %}
+<form id="preflight" class="panel form">
+<label for="guide">Source</label><select name="guide" id="guide">
+<option value="url">Documentation URL</option><option value="complete">Owned calculator · complete guide</option>
+<option value="incomplete">Owned calculator · missing setup step</option></select>
+<div class="form" id="url-fields"><label for="source">Quickstart URL</label><input id="source" name="source" type="url" required>
+<label for="goal">What should work?</label><textarea id="goal" name="goal" required maxlength="512"></textarea></div>
+<button class="button">Preview plan</button></form>
+<section id="review" class="panel" hidden><h2>Approval plan</h2><pre id="review-plan"></pre>
+<button id="approve-request" class="button" type="button">Approve and queue</button></section>
+<p role="status" id="action-status"></p>
+<script defer src="/static/owner.js"></script>
+{% else %}
 <form id="request-form" class="form panel">
 <label for="source">Quickstart URL</label><input id="source" type="url" required placeholder="https://docs.example.com/quickstart">
 <label for="goal">What should work?</label><textarea id="goal" required maxlength="1000" placeholder="Start a local server and verify its first response."></textarea>
 <label for="profile">Runtime profile</label><select id="profile"><option value="stock-sprite-v1">Stock Sprite</option></select><p class="hint">Bare Linux becomes available after runtime qualification.</p>
 <label class="check"><input type="checkbox" id="watch"> Request a Watch for documentation changes</label>
 <button class="button" type="submit">Save local draft <span aria-hidden="true">→</span></button><p id="form-status" role="status"></p></form>
+{% endif %}
 {% endblock %}

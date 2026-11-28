@@ -1,6 +1,6 @@
 # Day One
 
-Day One aims to take the first day with a new SDK for you and hand you a machine where it already works. The local interface includes the First Run Observatory, an interactive machine diagram, and a workspace for drafting requests. Drafts are stored in the current browser.
+Day One aims to take the first day with a new SDK for you and hand you a machine where it already works. The local workspace lets an owner review a plan, run an approved calculator guide, verify a repair and take over the resulting local Studio. The Observatory serves reviewed public replays.
 
 ## Run locally
 
@@ -64,11 +64,17 @@ Open [the API explorer](http://127.0.0.1:8000/docs), choose **Authorize**, enter
 | Release the local Studio | POST /api/handoffs/{request_id}/release | Send the generation and `"confirm_release": true`. The next build gets a new directory. Existing owner files stay on disk. |
 | End the session | DELETE /api/session | Revokes the session immediately. |
 
-The default trusted origin is `http://127.0.0.1:8000`. Use the exact origin for your browser and the `Origin` header on writes from API clients. Configure `DAY_ONE_ORIGIN` for another port or HTTPS host. Set `DAY_ONE_DB` in the server and owner creation shell to use another private SQLite file. The browser workspace remains a UI mock.
+The default trusted origin is `http://127.0.0.1:8000`. Use the exact origin for your browser and the `Origin` header on writes from API clients. Configure `DAY_ONE_ORIGIN` for another port or HTTPS host. Set `DAY_ONE_DB` in the server and owner creation shell to use another private SQLite file. The owner dashboard uses these routes. Open a request to inspect its private evidence, prepare and claim Studio, enroll in Watch or review the fields of a public replay. Publication requires a separate approval. Revoking access withdraws the replay, badge and card.
 
 ## External documentation preflight
 
 The [URL review guide](docs/URL_PREFLIGHT.md) covers arbitrary public documentation URLs, the six official seeds, approval revisions, scope narrowing and saved requests.
+
+## Local verification
+
+The authenticated request detail includes cancellation, event history, the verified repair packet and a read-only assessment. An explicit `POST /api/requests/{request_id}/judgment` with `{"allow_jev_call":true}` permits one Jev assessment when the operator has configured `DAY_ONE_JEV_API_KEY`. The read-only endpoint uses a stored response or an unscored local rule. Public reports exclude owner identities, credentials, model prompts and raw output.
+
+Use the [Watch guide](docs/WATCH.md) to exercise signed local wakes and the [partner board guide](docs/PARTNER_BOARD.md) to inspect the six seeded goals.
 
 ## Native connector qualification
 
@@ -78,4 +84,4 @@ Use the [Ollama repair runbook](docs/CONNECTOR_REPAIR.md) for the service config
 
 Read the [project guide](docs/START_HERE.md), [build plan](docs/ROADMAP.md) and [UI/UX plan](docs/design/interface.md).
 
-The [final v3.1 specification](docs/PRD_TRD.md) defines the project layout in §13.4, the stack in §16.1 and the ticket order in Appendix A.1. The first ticket is to qualify the Mentor, Rookie and Studio environments and record the results. Cloud provisioning, SDK trials and Studio handoff are pending.
+The [final v3.1 specification](docs/PRD_TRD.md) defines the project layout in §13.4, the stack in §16.1 and the ticket order in Appendix A.1. The first ticket is to qualify the Mentor, Rookie and Studio environments and record the results. Live partner trials, remote Studio takeover and submission depend on platform and provider qualification.

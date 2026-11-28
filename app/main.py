@@ -6,6 +6,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from app import workspace
 from app.api import board, publication, run_control, watch
 from app.api.owner import router
 from app.docs_ingestion.fetch import ReviewError
@@ -25,17 +26,18 @@ async def lifespan(application: FastAPI):
 ROOT = Path(__file__).resolve().parent
 app = FastAPI(title="Day One", lifespan=lifespan)
 app.include_router(router)
-app.include_router(run_control.router)
+app.include_router(workspace.router)
+app.include_router(publication.router)
 app.include_router(watch.router)
 app.include_router(board.router)
-app.include_router(publication.router)
+app.include_router(run_control.router)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 templates = Jinja2Templates(directory=ROOT / "templates")
 
 @app.middleware("http")
 async def private_cache(request: Request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith("/api/"):
+    if request.url.path == "/app" or request.url.path.startswith(("/api/", "/app/")):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -80,16 +82,6 @@ TARGETS = [
 @app.get("/", response_class=HTMLResponse)
 def observatory(request: Request):
     return templates.TemplateResponse(request, "lab.html", {"page": "lab", "targets": TARGETS})
-
-
-@app.get("/app", response_class=HTMLResponse)
-def workspace(request: Request):
-    return templates.TemplateResponse(request, "workspace.html", {"page": "workspace"})
-
-
-@app.get("/app/requests/new", response_class=HTMLResponse)
-def new_request(request: Request):
-    return templates.TemplateResponse(request, "request.html", {"page": "request"})
 
 
 @app.get("/health")

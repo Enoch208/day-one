@@ -117,3 +117,9 @@ footer { border-top: 1px solid var(--line) }
   .assembly { width: 60% }
   .target summary { padding-inline: 0 }
 }
+.panel pre { max-height: 24rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem }
+#request .panel, #review { margin-block: 1.25rem }
+.request-list { padding-left: 1.25rem }
+.request-list li { padding-block: .55rem; overflow-wrap: anywhere }
+time { color: var(--muted); font-size: .85em }
+[hidden] { display: none !important }
