@@ -7,6 +7,8 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.api.owner import router
+from app.docs_ingestion.fetch import ReviewError
+from app.docs_ingestion.review import MissingReview, StaleReview
 from app.handoff.studio import StudioConflict
 from app.verifier.experiment import ExperimentConflict
 from app.auth import OwnerStore, TooManyRequests, database_path
@@ -30,6 +32,21 @@ async def private_cache(request: Request, call_next):
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@app.exception_handler(ReviewError)
+async def invalid_review(request: Request, error: ReviewError):
+    return JSONResponse({"detail": str(error)}, status_code=422)
+
+
+@app.exception_handler(MissingReview)
+async def missing_review(request: Request, error: MissingReview):
+    return JSONResponse({"detail": "Review or approval unavailable"}, status_code=404)
+
+
+@app.exception_handler(StaleReview)
+async def stale_review(request: Request, error: StaleReview):
+    return JSONResponse({"detail": "Revision conflict; inspect the current preflight"}, status_code=409)
 
 
 @app.exception_handler(ExperimentConflict)

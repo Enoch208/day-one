@@ -1,0 +1,8 @@
+[
+  {"id":"apify","name":"Apify","url":"https://docs.apify.com/api/client/python/docs","goal":"Read one permitted sandbox dataset item."},
+  {"id":"box","name":"Box","url":"https://developer.box.com/guides/getting-started","goal":"Read the metadata of an approved sandbox folder."},
+  {"id":"fly","name":"Fly.io","url":"https://docs.fly.io/sprites/quickstart","goal":"Check a known result on a disposable Sprite."},
+  {"id":"ollama","name":"Ollama","url":"https://docs.ollama.com/quickstart","goal":"Obtain a structured response from an approved model."},
+  {"id":"pinecone","name":"Pinecone","url":"https://docs.pinecone.io/guides/get-started/quickstart","goal":"Query an approved sandbox namespace and inspect a known match."},
+  {"id":"typesafe","name":"TypeSafe AI","url":"https://docs.typesafe.ai/sdk/python","goal":"Verify the shape of a typed judgment on a synthetic input."}
+]

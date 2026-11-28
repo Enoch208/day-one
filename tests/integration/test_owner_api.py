@@ -311,3 +311,158 @@ async def test_qualification_command_reuses_owner_request(service, monkeypatch):
         assert first["experiment"]["connector"]["http_status"] == 403
         assert first["experiment"]["verdict"] == "INCONCLUSIVE"
         assert (await http.get("/api/requests/" + first["request_id"])).status_code == 401
+
+
+@pytest.mark.anyio
+async def test_url_review_and_immutable_owner_approval(service, monkeypatch):
+    from app.docs_ingestion import fetch
+
+    source = b"<html><script>unrelated()</script><pre>pip install sample</pre></html>"
+    calls = []
+
+    async def download(url, hosts):
+        calls.append(url)
+        return fetch.Snapshot((url,), "text/html", source)
+
+    monkeypatch.setattr(fetch, "fetch", download)
+    async with client() as first, client() as second:
+        url = "https://docs.example.com/guide"
+        body = {
+            "url": url, "goal": "Read one sandbox record", "effects": ["local_workspace", "read_sandbox"],
+            "execution_hosts": ["api.example.com"], "credential_scope": {
+                "host": "api.example.com", "access": "sandbox_read", "resource": "demo-record",
+                "expires_at": "2099-01-01T00:00:00Z"},
+        }
+        assert (await first.post("/api/preflight", json=body)).status_code == 401
+        assert not calls
+        await login(first, service, "builder")
+        await login(second, service, "another")
+        draft = (await first.post("/api/preflight", json=body)).json()
+        assert draft["plan"]["examples"] == [{"anchor": "block-1", "text": "pip install sample"}]
+        assert "pypi.org" in draft["plan"]["candidate_package_hosts"]
+        assert draft["plan"]["source_sha256"] == hashlib.sha256(source).hexdigest()
+        raw = f"/api/preflights/{draft['review_id']}/source"
+        response = await first.get(raw)
+        assert response.content == source and response.headers["x-content-type-options"] == "nosniff"
+        assert (await second.get(raw)).status_code == 404
+        consent = {key: draft[key] for key in ["revision", "review_id"]}
+        assert (await second.post("/api/approvals", json=consent)).status_code == 404
+        for changes in [{"execution_hosts": ["other.example.com"]}, {"effects": ["download_dependencies"]},
+                        {"credential_scope": {"access": "write"}}, {"effects": [], "allow_reviewed_credential": True},
+                        {"execution_hosts": [], "allow_reviewed_credential": True}]:
+            assert (await first.post("/api/approvals", json={**consent, **changes})).status_code == 422
+        broad = (await first.post("/api/approvals", json={**consent, "allow_reviewed_credential": True})).json()
+        assert broad["policy"]["credential_scope"]["resource"] == "demo-record"
+        narrow = {**consent, "execution_hosts": [], "effects": []}
+        results = await asyncio.gather(*(first.post("/api/approvals", json=narrow) for _ in range(3)))
+        approval = results[0].json()
+        assert all(r.json() == approval for r in results)
+        assert approval["policy"]["credential_scope"] is None
+        assert approval["revision"] != broad["revision"]
+        old_scope = {"revision": broad["revision"], "idempotency_key": "superseded"}
+        assert (await first.post("/api/requests", json=old_scope)).status_code == 409
+        broad_retry = await first.post("/api/approvals", json={**consent, "allow_reviewed_credential": True})
+        assert broad_retry.json()["current"] is False
+        request = {"revision": approval["revision"], "idempotency_key": "reviewed"}
+        assert (await second.post("/api/requests", json=request)).status_code == 404
+        submitted = (await first.post("/api/requests", json=request)).json()
+        path = "/api/requests/" + submitted["request_id"]
+        assert (await first.post(path + "/run")).json()["state"] == "BLOCKED"
+        assert service.run_next() is None
+        source = b"<pre>different instructions</pre>"
+        changed = (await first.post("/api/preflight", json=body)).json()
+        assert changed["review_id"] != draft["review_id"] and changed["revision"] != draft["revision"]
+        assert (await first.post("/api/approvals", json=consent)).status_code == 409
+        assert (await first.post("/api/requests", json={**request, "idempotency_key": "stale"})).status_code == 409
+        assert (await first.post("/api/requests", json=request)).json() == submitted
+        registry = (await first.get("/api/targets")).json()
+        assert len(registry["seeds"]) == 6 and all(not r["current"] for r in registry["approvals"])
+        saved = "/api/approvals/" + approval["revision"]
+        assert (await first.get(saved)).json()["plan"] == draft["plan"]
+        assert (await second.get(saved)).status_code == 404
+        assert (await second.get("/api/targets")).json()["approvals"] == []
+        assert len(calls) == 2
+
+
+@pytest.mark.anyio
+async def test_seeded_preflight_and_invalid_inputs(service, monkeypatch):
+    from app.docs_ingestion import fetch
+
+    async def download(url, hosts):
+        return fetch.Snapshot((url,), "text/markdown", b"# Setup\n\n1. Example\n\n   > ```py\n   > print('test')\n   > ```\n")
+
+    monkeypatch.setattr(fetch, "fetch", download)
+    async with client() as http:
+        await login(http, service, "reviewer")
+        for body in [{"url": "https://docs.example.com/"}, {"target_id": "ollama", "url": "https://docs.example.com/"},
+                     {"target_id": "box", "effects": ["external_write"]},
+                     {"target_id": "box", "credential_scope": {"token": "placeholder"}}]:
+            assert (await http.post("/api/preflight", json=body)).status_code == 422
+        seeds = (await http.get("/api/targets")).json()["seeds"]
+        assert {s["id"] for s in seeds} == {"apify", "box", "fly", "ollama", "pinecone", "typesafe"}
+        for seed in seeds:
+            result = (await http.post("/api/preflight", json={"target_id": seed["id"]})).json()
+            assert result["plan"]["source_url"] == seed["url"]
+            assert result["plan"]["examples"] == [{"anchor": "block-1", "text": "print('test')\n"}]
+        assert (await http.post("/api/preflight", json={"target_id": "unknown"})).status_code == 404
+
+
+@pytest.mark.anyio
+async def test_slow_fetch_cannot_replace_newer_review(service, monkeypatch):
+    from app.docs_ingestion import fetch
+
+    started, resume = asyncio.Event(), asyncio.Event()
+
+    async def download(url, hosts):
+        if not started.is_set():
+            started.set()
+            await resume.wait()
+            return fetch.Snapshot((url,), "text/plain", b"older response")
+        return fetch.Snapshot((url,), "text/plain", b"newer response")
+
+    monkeypatch.setattr(fetch, "fetch", download)
+    async with client() as http:
+        await login(http, service, "concurrent")
+        older = asyncio.create_task(http.post("/api/preflight", json={"target_id": "box"}))
+        await asyncio.wait_for(started.wait(), 5)
+        try:
+            newer = await http.post("/api/preflight", json={"target_id": "box"})
+        finally:
+            resume.set()
+        assert (await older).status_code == 409
+        assert newer.status_code == 200
+        current = newer.json()
+        stale_digest = {"revision": "0" * 64, "review_id": current["review_id"]}
+        assert (await http.post("/api/approvals", json=stale_digest)).status_code == 409
+        assert (await http.post("/api/approvals", json={**stale_digest, "revision": current["revision"]})).status_code == 200
+
+
+@pytest.mark.anyio
+async def test_scope_expiry_requires_new_approval(service, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+    from app.docs_ingestion import fetch, review
+
+    async def download(url, hosts):
+        return fetch.Snapshot((url,), "text/plain", b"Review this example.")
+
+    monkeypatch.setattr(fetch, "fetch", download)
+    starts = datetime.now(UTC)
+    expires = starts + timedelta(minutes=5)
+    body = {"target_id": "box", "execution_hosts": ["api.box.com"], "effects": ["read_sandbox"],
+            "credential_scope": {"host": "api.box.com", "resource": "sandbox-folder", "access": "sandbox_read",
+                                 "expires_at": expires.isoformat()}}
+    async with client() as http:
+        await login(http, service, "expiry")
+        draft = (await http.post("/api/preflight", json=body)).json()
+        consent = {"review_id": draft["review_id"], "revision": draft["revision"], "allow_reviewed_credential": True}
+        approval = (await http.post("/api/approvals", json=consent)).json()
+
+        class Later(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return expires + timedelta(seconds=1)
+
+        monkeypatch.setattr(review, "datetime", Later)
+        assert (await http.post("/api/approvals", json=consent)).status_code == 422
+        assert (await http.post("/api/requests", json={
+            "revision": approval["revision"], "idempotency_key": "expired"})).status_code == 409

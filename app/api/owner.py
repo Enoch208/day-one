@@ -6,9 +6,11 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.auth import SESSION_SECONDS, OwnerStore
+from app.docs_ingestion import fetch as documents, review
 from app.handoff import studio
 from app.verifier.experiment import run_experiment
 from app.orchestrator.fixture import encode, preview, revision
@@ -82,13 +84,22 @@ def sign_out(request: Request, response: Response, db: DB, identity: Owner):
 
 
 @router.post("/preflight")
-def preflight(body: Guide, identity: Owner):
+async def preflight(body: Guide | review.Candidate, identity: Owner, db: DB):
+    if isinstance(body, review.Candidate):
+        await run_in_threadpool(db.limit, "preflight:" + identity, 12, 60)
+        source, goal = await run_in_threadpool(review.resolve, db, identity, body)
+        sequence = await run_in_threadpool(review.current_sequence, db, identity, source)
+        snapshot = await documents.fetch(source, body.redirect_hosts)
+        plan = await run_in_threadpool(review.make_plan, body, goal, snapshot)
+        return await run_in_threadpool(review.record, db, identity, plan, snapshot, sequence)
     plan = preview(body.guide)
     return {"revision": revision(plan), "plan": plan}
 
 
 @router.post("/approvals")
-def approve(body: Approval, identity: Owner, db: DB):
+def approve(body: Approval | review.Consent, identity: Owner, db: DB):
+    if isinstance(body, review.Consent):
+        return review.approve(db, identity, body)
     plan = preview(body.guide)
     if body.revision != revision(plan):
         raise HTTPException(409, "Preview the current revision")
@@ -104,15 +115,16 @@ def submit(body: Submission, identity: Owner, db: DB):
         conn.execute("BEGIN IMMEDIATE")
         approval = conn.execute("SELECT guide FROM approvals WHERE owner=? AND revision=?",
                                 (identity, body.revision)).fetchone()
-        if approval is None:
-            raise HTTPException(404, "Approval unavailable")
         existing = conn.execute(
             "SELECT request_id FROM owner_requests WHERE owner=? AND idempotency_key=?",
             (identity, body.idempotency_key),
         ).fetchone()
         request_id = existing["request_id"] if existing else str(uuid.uuid4())
         try:
-            db.enqueue(conn, request_id, approval["guide"], body.revision)
+            if approval is None:
+                review.enqueue(conn, db, identity, request_id, body.revision, existing)
+            else:
+                db.enqueue(conn, request_id, approval["guide"], body.revision)
         except ValueError as error:
             raise HTTPException(409, str(error)) from error
         if not existing:
@@ -184,3 +196,25 @@ class ExperimentConsent(BaseModel):
 @router.post("/requests/{request_id}/experiment")
 def experiment(body: ExperimentConsent, key: OwnedRequest, db: DB):
     return run_experiment(db, key, body.repair_mode)
+
+
+@router.get("/targets")
+def targets(identity: Owner, db: DB):
+    return review.registry(db, identity)
+
+
+@router.get("/approvals/{digest}")
+def inspect_approval(digest: review.Digest, identity: Owner, db: DB):
+    return review.snapshot_review(db, identity, digest)
+
+
+@router.get("/preflights/{review_id}/source")
+def source_snapshot(review_id: int, identity: Owner, db: DB):
+    with closing(db.connect()) as conn:
+        row = conn.execute("SELECT source FROM url_reviews WHERE owner=? AND sequence=?",
+                           (identity, review_id)).fetchone()
+    if row is None:
+        raise review.MissingReview()
+    return Response(row["source"], media_type="application/octet-stream",
+                    headers={"Content-Disposition": 'attachment; filename="documentation.txt"',
+                             "X-Content-Type-Options": "nosniff"})
