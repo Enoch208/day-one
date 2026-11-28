@@ -11,6 +11,7 @@ from pathlib import Path
 
 from app.orchestrator.fixture import check_result, encode, execute_in, preview, revision
 from app.orchestrator.requests import RequestStore
+from app.verifier import packet
 
 STUDIO_SCHEMA = """
 CREATE TABLE IF NOT EXISTS local_handoffs (
@@ -65,6 +66,13 @@ def verified_plan(db, request_id):
     proof = json.loads(experiment["receipt"])
     if proof["verdict"] != "VERIFIED_REPAIR" or proof["original_revision"] != request["revision"]:
         raise StudioConflict("A verified repair is required")
+    if "packet_sha256" in proof or "implementation" in proof or "operation" in (proof.get("proposal") or {}):
+        try:
+            body = packet.content(request_id, plan, proof)
+            if revision(body) != proof.get("packet_sha256"):
+                raise StudioConflict("The repair packet failed its evidence checksum")
+        except (packet.PacketUnavailable, AttributeError, KeyError, TypeError) as error:
+            raise StudioConflict("The repair packet is incomplete") from error
     plan = {**plan, "steps": proof["proposal"]["steps"]}
     if revision(plan) != proof["arms"]["B"]["revision"]:
         raise StudioConflict("Verified plan revision mismatch")
@@ -172,8 +180,11 @@ def starter(store: RequestStore, request_id: str) -> bytes:
         ).fetchone()
     if row is None:
         raise StudioConflict("Prepare the local Studio first")
-    plan, receipt = json.loads(row["plan"]), json.loads(row["receipt"])
-    plan["steps"] = receipt.get("steps", plan["steps"])
+    return starter_archive(json.loads(row["plan"]), json.loads(row["receipt"]))
+
+
+def starter_archive(plan, receipt) -> bytes:
+    plan = {**plan, "steps": receipt.get("steps", plan["steps"])}
     files = {"day_one_calc.py": plan["sdk"], "example.py": plan["example"]}
     hashes = {key: hashlib.sha256(value.encode()).hexdigest() for key, value in files.items()}
     if revision(plan) != receipt["revision"] or hashes != receipt["sha256"]:
