@@ -3,11 +3,13 @@ from contextlib import closing
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from app.api.owner import COOKIE, DB, OwnedRequest
+from app import board
+from app.api.owner import COOKIE, DB, OwnedRequest, Owner
+from app.docs_ingestion.review import SEEDS
 from app.orchestrator.fixture import GUIDES
 
 router = APIRouter(prefix="/app")
@@ -34,10 +36,17 @@ def workspace(request: Request, db: DB, before: Annotated[int | None, Query(gt=0
     })
 
 
+@router.get("/targets", response_class=HTMLResponse)
+def partner_goals(request: Request, identity: Owner, db: DB):
+    return templates.TemplateResponse(request, "targets.html", {"page": "workspace", "board": board.board(db, identity)})
+
+
 @router.get("/requests/new", response_class=HTMLResponse)
-def new_request(request: Request, db: DB):
+def new_request(request: Request, db: DB, target: str | None = None):
+    if target is not None and target not in SEEDS:
+        raise HTTPException(404, "Unknown quickstart")
     identity = db.session_owner(request.cookies.get(COOKIE, ""))
-    return templates.TemplateResponse(request, "request.html", {"page": "request", "identity": identity})
+    return templates.TemplateResponse(request, "request.html", {"page": "request", "identity": identity, "seed": SEEDS.get(target)})
 
 
 @router.get("/requests/{request_id}", response_class=HTMLResponse)

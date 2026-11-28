@@ -23,6 +23,11 @@ async def test_workspace_controls_private_receipts_and_cached_pages(tmp_path, mo
             assert (await http.post("/api/session", headers={"Authorization": "Bearer " + token})).status_code == 204
         sign_in = (await visitor.get("/app")).text
         assert 'method="post" action="/api/session"' in sign_in and 'name="credential"' not in sign_in
+        assert (await visitor.get("/app/targets")).status_code == 401
+        assert "0 goals executed" in (await first.get("/app/targets")).text
+        assert (await first.get("/app/requests/new", params={"target": "other"})).status_code == 404
+        seed_page = await first.get("/app/requests/new", params={"target": "box"})
+        assert 'data-target="box"' in seed_page.text and "Box · official quickstart" in seed_page.text
         assert "Preview plan" in (await first.get("/app/requests/new")).text
         draft = (await first.post("/api/preflight", json={"guide": "incomplete"})).json()
         approved = (await first.post("/api/approvals", json={"guide": "incomplete", "revision": draft["revision"]})).json()

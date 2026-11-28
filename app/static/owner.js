@@ -61,6 +61,7 @@ if (preflightForm) {
     review.hidden = true;
     const needsUrl = inputs.guide.value === "url";
     urlFields.hidden = !needsUrl;
+    if (find("#seed-details")) find("#seed-details").hidden = inputs.guide.value !== "seed";
     inputs.source.required = needsUrl;
     inputs.goal.required = needsUrl;
   }
@@ -72,6 +73,7 @@ if (preflightForm) {
   clearReview();
   preflightForm.addEventListener("input", clearReview);
   function candidate() {
+    if (inputs.guide.value === "seed") return {target_id: preflightForm.dataset.target};
     return inputs.guide.value === "url"
       ? {url: inputs.source.value, goal: inputs.goal.value}
       : {guide: inputs.guide.value};

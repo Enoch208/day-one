@@ -9,7 +9,7 @@
 {% endfor %}</ul>{% else %}<p>No requests yet.</p>{% endif %}
 {% if next_page %}<a href="/app?before={{ next_page }}">Older requests</a>{% endif %}
 </section>
-<p><a class="plain" href="/api/board">Six-target evidence board</a></p>
+<p><a class="plain" href="/app/targets">Six-target evidence board</a></p>
 <p>Signed in as {{ identity }}. <button type="button" class="text-button" id="sign-out">Sign out</button></p>
 {% else %}
 <section class="workspace-grid"><form class="panel form" id="sign-in" method="post" action="/api/session"><h2>Owner sign-in</h2>
