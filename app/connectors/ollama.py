@@ -10,6 +10,8 @@ from typing import Annotated, Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from app.orchestrator.fixture import revision
+
 
 class Action(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
@@ -64,26 +66,36 @@ class OllamaRepair:
                 {"role": "user", "content": json.dumps(evidence, sort_keys=True)},
             ],
         }
+        limits = {"model_calls": 1, "request_timeout_seconds": 30, "connect_timeout_seconds": 5,
+                  "stream_deadline_seconds": 45, "max_reply_bytes": 65536}
         receipt = {
+            "comparison_controls": {
+                "lane": "repair_after_reproduction", "messages_sha256": revision(body["messages"]),
+                "action_schema_sha256": revision(DECISION.json_schema()),
+                "parameters": {key: body[key] for key in ("stream", "temperature", "max_tokens")}, "limits": limits,
+            },
             "provider": "fly-ollama", "model": self.model, "started_at": datetime.now(UTC).isoformat(),
             "input_sha256": hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest(),
         }
         started = time.monotonic()
         url = f"https://api.sprites.dev/v1/gateway/ollama/{self.connection_id}/v1/chat/completions"
         try:
-            with httpx.Client(timeout=httpx.Timeout(30, connect=5), trust_env=False) as client:
+            with httpx.Client(timeout=httpx.Timeout(limits["request_timeout_seconds"], connect=limits["connect_timeout_seconds"]), trust_env=False) as client:
                 with client.stream("POST", url, json=body, headers={"Accept-Encoding": "identity"}) as response:
                     receipt["http_status"] = response.status_code
                     response.raise_for_status()
                     payload = bytearray()
                     for chunk in response.iter_bytes():
-                        if len(payload) + len(chunk) > 65536 or time.monotonic() - started > 45:
+                        if len(payload) + len(chunk) > limits["max_reply_bytes"] or time.monotonic() - started > limits["stream_deadline_seconds"]:
                             raise ValueError("Invalid completion")
                         payload.extend(chunk)
             receipt["response_sha256"] = hashlib.sha256(payload).hexdigest()
             envelope = json.loads(payload)
             if not isinstance(envelope, dict):
                 raise ValueError("Invalid completion")
+            served = envelope.get("model")
+            if isinstance(served, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,127}", served):
+                receipt["served_model"] = served
             choice = envelope["choices"][0]
             if choice["finish_reason"] != "stop":
                 raise ValueError("Invalid completion")

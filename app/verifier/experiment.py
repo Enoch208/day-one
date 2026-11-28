@@ -167,9 +167,12 @@ def run_locked_experiment(store, db, worker, key, mode):
 
     receipt = compare(plan, connector, reserve_call, reservation)
     receipt["rookie"] = {"worker": worker, "fence": reservation.fence}
-    if receipt["verdict"] == "VERIFIED_REPAIR":
+    if mode == "fly-ollama" or receipt["verdict"] == "VERIFIED_REPAIR":
         receipt["implementation"] = packet.implementation()
+    if receipt["verdict"] == "VERIFIED_REPAIR":
         receipt["packet_sha256"] = revision(packet.content(key, plan, receipt))
+    if mode == "fly-ollama":
+        receipt["native_receipt_sha256"] = revision({"request_id": key, "receipt": receipt})
     with reservation.transaction() as conn:
         conn.execute("INSERT INTO fixture_experiments VALUES (?,?)", (key, encode(receipt)))
         conn.execute("DELETE FROM pending_experiments WHERE request_key=?", (key,))
