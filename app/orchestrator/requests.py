@@ -1,5 +1,6 @@
 import fcntl
 import json
+import os
 import sqlite3
 import subprocess
 from contextlib import closing
@@ -30,7 +31,12 @@ CREATE TABLE IF NOT EXISTS events (
 class RequestStore:
     def __init__(self, path: Path):
         self.path = path.resolve()
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        fd = os.open(self.path, os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            os.fchmod(fd, 0o600)
+        finally:
+            os.close(fd)
         with closing(self.connect()) as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(SCHEMA)
@@ -53,19 +59,22 @@ class RequestStore:
             raise ValueError("A request key is required")
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            existing = db.execute("SELECT * FROM requests WHERE request_key=?", (key,)).fetchone()
-            if existing:
-                if (existing["guide"], existing["revision"]) != (guide, approved_revision):
-                    raise ValueError("Request key already identifies a different approval")
-                return
-            plan = preview(guide)
-            if revision(plan) != approved_revision:
-                raise ValueError("Preview the current plan and approve its exact revision")
-            db.execute(
-                "INSERT INTO requests(request_key,guide,revision,plan,state) VALUES (?,?,?,?,'QUEUED')",
-                (key, guide, approved_revision, encode(plan)),
-            )
-            self.event(db, key, 0, "approved", {"revision": approved_revision})
+            self.enqueue(db, key, guide, approved_revision)
+
+    def enqueue(self, db, key: str, guide: str, approved_revision: str):
+        existing = db.execute("SELECT * FROM requests WHERE request_key=?", (key,)).fetchone()
+        if existing:
+            if (existing["guide"], existing["revision"]) != (guide, approved_revision):
+                raise ValueError("Request key already identifies a different approval")
+            return
+        plan = preview(guide)
+        if revision(plan) != approved_revision:
+            raise ValueError("Preview the current plan and approve its exact revision")
+        db.execute(
+            "INSERT INTO requests(request_key,guide,revision,plan,state) VALUES (?,?,?,?,'QUEUED')",
+            (key, guide, approved_revision, encode(plan)),
+        )
+        self.event(db, key, 0, "approved", {"revision": approved_revision})
 
     def report(self, key: str) -> dict:
         with closing(self.connect()) as db:

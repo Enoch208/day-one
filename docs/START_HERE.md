@@ -4,7 +4,7 @@ Day One starts with one question from its owner. Can I get this SDK to do one sp
 
 ## Current checkout
 
-Run `uv sync --locked` and `uv run uvicorn app.main:app --reload`. Open the Observatory at `/`, then choose **Prepare a technology**. The form saves a draft in this browser. The six registry rows are untested. Live execution, authenticated owner accounts, and Studio handoff are pending.
+Run `uv sync --locked` and `uv run uvicorn app.main:app --reload`. Open the Observatory at `/`, then choose **Prepare a technology**. The form saves a draft in this browser. The six registry rows are untested. The [private owner API](../README.md#private-owner-api) supports local fixture runs. Fly execution and Studio handoff are pending.
 
 ## Working documents
 
@@ -15,6 +15,6 @@ Run `uv sync --locked` and `uv run uvicorn app.main:app --reload`. Open the Obse
 
 ## First working session
 
-1. Run the [owned fixture](../README.md#run-the-local-fixture), inspect its stored evidence and start the [private owner request path](ROADMAP.md#next-implementation-pr). The current UI is a mock pending owner design review.
+1. Run the [owned fixture](../README.md#run-the-local-fixture), inspect its stored evidence through the [private owner API](../README.md#private-owner-api). The current UI is a mock pending owner design review.
 2. Confirm the Fly organization and spend ceiling before provisioning. Record actual Sprite and connector availability under T01.
 3. Implement one complete request through handoff before expanding the public registry. Update the claim ledger when a milestone has reproducible evidence.

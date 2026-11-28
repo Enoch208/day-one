@@ -1,14 +1,39 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from app.api.owner import router
+from app.auth import OwnerStore, TooManyRequests, database_path
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    application.state.owners = OwnerStore(database_path())
+    yield
+
+
 ROOT = Path(__file__).resolve().parent
-app = FastAPI(title="Day One")
+app = FastAPI(title="Day One", lifespan=lifespan)
+app.include_router(router)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 templates = Jinja2Templates(directory=ROOT / "templates")
+
+@app.middleware("http")
+async def private_cache(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.exception_handler(TooManyRequests)
+async def rate_limited(request: Request, error: TooManyRequests):
+    return JSONResponse({"detail": "Too many requests"}, status_code=429, headers={"Retry-After": "60"})
+
 
 TARGETS = [
     ("Apify", "Automation", "AP"),
