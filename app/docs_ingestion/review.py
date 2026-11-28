@@ -278,13 +278,13 @@ def snapshot_review(store, owner, digest):
                 "policy": json.loads(row["policy"]), "approved_at": row["approved_at"], "fetched_at": row["fetched_at"]}
 
 
-def enqueue(conn, store, owner, key, digest, existing):
+def enqueue(conn, store, owner, key, digest, existing, priority):
     row = approval_record(conn, owner, digest)
     if row is None:
         raise MissingReview()
     if existing:
-        saved = conn.execute("SELECT revision FROM requests WHERE request_key=?", (key,)).fetchone()
-        if saved["revision"] != digest:
+        saved = conn.execute("SELECT revision,priority FROM requests WHERE request_key=?", (key,)).fetchone()
+        if saved["revision"] != digest or saved["priority"] != priority:
             raise StaleReview()
         return
     if row["current_digest"] != digest or head(conn, owner, row["target"])["sequence"] != row["sequence"]:
@@ -295,6 +295,6 @@ def enqueue(conn, store, owner, key, digest, existing):
         raise StaleReview()
     plan = {**json.loads(row["plan"]), "policy": policy}
     conn.execute(
-        """INSERT INTO requests(request_key,guide,revision,plan,state) VALUES (?,?,?,?,'BLOCKED')""",
-        (key, row["target"], digest, encode(plan)))
+        """INSERT INTO requests(request_key,guide,revision,plan,state,priority) VALUES (?,?,?,?,'BLOCKED',?)""",
+        (key, row["target"], digest, encode(plan), priority))
     store.event(conn, key, 0, "blocked", {"revision": digest, "reason": plan["assessment"]["reason"]})

@@ -2,12 +2,13 @@ import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 from subprocess import run
 
 import pytest
 
-from app.orchestrator import fixture
+from app.orchestrator import fixture, rookies
 from app.orchestrator.requests import RequestStore
 
 
@@ -85,7 +86,7 @@ import sys
 from pathlib import Path
 from app.orchestrator import requests
 
-def interrupted(plan):
+def interrupted(plan, before_step):
     yield {"step": "install-sdk", "exit_code": 0}
     os._exit(17)
 
@@ -107,13 +108,16 @@ requests.RequestStore(Path(sys.argv[1])).run("recover")
     ]
 
 
-def test_worker_priority_fifo_and_concurrent_claims(tmp_path):
+def test_worker_priority_fifo_and_concurrent_claims(tmp_path, monkeypatch):
+    monkeypatch.setattr(rookies, "now", lambda: datetime(2026, 11, 29, 12, tzinfo=rookies.WAT))
     store = RequestStore(tmp_path / "queue.db")
     approved = fixture.revision(fixture.preview("complete"))
     for key, priority in [("night", "background"), ("first", "owner"), ("second", "owner")]:
         store.approve(key, "complete", approved, priority)
     assert store.run_next()["request_key"] == "first"
     assert store.run_next()["request_key"] == "second"
+    assert store.run_next() is None
+    monkeypatch.setattr(rookies, "now", lambda: datetime(2026, 11, 29, 23, tzinfo=rookies.WAT))
     with ThreadPoolExecutor(max_workers=4) as executor:
         reports = list(executor.map(lambda _: store.run_next(), range(4)))
     completed = [report for report in reports if report]

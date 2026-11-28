@@ -13,6 +13,7 @@ from app.auth import SESSION_SECONDS, OwnerStore
 from app.docs_ingestion import fetch as documents, review
 from app.handoff import studio
 from app.verifier.experiment import run_experiment
+from app.orchestrator.rookies import PRIORITIES, Priority
 from app.orchestrator.fixture import encode, preview, revision
 
 router = APIRouter(prefix="/api")
@@ -31,6 +32,7 @@ class Approval(Guide):
 
 class Submission(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    priority: Priority = "owner"
     revision: str = Field(pattern=r"^[0-9a-f]{64}$")
     idempotency_key: str = Field(min_length=1, max_length=128, pattern=r"^[a-zA-Z0-9._-]+$")
 
@@ -122,9 +124,9 @@ def submit(body: Submission, identity: Owner, db: DB):
         request_id = existing["request_id"] if existing else str(uuid.uuid4())
         try:
             if approval is None:
-                review.enqueue(conn, db, identity, request_id, body.revision, existing)
+                review.enqueue(conn, db, identity, request_id, body.revision, existing, PRIORITIES[body.priority])
             else:
-                db.enqueue(conn, request_id, approval["guide"], body.revision)
+                db.enqueue(conn, request_id, approval["guide"], body.revision, body.priority)
         except ValueError as error:
             raise HTTPException(409, str(error)) from error
         if not existing:

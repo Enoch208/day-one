@@ -6,9 +6,10 @@ import subprocess
 from contextlib import closing, contextmanager
 from pathlib import Path
 
+from app.orchestrator import rookies
 from app.orchestrator.fixture import check_result, encode, execute, preview, revision
-
-PRIORITIES = {"owner": 0, "background": 1}
+from app.orchestrator.rookies import PRIORITIES
+from app.verifier.experiment import ExperimentConflict, run_locked_experiment
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS requests (
@@ -42,7 +43,7 @@ class RequestStore:
             os.close(fd)
         with closing(self.connect()) as db:
             db.execute("PRAGMA journal_mode=WAL")
-            db.executescript(SCHEMA)
+            db.executescript(SCHEMA + rookies.SCHEMA)
             with db:
                 db.execute("BEGIN IMMEDIATE")
                 if "priority" not in {row["name"] for row in db.execute("PRAGMA table_info(requests)")}:
@@ -104,57 +105,97 @@ class RequestStore:
             }
 
     @contextmanager
-    def reserve_worker(self):
-        lock_path = self.path.with_name(self.path.name + ".worker.lock")
-        with lock_path.open("a") as worker, closing(self.connect()) as db:
-            fcntl.flock(worker, fcntl.LOCK_EX)
-            yield db
+    def lock_worker(self, key=None, worker=None):
+        with closing(self.connect()) as db:
+            if worker is None:
+                bound = db.execute("SELECT worker FROM rookie_bindings WHERE request_key=?", (key,)).fetchone()
+                worker = bound["worker"] if bound else rookies.PRIMARY
+            if worker not in {rookies.PRIMARY, rookies.SECONDARY} or not db.execute(
+                "SELECT 1 FROM rookie_capacity WHERE worker=?", (worker,)
+            ).fetchone():
+                raise rookies.ReservationConflict("Rookie is not enabled")
+            suffix = ".worker.lock" if worker == rookies.PRIMARY else ".worker-2.lock"
+            with self.path.with_name(self.path.name + suffix).open("a") as handle:
+                fcntl.flock(handle, fcntl.LOCK_EX)
+
+                def interrupt_unfinished():
+                    with db:
+                        db.execute(
+                            """UPDATE rookie_reservations SET state='INTERRUPTED',ended=?
+                               WHERE worker=? AND state='ACTIVE'""", (rookies.now().isoformat(), worker),
+                        )
+
+                interrupt_unfinished()
+                try:
+                    yield db, worker
+                except BaseException:
+                    interrupt_unfinished()
+                    raise
 
     def run(self, key: str) -> dict:
-        with self.reserve_worker() as db:
-            return self.run_reserved(db, key)
+        with self.lock_worker(key) as (db, worker):
+            reservation = rookies.acquire(db, worker, key)
+            return self.run_reserved(reservation) if reservation else self.report(key)
 
-    def run_next(self) -> dict | None:
-        with self.reserve_worker() as db:
-            row = db.execute(
-                """SELECT request_key FROM requests WHERE state IN ('QUEUED','RUNNING')
-                ORDER BY CASE state WHEN 'RUNNING' THEN 0 ELSE 1 END, priority, rowid LIMIT 1"""
-            ).fetchone()
-            if row is None:
-                return None
-            return self.run_reserved(db, row["request_key"], scheduled=True)
-
-    def run_reserved(self, db, key: str, scheduled: bool = False) -> dict:
-        record = self.report(key)
-        if record["state"] in {"QUEUED", "RUNNING"}:
-            attempt = record["attempt"] + 1
-            plan = record["plan"]
-            if revision(plan) != record["revision"] or preview(record["guide"]) != plan:
-                message = "Fixture or runtime changed. Preview and approve a new request."
-                with db:
-                    db.execute("UPDATE requests SET state='BLOCKED' WHERE request_key=?", (key,))
-                    self.event(db, key, record["attempt"], "blocked", {"reason": message})
-                if scheduled:
-                    return self.report(key)
-                raise ValueError(message)
-            with db:
-                if record["state"] == "RUNNING":
-                    self.event(db, key, record["attempt"], "interrupted", {})
-                db.execute("UPDATE requests SET state='RUNNING',attempt=? WHERE request_key=?", (attempt, key))
-                self.event(db, key, attempt, "started", {"profile": plan["profile"]})
-            observations = []
-            try:
-                for observation in execute(plan):
+    def run_next(self, worker=rookies.PRIMARY) -> dict | None:
+        with self.lock_worker(worker=worker) as (db, worker):
+            while True:
+                reservation = rookies.acquire(db, worker)
+                if not isinstance(reservation, rookies.InterruptedExperiment):
+                    return self.run_reserved(reservation, scheduled=True) if reservation else None
+                try:
+                    receipt = run_locked_experiment(self, db, worker, reservation.key, reservation.mode)
+                except rookies.ScheduleConflict:
+                    continue
+                except ExperimentConflict as error:
                     with db:
-                        self.event(db, key, attempt, "step", observation)
-                    observations.append(observation)
-                passed = check_result(plan, observations)
-                state = "PASSED" if passed else "FAILED"
-                receipt = {"oracle": plan["oracle"], "matched": passed}
-            except (OSError, subprocess.TimeoutExpired) as error:
-                state = "FAILED_INTERNAL"
-                receipt = {"error": type(error).__name__}
-            with db:
-                db.execute("UPDATE requests SET state=? WHERE request_key=?", (state, key))
-                self.event(db, key, attempt, "finished", receipt)
+                        db.execute("UPDATE pending_experiments SET recoverable=0 WHERE request_key=?", (reservation.key,))
+                    return {"request_key": reservation.key, "state": "BLOCKED", "phase": "experiment", "reason": str(error)}
+                return {"request_key": reservation.key, "state": receipt["verdict"], "phase": "experiment", "receipt": receipt}
+
+    def run_reserved(self, reservation: rookies.Reservation, scheduled: bool = False) -> dict:
+        key = reservation.key
+        record = self.report(key)
+        plan = record["plan"]
+        attempt = record["attempt"] + 1
+        if revision(plan) != record["revision"] or preview(record["guide"]) != plan:
+            message = "Fixture or runtime changed. Preview and approve a new request."
+            with reservation.transaction() as db:
+                db.execute("UPDATE requests SET state='BLOCKED' WHERE request_key=?", (key,))
+                self.event(db, key, record["attempt"], "blocked", {"reason": message})
+                reservation.close(db)
+            if scheduled:
+                return self.report(key)
+            raise ValueError(message)
+
+        with reservation.transaction() as db:
+            if record["state"] == "RUNNING":
+                self.event(db, key, record["attempt"], "interrupted", {})
+            if attempt > 2:
+                db.execute("UPDATE requests SET state='INCONCLUSIVE' WHERE request_key=?", (key,))
+                self.event(db, key, record["attempt"], "finished", {"reason": "restart_budget_exhausted"})
+                reservation.close(db)
+            else:
+                db.execute("UPDATE requests SET state='RUNNING',attempt=? WHERE request_key=?", (attempt, key))
+                self.event(db, key, attempt, "started", {
+                    "profile": plan["profile"], "worker": reservation.worker, "fence": reservation.fence,
+                })
+        if attempt > 2:
+            return self.report(key)
+        observations = []
+        try:
+            for observation in execute(plan, before_step=reservation.check):
+                with reservation.transaction() as db:
+                    self.event(db, key, attempt, "step", observation)
+                observations.append(observation)
+            passed = check_result(plan, observations)
+            state = "PASSED" if passed else "FAILED"
+            receipt = {"oracle": plan["oracle"], "matched": passed}
+        except (OSError, subprocess.TimeoutExpired) as error:
+            state = "FAILED_INTERNAL"
+            receipt = {"error": type(error).__name__}
+        with reservation.transaction() as db:
+            db.execute("UPDATE requests SET state=? WHERE request_key=?", (state, key))
+            self.event(db, key, attempt, "finished", receipt)
+            reservation.close(db)
         return self.report(key)

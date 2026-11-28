@@ -38,14 +38,16 @@ def preview(guide: str) -> dict:
     }
 
 
-def execute(plan: dict):
+def execute(plan: dict, before_step=None):
     with TemporaryDirectory(prefix="day-one-calculator-") as directory:
         root = Path(directory)
-        yield from execute_in(plan, root)
+        yield from execute_in(plan, root, before_step)
 
 
-def execute_in(plan: dict, root: Path):
+def execute_in(plan: dict, root: Path, before_step=None):
     for step in plan["steps"]:
+        if before_step is not None:
+            before_step()
         if step == "install-sdk":
             (root / "day_one_calc.py").write_text(plan["sdk"])
             yield {"step": step, "exit_code": 0}

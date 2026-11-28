@@ -10,6 +10,7 @@ from app.api.owner import router
 from app.docs_ingestion.fetch import ReviewError
 from app.docs_ingestion.review import MissingReview, StaleReview
 from app.handoff.studio import StudioConflict
+from app.orchestrator.rookies import ReservationConflict
 from app.verifier.experiment import ExperimentConflict
 from app.auth import OwnerStore, TooManyRequests, database_path
 
@@ -51,7 +52,8 @@ async def stale_review(request: Request, error: StaleReview):
 
 @app.exception_handler(ExperimentConflict)
 @app.exception_handler(StudioConflict)
-async def studio_conflict(request: Request, error: StudioConflict | ExperimentConflict):
+@app.exception_handler(ReservationConflict)
+async def execution_conflict(request: Request, error: StudioConflict | ExperimentConflict | ReservationConflict):
     return JSONResponse({"detail": str(error)}, status_code=409)
 
 

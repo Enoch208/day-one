@@ -30,7 +30,19 @@ Each new request starts in a fresh temporary directory. Reusing a key returns th
 
 ### Pull the next job
 
-Run `uv run python -m app.fixture_cli work` from the repository root to process one pending local job. It returns the stored receipt or `{"state":"IDLE"}`. Multiple worker invocations on the same local database share one operating-system lock. The worker resumes interrupted jobs first, then takes owner requests in submission order, then background jobs. To enqueue a background fixture, pass `--priority background` to the CLI approval command. The owner API uses normal owner priority.
+Run `uv run python -m app.fixture_cli work` to process the next eligible request. It returns the receipt or `{"state":"IDLE"}`. For the CLI, set the job class with `approve --priority CLASS`. For the owner API, set `priority` on `POST /api/requests`. The default is `owner`.
+
+| Start time in WAT (Africa/Lagos) | Job classes in dispatch order |
+| --- | --- |
+| 07:00 until 22:00 | Owner, hero, sponsor |
+| 22:00 until 07:00 | Benchmark, comparison, background, owner, hero, sponsor |
+| 02:00 until 03:00 | Watch can start after all other eligible classes |
+
+Closing times are exclusive. Within a class, interrupted work gets the first eligible slot and new requests run in submission order. An active four-arm experiment keeps its Rookie through the final receipt, even across a window boundary. Each fixture command, connector dispatch and receipt write checks the reservation generation. Repeating a completed request returns the saved result at any hour.
+
+All worker processes use the same SQLite database and lock directory on one POSIX controller. The next `work` invocation reconciles a dead holder on its Rookie. Safe local work starts from scratch with a new generation and gets one retry. A second interruption ends in `INCONCLUSIVE`. A connector dispatch with an unknown outcome stays held for owner review. The experiment receipt records the Rookie and generation. SQLite retains the reservation history.
+
+`dayone-rookie` is the default worker. To register `dayone-rookie-2` locally after the owner approves paid capacity and reviews that worker’s G2 and G3 results, run `uv run python -m app.fixture_cli enable-second --approve-paid-capacity --monthly-cap-usd TOTAL --g2-receipt PATH --g3-receipt PATH`. Each JSON receipt must name `worker`, `gate`, `status` (`PASS`), `evidence` (a file relative to the receipt) and `evidence_sha256`. The controller verifies both evidence digests and records the approved total monthly USD cap. The command changes local scheduling capacity only. Use `work --worker dayone-rookie-2` to dispatch on that slot. Native repair on it requires a separate `DAY_ONE_OLLAMA_SECOND_CONNECTION_ID`. Live provisioning, spend enforcement and worker qualification belong to the Fly rollout.
 
 ## Private owner API
 

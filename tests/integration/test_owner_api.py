@@ -7,6 +7,7 @@ import sys
 import zipfile
 import time
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 
 import httpx
@@ -15,6 +16,7 @@ import pytest
 from app.api.owner import COOKIE
 from app.auth import OwnerStore, digest
 from app.main import app
+from app.orchestrator import rookies
 
 ORIGIN = "https://dayone.test"
 
@@ -82,6 +84,33 @@ async def test_owned_execution_and_isolation(service):
         other_route = "/api/requests/" + other.json()["request_id"]
         assert (await second.post(other_route + "/run")).json()["state"] == "FAILED"
         assert (await first.get(other_route)).status_code == 404
+
+
+@pytest.mark.anyio
+async def test_owner_request_obeys_window_and_replays_receipt(service, monkeypatch):
+    at = datetime(2026, 11, 29, 12, tzinfo=rookies.WAT)
+    monkeypatch.setattr(rookies, "now", lambda: at)
+    async with client() as http:
+        await login(http, service, "scheduler")
+        revision = await approve(http, "incomplete")
+        submission = {"idempotency_key": "trial", "revision": revision, "priority": "benchmark"}
+        response = await http.post("/api/requests", json=submission)
+        assert response.status_code == 202
+        path = "/api/requests/" + response.json()["request_id"]
+        changed = await http.post("/api/requests", json={**submission, "priority": "owner"})
+        assert changed.status_code == 409
+        unavailable = await http.post(path + "/run")
+        assert unavailable.status_code == 409 and "window" in unavailable.json()["detail"]
+        at = at.replace(hour=22)
+        assert (await http.post(path + "/run")).json()["state"] == "FAILED"
+        consent = {"allow_fixture_install": True}
+        at = at.replace(hour=7)
+        assert (await http.post(path + "/experiment", json=consent)).status_code == 409
+        at = at.replace(hour=22)
+        proof = (await http.post(path + "/experiment", json=consent)).json()
+        assert proof["verdict"] == "VERIFIED_REPAIR"
+        at = at.replace(hour=7)
+        assert (await http.post(path + "/experiment", json=consent)).json() == proof
 
 
 @pytest.mark.anyio

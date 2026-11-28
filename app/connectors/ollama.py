@@ -44,11 +44,14 @@ class OllamaRepair:
     model: str
 
     @classmethod
-    def configured(cls):
-        connection = os.environ.get("DAY_ONE_OLLAMA_CONNECTION_ID", "")
+    def configured(cls, *, secondary=False):
+        name = "DAY_ONE_OLLAMA_SECOND_CONNECTION_ID" if secondary else "DAY_ONE_OLLAMA_CONNECTION_ID"
+        connection = os.environ.get(name, "")
         model = os.environ.get("DAY_ONE_OLLAMA_MODEL", "")
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", connection):
-            raise ConnectorConfigError("Set DAY_ONE_OLLAMA_CONNECTION_ID to the native connection ID")
+            raise ConnectorConfigError(f"Set {name} to the native connection ID")
+        if secondary and connection == os.environ.get("DAY_ONE_OLLAMA_CONNECTION_ID"):
+            raise ConnectorConfigError("The second Rookie needs its own native connection")
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,127}", model):
             raise ConnectorConfigError("Set DAY_ONE_OLLAMA_MODEL to an available model")
         return cls(connection, model)
