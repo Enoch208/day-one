@@ -45,6 +45,10 @@ Open [the API explorer](http://127.0.0.1:8000/docs), choose **Authorize**, enter
 | Create a request | POST /api/requests | Send the approved revision and an `idempotency_key`. Repeating the same submission returns the same request ID. |
 | Run it | POST /api/requests/{request_id}/run | Executes the frozen owned fixture locally and returns the receipt. |
 | Inspect evidence | GET /api/requests/{request_id} | Returns the stored state, attempt, frozen plan and ordered events. |
+| Prepare the local Studio | POST /api/requests/{request_id}/handoff | Independently replays a passing fixture in a fresh persistent directory. Returns its generation and verification receipt. |
+| Claim the local Studio | POST /api/handoffs/{request_id}/claim | Send the returned generation to obtain the verified workspace path on the server host. |
+| Download the starter | GET /api/handoffs/{request_id}/starter | Returns the verified original fixture and a manifest containing the command, expected output, Python version and SHA-256 hashes. |
+| Release the local Studio | POST /api/handoffs/{request_id}/release | Send the generation and `"confirm_release": true`. The next build gets a new directory. Existing owner files stay on disk. |
 | End the session | DELETE /api/session | Revokes the session immediately. |
 
 The default trusted origin is `http://127.0.0.1:8000`. Use the exact origin for your browser and the `Origin` header on writes from API clients. Configure `DAY_ONE_ORIGIN` for another port or HTTPS host. Set `DAY_ONE_DB` in the server and owner creation shell to use another private SQLite file. The browser workspace remains a UI mock.

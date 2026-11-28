@@ -5,3 +5,4 @@
 | Local Mentor service responds to a health check | Locally tested | tests/unit/test_health.py | `uv run pytest` | Local process only |
 | A local approved calculator request survives a worker restart and rejects a wrong result | Locally tested | tests/integration/test_fixture_requests.py | `uv run pytest tests/integration/test_fixture_requests.py` | Owned calculator fixture on a local POSIX host |
 | Authenticated owners can approve, execute and inspect their own local fixtures | Locally tested | tests/integration/test_owner_api.py | `uv run pytest tests/integration/test_owner_api.py` | Owned fixture API with two independent sessions |
+| A local Studio replays an owned fixture independently and preserves claimed work across release | Locally tested | tests/integration/test_owner_api.py | `uv run pytest -k studio` | Local filesystem and SQLite. The starter reproduces the verified original version. |

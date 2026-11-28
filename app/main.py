@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.api.owner import router
+from app.handoff.studio import StudioConflict
 from app.auth import OwnerStore, TooManyRequests, database_path
 
 
@@ -28,6 +29,11 @@ async def private_cache(request: Request, call_next):
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@app.exception_handler(StudioConflict)
+async def studio_conflict(request: Request, error: StudioConflict):
+    return JSONResponse({"detail": str(error)}, status_code=409)
 
 
 @app.exception_handler(TooManyRequests)

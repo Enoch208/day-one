@@ -9,6 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.auth import SESSION_SECONDS, OwnerStore
+from app.handoff import studio
 from app.orchestrator.fixture import encode, preview, revision
 
 router = APIRouter(prefix="/api")
@@ -141,3 +142,33 @@ def run(key: OwnedRequest, db: DB):
         return db.run(key)
     except ValueError as error:
         raise HTTPException(409, str(error)) from error
+
+
+class Generation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    generation: int = Field(gt=0)
+
+
+class Release(Generation):
+    confirm_release: Literal[True]
+
+
+@router.post("/requests/{request_id}/handoff")
+def prepare_handoff(key: OwnedRequest, db: DB):
+    return studio.prepare(db, key)
+
+
+@router.post("/handoffs/{request_id}/claim")
+def claim_handoff(body: Generation, key: OwnedRequest, db: DB):
+    return studio.transition(db, key, body.generation, "OWNED")
+
+
+@router.post("/handoffs/{request_id}/release")
+def release_handoff(body: Release, key: OwnedRequest, db: DB):
+    return studio.transition(db, key, body.generation, "RELEASED")
+
+
+@router.get("/handoffs/{request_id}/starter")
+def download_starter(key: OwnedRequest, db: DB):
+    return Response(studio.starter(db, key), media_type="application/zip",
+                    headers={"Content-Disposition": 'attachment; filename="day-one-calculator.zip"'})

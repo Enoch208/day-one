@@ -1,6 +1,13 @@
 import asyncio
+import hashlib
+import io
+import json
+import subprocess
+import sys
+import zipfile
 import time
 from contextlib import closing
+from pathlib import Path
 
 import httpx
 import pytest
@@ -111,3 +118,81 @@ async def test_login_rate_limit_and_expiry(service):
         with closing(service.connect()) as db, db:
             db.execute("UPDATE rate_limits SET until=0")
         assert (await http.post("/api/session", headers={"Authorization": "Bearer invalid"})).status_code == 401
+
+
+@pytest.mark.anyio
+async def test_studio_claim_release_and_preservation(service, tmp_path):
+    async with client() as first, client() as second:
+        requests = []
+        for http, name in [(first, "first"), (second, "second")]:
+            await login(http, service, name)
+            approved = await approve(http, "complete")
+            submitted = await http.post("/api/requests", json={"revision": approved, "idempotency_key": "sdk"})
+            request_id = submitted.json()["request_id"]
+            requests.append(request_id)
+            route = f"/api/requests/{request_id}"
+            assert (await http.post(route + "/handoff")).status_code == 409
+            assert (await http.post(route + "/run")).json()["state"] == "PASSED"
+        clients = [first, second]
+        attempts = await asyncio.gather(*(http.post(f"/api/requests/{key}/handoff") for http, key in zip(clients, requests)))
+        assert sorted(r.status_code for r in attempts) == [200, 409]
+        idx = next(i for i, r in enumerate(attempts) if r.status_code == 200)
+        ready = attempts[idx].json()
+        assert ready["state"] == "READY" and "workspace" not in ready
+        assert ready["receipt"]["observations"][-1]["stdout"] == "42\n"
+        assert set(ready["receipt"]["sha256"]) == {"day_one_calc.py", "example.py"}
+        winner, other = clients[idx], clients[1-idx]
+        route = f"/api/handoffs/{requests[idx]}"
+        generation = {"generation": ready["generation"]}
+        assert (await other.post(route + "/claim", json=generation)).status_code == 404
+        claims = await asyncio.gather(*(winner.post(route + "/claim", json=generation) for _ in range(3)))
+        assert all(r.status_code == 200 and r.json() == claims[0].json() for r in claims)
+        marker = Path(claims[0].json()["workspace"]) / "my-work.txt"
+        marker.write_text("keep this work")
+        next_build = f"/api/requests/{requests[1-idx]}/handoff"
+        assert (await other.post(next_build)).status_code == 409
+        assert (await winner.post(route + "/release", json=generation)).status_code == 422
+        release = {**generation, "confirm_release": True}
+        assert (await other.post(route + "/release", json=release)).status_code == 404
+        assert (await winner.post(route + "/release", json=release)).json()["state"] == "RELEASED"
+        next_ready = (await other.post(next_build)).json()
+        assert next_ready["generation"] > ready["generation"]
+        assert (await winner.post(route + "/claim", json=generation)).status_code == 409
+        assert (await other.post(f"/api/handoffs/{requests[1-idx]}/claim", json=generation)).status_code == 409
+        assert marker.read_text() == "keep this work"
+
+        assert (await other.get(route + "/starter")).status_code == 404
+        download = await winner.get(route + "/starter")
+        assert download.status_code == 200
+        assert download.content == (await winner.get(route + "/starter")).content
+        with zipfile.ZipFile(io.BytesIO(download.content)) as archive:
+            assert set(archive.namelist()) == {"day_one_calc.py", "example.py", "manifest.json"}
+            manifest = json.loads(archive.read("manifest.json"))
+            for filename, expected in manifest["sha256"].items():
+                assert hashlib.sha256(archive.read(filename)).hexdigest() == expected
+            checkout = tmp_path / "checkout"
+            archive.extractall(checkout)
+        fresh = subprocess.run([sys.executable, *manifest["run"][1:]], cwd=checkout, capture_output=True, text=True)
+        assert fresh.returncode == 0 and fresh.stdout == manifest["oracle"]["stdout"]
+
+
+@pytest.mark.anyio
+async def test_failed_independent_replay_leaves_studio_available(service, monkeypatch):
+    from app.handoff import studio
+
+    async with client() as http:
+        await login(http, service, "replay")
+        approved = await approve(http, "complete")
+        response = await http.post("/api/requests", json={"revision": approved, "idempotency_key": "trial"})
+        key = response.json()["request_id"]
+        route = f"/api/requests/{key}"
+        assert (await http.post(route + "/run")).json()["state"] == "PASSED"
+        with monkeypatch.context() as patch:
+            patch.setattr(studio, "execute_in", lambda plan, directory: iter([
+                {"step": "calculate", "exit_code": 0, "stdout": "21\n"}
+            ]))
+            assert (await http.post(route + "/handoff")).status_code == 409
+        assert (await http.get(f"/api/handoffs/{key}/starter")).status_code == 409
+        ready = (await http.post(route + "/handoff")).json()
+        reopened = OwnerStore(service.path)
+        assert studio.prepare(reopened, key) == ready

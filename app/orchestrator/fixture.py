@@ -41,26 +41,30 @@ def preview(guide: str) -> dict:
 def execute(plan: dict):
     with TemporaryDirectory(prefix="day-one-calculator-") as directory:
         root = Path(directory)
-        for step in plan["steps"]:
-            if step == "install-sdk":
-                (root / "day_one_calc.py").write_text(plan["sdk"])
-                yield {"step": step, "exit_code": 0}
-            elif step == "calculate":
-                (root / "example.py").write_text(plan["example"])
-                result = subprocess.run(
-                    [sys.executable, "-E", "-s", "-S", "-B", "example.py"],
-                    cwd=root, env={}, capture_output=True, text=True, timeout=5,
-                )
-                yield {
-                    "step": step,
-                    "exit_code": result.returncode,
-                    "stdout": result.stdout,
-                    "diagnostic": result.stderr.splitlines()[-1] if result.stderr else "",
-                }
-                if result.returncode:
-                    return
-            else:
-                raise ValueError("Unsupported instruction")
+        yield from execute_in(plan, root)
+
+
+def execute_in(plan: dict, root: Path):
+    for step in plan["steps"]:
+        if step == "install-sdk":
+            (root / "day_one_calc.py").write_text(plan["sdk"])
+            yield {"step": step, "exit_code": 0}
+        elif step == "calculate":
+            (root / "example.py").write_text(plan["example"])
+            result = subprocess.run(
+                [sys.executable, "-E", "-s", "-S", "-B", "example.py"],
+                cwd=root, env={}, capture_output=True, text=True, timeout=5,
+            )
+            yield {
+                "step": step,
+                "exit_code": result.returncode,
+                "stdout": result.stdout,
+                "diagnostic": result.stderr.splitlines()[-1] if result.stderr else "",
+            }
+            if result.returncode:
+                return
+        else:
+            raise ValueError("Unsupported instruction")
 
 
 def check_result(plan: dict, observations: list[dict]) -> bool:
