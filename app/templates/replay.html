@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Calculator replay{% endblock %}
+{% block body %}
+<section class="hero">
+  <p class="eyebrow">Owner-approved replay · {{ report.measured_date }}</p>
+  <h1>{{ report.target }}</h1>
+  <p>{{ report.goal }} Tested with the {{ report.guide|lower }} on {{ report.profile }}.</p>
+</section>
+<section aria-labelledby="baseline">
+  <h2 id="baseline">Baseline · {{ report.baseline.status }}</h2>
+  <p>{{ report.baseline.observation }}</p>
+  <ol>
+    {% for step in report.baseline.steps %}
+    <li>{{ step.action }} · {{ step.exit }} exit code</li>
+    {% endfor %}
+  </ol>
+</section>
+{% if report.experiment %}
+<section aria-labelledby="experiment">
+  <h2 id="experiment">Experiment · {{ report.experiment.verdict|replace('_', ' ')|lower }}</h2>
+  {% if report.experiment.proposal_source %}<p>Repair proposed by {{ report.experiment.proposal_source }}.</p>{% endif %}
+  <ol>
+    {% for arm in report.experiment.arms %}
+    <li><strong>{{ arm.name }} · {{ arm.status }}</strong> {{ arm.observation }}</li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+{% endblock %}

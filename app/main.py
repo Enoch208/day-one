@@ -6,7 +6,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app.api import watch
+from app.api import board, publication, watch
 from app.api.owner import router
 from app.docs_ingestion.fetch import ReviewError
 from app.docs_ingestion.review import MissingReview, StaleReview
@@ -26,6 +26,8 @@ ROOT = Path(__file__).resolve().parent
 app = FastAPI(title="Day One", lifespan=lifespan)
 app.include_router(router)
 app.include_router(watch.router)
+app.include_router(board.router)
+app.include_router(publication.router)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 templates = Jinja2Templates(directory=ROOT / "templates")
 
