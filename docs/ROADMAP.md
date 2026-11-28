@@ -2,6 +2,20 @@
 
 The current interface is a mock for owner quality review. Start with the request lifecycle and independent success check. Fly qualification runs alongside local work once the organization and spend ceiling are confirmed. Ticket IDs below refer to [Appendix A.1](PRD_TRD.md#a1-suggested-implementation-tickets-in-dependency-order).
 
+## Progress map
+
+**28 November 2026 · 1 of 14 implementation tickets demonstrated (7%) · 0 live Studio handoffs.** Each Appendix A.1 ticket carries one point when its stated acceptance check passes. Partial work earns zero points. Tickets differ in size, so this percentage measures demonstrated scope. Remaining effort and competition results are separate measures.
+
+| Tickets | Progress | What the evidence shows |
+| --- | --- | --- |
+| T05 · Frozen plan and independent result check | 1/1 | The owned calculator fixture freezes the guide and expected result, passes on 42 and rejects 21 even with exit code zero. The scope is local. |
+| T02–T03 · Owner requests and approval | 0/2 · underway | Durable requests, exact-revision approval and retry recovery work through the CLI. Next acceptance check is an authenticated owner completing the request flow and a second owner being denied access. URL preflight is pending. |
+| T01, T04 · Fly platform and runner | 0/2 | Local execution uses fresh directories. Live Sprite reset, isolation and connector qualification remain open. |
+| T06–T08 · Autonomous repair and handoff | 0/3 | A native connector must propose a repair, a fresh run must prove it and a separate Studio must pass before takeover. |
+| T09–T14 · Product screens, Watch, six targets, evaluation and submission | 0/6 | Mock screens and six registry entries exist. Live controls, approved evidence and submission remain open. |
+
+Evidence for the completed ticket is in the [fixture integration tests](../tests/integration/test_fixture_requests.py) and the [passing CI run](https://github.com/Enoch208/day-one/actions/runs/46198275437). Update the count when an acceptance check passes.
+
 | Order | Work | Acceptance |
 | --- | --- | --- |
 | 1 · T01 | Qualify Mentor, Rookie and Studio in the chosen Fly organization. Record the supported runtime, connector access, reset behavior, cost and capacity. | A dated qualification record names the usable execution mode and any blockers. |
