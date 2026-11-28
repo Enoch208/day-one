@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Observatory{% endblock %}
+{% block body %}
+<section class="hero">
+  <div><p class="eyebrow"><span class="cross" aria-hidden="true">✳</span> First Run Observatory</p>
+  <h1>Start where<br><em>it works.</em></h1>
+  <p class="lede">Give Day One an SDK quickstart and a goal. Follow its first run from a clean machine to a workspace you can take over.</p>
+  <div class="actions"><a class="button" href="/app/requests/new">Prepare a technology <span aria-hidden="true">↗</span></a><a class="plain" href="#registry">Explore targets <span aria-hidden="true">↓</span></a></div></div>
+  <section class="machine" aria-labelledby="machine-title">
+    <div class="machine-head"><span id="machine-title">System topology</span></div>
+    <div class="machine-body">
+      <div class="assembly" aria-hidden="true"><div class="axis"></div>
+      <div class="plate plate-bottom" data-plate="Studio"></div><div class="plate plate-mid" data-plate="Rookie"></div><div class="plate plate-top selected" data-plate="Mentor"></div></div>
+      <div class="selector" aria-label="Inspect a machine">
+      {% for name in ['Mentor','Rookie','Studio'] %}<button data-role="{{ name }}" aria-pressed="{{ 'true' if loop.first else 'false' }}"><i></i>{{ name }}</button>{% endfor %}
+      </div>
+    </div>
+    <div class="readout" aria-live="polite"><span aria-hidden="true">›</span> <span id="role-description">Mentor remembers your goals and approved plans.</span></div>
+  </section>
+</section>
+<section id="registry">
+  <div class="section-head"><div><p class="eyebrow">Public evidence</p><h2>Quickstart registry</h2></div><span class="meta">6 targets</span></div>
+  <p class="intro">Inspect a target to see what evidence is available for its first run.</p>
+  <div class="registry">
+  {% for name, category, initials in targets %}
+  <details class="target"><summary><span class="target-name"><span class="monogram" aria-hidden="true">{{ initials }}</span>{{ name }}</span><span class="category">{{ category }}</span><span class="status">Not run</span><span class="plus" aria-hidden="true"></span></summary>
+  <div class="details">No approved run has been published for {{ name }}. The tested profile, timing and replay will appear here after review.</div></details>
+  {% endfor %}</div>
+</section>
+{% endblock %}

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f8f2">
+  <title>{% block title %}{% endblock %} · Day One</title>
+  <link rel="stylesheet" href="/static/site.css">
+  <script defer src="/static/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="bar wrap">
+  <a class="brand" href="/" aria-label="Day One home"><span class="mark" aria-hidden="true"></span>Day One</a>
+  <nav aria-label="Primary"><a href="/" {% if page == 'lab' %}aria-current="page"{% endif %}>Observatory</a>
+  <a href="/app" {% if page != 'lab' %}aria-current="page"{% endif %}>Workspace</a></nav>
+</div></header>
+<main id="main" class="wrap">{% block body %}{% endblock %}</main>
+<footer><div class="wrap foot"><span>Day One</span><span>First Run Observatory</span></div></footer>
+</body></html>

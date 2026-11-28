@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Prepare a technology{% endblock %}
+{% block body %}
+<section class="page-title compact"><a class="plain" href="/app">← Workspace</a><h1>Prepare a <em>technology.</em></h1><p class="lede">Draft an onboarding request in this browser. Live preflight and execution still need a connected runner.</p></section>
+<form id="request-form" class="form panel">
+<label for="source">Quickstart URL</label><input id="source" type="url" required placeholder="https://docs.example.com/quickstart">
+<label for="goal">What should work?</label><textarea id="goal" required maxlength="1000" placeholder="Start a local server and verify its first response."></textarea>
+<label for="profile">Runtime profile</label><select id="profile"><option value="stock-sprite-v1">Stock Sprite</option></select><p class="hint">Bare Linux becomes available after runtime qualification.</p>
+<label class="check"><input type="checkbox" id="watch"> Request a Watch for documentation changes</label>
+<button class="button" type="submit">Save local draft <span aria-hidden="true">→</span></button><p id="form-status" role="status"></p></form>
+{% endblock %}
