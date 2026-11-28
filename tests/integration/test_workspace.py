@@ -29,6 +29,7 @@ async def test_workspace_controls_private_receipts_and_cached_pages(tmp_path, mo
         job = (await first.post("/api/requests", json={**approved, "idempotency_key": "browser"})).json()
         key = job["request_id"]
         path, api = "/app/requests/" + key, "/api/requests/" + key
+        assert (await first.get("/app", params={"before": 1 << 63})).status_code == 422
         queue = await first.get("/app")
         assert queue.headers["cache-control"] == "no-store" and path in queue.text
         assert path not in (await other.get("/app")).text

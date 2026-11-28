@@ -15,7 +15,7 @@ templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
 
 @router.get("", response_class=HTMLResponse)
-def workspace(request: Request, db: DB, before: Annotated[int | None, Query(gt=0)] = None):
+def workspace(request: Request, db: DB, before: Annotated[int | None, Query(gt=0, le=(1 << 63) - 1)] = None):
     identity = db.session_owner(request.cookies.get(COOKIE, ""))
     rows = []
     if identity:
