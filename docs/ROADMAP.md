@@ -4,7 +4,7 @@ The current interface is a mock for owner quality review. The private owner API 
 
 ## Progress map
 
-**29 November 2026 · 3 of 14 implementation tickets demonstrated (21%) · 0 live Studio handoffs.** Each Appendix A.1 ticket carries one point when its stated acceptance check passes. Partial work earns zero points. Tickets differ in size, so this percentage measures demonstrated scope. Remaining effort and competition results are separate measures.
+**29 November 2026 · 4 of 14 implementation tickets demonstrated (29%) · 0 live Studio handoffs.** Each Appendix A.1 ticket carries one point when its stated acceptance check passes. Partial work earns zero points. Tickets differ in size, so this percentage measures demonstrated scope. Remaining effort and competition results are separate measures.
 
 | Tickets | Progress | What the evidence shows |
 | --- | --- | --- |
@@ -12,7 +12,8 @@ The current interface is a mock for owner quality review. The private owner API 
 | T03 · URL preflight and owner approval | 1/1 | Six official quickstarts retrieved and hashed. Tests cover public destination checks, redirect limits, immutable approval, narrowing of hosts/effects, expiring credential scope, stale revisions and owner isolation. [Evidence and API guide](URL_PREFLIGHT.md) |
 | T02 · Durable owner requests and Rookie scheduling | 1/1 | On one local controller, competing processes claim each request once. A reserved Rookie holds the complete experiment across a window change. Tests cover WAT cutoffs, stale generations, bounded crash recovery, owner isolation, Studio ownership and gated second-worker registration. [Queue and restart tests](../tests/integration/test_rookie_queue.py) |
 | T01, T04 · Fly platform and runner | 0/2 | Local execution uses fresh directories. Live Sprite reset, isolation and connector qualification remain open. |
-| T06–T08 · Autonomous repair and handoff | 0/3 | A controlled local A/A′/X/B experiment verifies the calculator repair. Studio independently replays the verified plan and exports a starter. The native Ollama adapter now runs through the owner API. Transport-level contract tests cover a verified repair, STOP, failed replies, duplicate submission and interrupted dispatch. Live connector evidence, Jev qualification and dedicated Sprite handoff remain pending. |
+| T07 · Reproducible repair packet | 1/1 | On the owned calculator, A and A′ reproduced the missing SDK, X and B passed the frozen goal, and a separate process replayed the saved patch against the shipped files. [Packet and replay tests](../tests/integration/test_repair_packet.py) |
+| T06, T08 · Native repair and handoff | 0/2 | A controlled local A/A′/X/B experiment verifies the calculator repair. Studio independently replays the verified plan and exports a starter. The native Ollama adapter now runs through the owner API. Transport-level contract tests cover a verified repair, STOP, failed replies, duplicate submission and interrupted dispatch. Live connector evidence, Jev qualification and dedicated Sprite handoff remain pending. |
 | T09–T14 · Product screens, Watch, six targets, evaluation and submission | 0/6 | Mock screens and six registry entries exist. Live controls, approved evidence and submission remain open. |
 
 Evidence for T05 is in the [fixture integration tests](../tests/integration/test_fixture_requests.py) and the [passing CI run](https://github.com/Enoch208/day-one/actions/runs/46198275437). Update the count when an acceptance check passes.
@@ -38,7 +39,7 @@ Implemented through the [local fixture CLI](../README.md#run-the-local-fixture).
 
 **Connector qualification checklist: 5/6 demonstrated (83%).** Local checks cover (1) gateway request shape and secret-free input, (2) typed patch or abstention, (3) independent X/B verification, (4) durable one-call reservation and replay, and (5) the operator command through the owner API. The sixth check requires an accepted response from the actual gateway on an authorized Sprite and a verified B receipt. This checklist measures the Ollama path only. The 14-ticket release percentage above retains its original denominator.
 
-Once Fly is available, run the [Mentor qualification command](CONNECTOR_REPAIR.md) and attach its receipt. T06 and T07 remain open pending their live evidence and remaining acceptance criteria.
+Once Fly is available, run the [Mentor qualification command](CONNECTOR_REPAIR.md) and attach its receipt. T06 requires a real native connector call and Jev qualification. T07 has separate reproducible evidence on the owned fixture.
 
 ## First live demonstration
 

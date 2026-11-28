@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from app.connectors.ollama import ConnectorConfigError, OllamaRepair
 from app.orchestrator import rookies
 from app.orchestrator.fixture import check_result, encode, execute, preview, revision
+from app.verifier import packet
 
 if TYPE_CHECKING:
     from app.orchestrator.requests import RequestStore
@@ -61,17 +62,23 @@ def compare(plan: dict, connector: OllamaRepair | None = None, before_dispatch=N
         "proposal": None,
         "verdict": "INCONCLUSIVE",
     }
-    if arms["A"]["status"] == "PASS":
+    if packet.verified_trace(plan, arms["A"]):
         return {**result, "verdict": "NOT_NEEDED"}
     if arms["A"]["status"] != "FAIL":
         return result
     arms["A-prime"] = run_arm(plan)
+    if arms["A-prime"]["status"] == "ERROR":
+        return result
     if arms["A-prime"]["status"] != "FAIL" or arms["A-prime"]["steps"] != arms["A"]["steps"]:
         return {**result, "verdict": "NOT_REPRODUCED"}
-    last = arms["A"]["steps"][-1]
-    if plan["steps"] != ["calculate"] or last.get("diagnostic") != "ModuleNotFoundError: No module named 'day_one_calc'":
+    if any(arms[label]["revision"] != revision(plan) for label in ("A", "A-prime")):
+        return result
+    if arms["A"]["arm_id"] == arms["A-prime"]["arm_id"]:
+        return result
+    if plan["steps"] != ["calculate"] or not packet.reproduced_failure(plan, arms):
         return {**result, "verdict": "UNRESOLVED"}
     source = "owned-calculator-rule-v1"
+    decision = {"action": "insert_before", "anchor": "calculate", "step": "install-sdk"}
     if connector is not None:
         evidence = {
             "target": "owned-calculator", "steps": plan["steps"], "failed_step": "calculate",
@@ -87,24 +94,24 @@ def compare(plan: dict, connector: OllamaRepair | None = None, before_dispatch=N
         decision = call["decision"]
         if decision["action"] == "stop":
             return {**result, "verdict": "UNRESOLVED"}
-        steps = plan["steps"].copy()
-        steps.insert(steps.index(decision["anchor"]), decision["step"])
         source = "fly-ollama"
-    else:
-        steps = ["install-sdk", "calculate"]
-    patched = {**plan, "steps": steps}
+    operation = packet.source_operation(plan, decision)
+    patched = packet.patched_plan(plan, operation)
     result["proposal"] = {
         "source": source,
         "change": "Insert install-sdk before calculate",
+        "operation": operation,
+        "diff": packet.steps_diff(plan["steps"], patched["steps"]),
         "steps": patched["steps"],
         "revision": revision(patched),
     }
     arms["X"] = run_arm(patched)
-    if arms["X"]["status"] != "PASS":
+    if arms["X"]["status"] == "ERROR":
+        return result
+    if not packet.verified_trace(patched, arms["X"]):
         return {**result, "verdict": "UNRESOLVED"}
     arms["B"] = run_arm(patched)
-    if arms["B"]["status"] == "PASS":
-        result["verdict"] = "VERIFIED_REPAIR"
+    result["verdict"] = packet.repaired_verdict(plan, patched, arms)
     return result
 
 
@@ -160,6 +167,9 @@ def run_locked_experiment(store, db, worker, key, mode):
 
     receipt = compare(plan, connector, reserve_call, reservation)
     receipt["rookie"] = {"worker": worker, "fence": reservation.fence}
+    if receipt["verdict"] == "VERIFIED_REPAIR":
+        receipt["implementation"] = packet.implementation()
+        receipt["packet_sha256"] = revision(packet.content(key, plan, receipt))
     with reservation.transaction() as conn:
         conn.execute("INSERT INTO fixture_experiments VALUES (?,?)", (key, encode(receipt)))
         conn.execute("DELETE FROM pending_experiments WHERE request_key=?", (key,))
