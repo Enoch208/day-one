@@ -15,6 +15,6 @@ Run `uv sync --locked` and `uv run uvicorn app.main:app --reload`. Open the Obse
 
 ## First working session
 
-1. Start with the [next implementation PR](ROADMAP.md#next-implementation-pr). Build the durable request and fixed success check against the owned fixture. The current UI is a mock pending owner design review.
+1. Run the [owned fixture](../README.md#run-the-local-fixture), inspect its stored evidence and start the [private owner request path](ROADMAP.md#next-implementation-pr). The current UI is a mock pending owner design review.
 2. Confirm the Fly organization and spend ceiling before provisioning. Record actual Sprite and connector availability under T01.
 3. Implement one complete request through handoff before expanding the public registry. Update the claim ledger when a milestone has reproducible evidence.

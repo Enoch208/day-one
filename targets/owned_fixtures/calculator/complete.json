@@ -1,0 +1,4 @@
+{
+  "goal": "Use the fixture SDK to double 21.",
+  "steps": ["install-sdk", "calculate"]
+}
