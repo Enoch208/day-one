@@ -76,6 +76,8 @@ The authenticated request detail includes cancellation, event history, the verif
 
 Use the [Watch guide](docs/WATCH.md) to exercise signed local wakes and the [partner board guide](docs/PARTNER_BOARD.md) to inspect the six seeded goals. To reproduce the local evidence, run the [development evaluation](docs/DEVELOPMENT_EVALUATION.md), [independent demo audit](docs/DEMO_AUDIT.md) or [pinned Markdown quickstart](docs/MARKDOWN_QUICKSTART.md). An operator can [compare existing native repair receipts](docs/MODEL_RECEIPTS.md) once independently consented runs exist.
 
+The [Mentor release instructions](docs/MENTOR_RELEASE.md) build a deterministic source archive from a commit and verify it on an already authorized host. The archive excludes private runs and credentials.
+
 ## Native connector qualification
 
 Use the [Ollama repair runbook](docs/CONNECTOR_REPAIR.md) for the service configuration, one-command check and expected evidence on the authorized Mentor Sprite.
