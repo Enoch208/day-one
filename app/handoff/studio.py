@@ -1,3 +1,4 @@
+import fcntl
 import hashlib
 import io
 import json
@@ -5,6 +6,7 @@ import shutil
 import tempfile
 import zipfile
 from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app.orchestrator.fixture import check_result, encode, execute_in, preview, revision
@@ -18,6 +20,14 @@ CREATE TABLE IF NOT EXISTS local_handoffs (
     state TEXT NOT NULL CHECK(state IN ('READY','OWNED','RELEASED')),
     receipt TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS studio_builds (
+    generation INTEGER PRIMARY KEY,
+    request_id TEXT NOT NULL REFERENCES owner_requests(request_id),
+    state TEXT NOT NULL CHECK(state IN ('BUILDING','VERIFIED','FAILED','INTERRUPTED')),
+    started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    ended_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_local_studio_build ON studio_builds ((1)) WHERE state='BUILDING';
 CREATE UNIQUE INDEX IF NOT EXISTS one_active_local_studio
     ON local_handoffs ((1)) WHERE state IN ('READY','OWNED');
 """
@@ -40,57 +50,99 @@ def describe(row) -> dict:
     return result
 
 
+def verified_plan(db, request_id):
+    request = db.execute("SELECT * FROM requests WHERE request_key=?", (request_id,)).fetchone()
+    if request is None or request["state"] not in {"PASSED", "FAILED"}:
+        raise StudioConflict("A passing request is required")
+    plan = json.loads(request["plan"])
+    if revision(plan) != request["revision"] or plan != preview(request["guide"]):
+        raise StudioConflict("The approved fixture or runtime has changed")
+    if request["state"] == "PASSED":
+        return plan, None
+    experiment = db.execute("SELECT receipt FROM fixture_experiments WHERE request_id=?", (request_id,)).fetchone()
+    if experiment is None:
+        raise StudioConflict("A verified repair is required")
+    proof = json.loads(experiment["receipt"])
+    if proof["verdict"] != "VERIFIED_REPAIR" or proof["original_revision"] != request["revision"]:
+        raise StudioConflict("A verified repair is required")
+    plan = {**plan, "steps": proof["proposal"]["steps"]}
+    if revision(plan) != proof["arms"]["B"]["revision"]:
+        raise StudioConflict("Verified plan revision mismatch")
+    return plan, proof
+
+
+def work_absorbed(observations, proof):
+    setup = {row["step"]: i for i, row in enumerate(observations)
+             if row["step"] == "install-sdk" and row["exit_code"] == 0}
+    interventions, dead_ends = [], []
+    if proof and "install-sdk" in setup:
+        original, repeated = (proof["arms"][arm] for arm in ("A", "A-prime"))
+        if original["status"] == repeated["status"] == "FAIL" and proof["arms"]["B"]["status"] == "PASS":
+            interventions.append({"action": "install-sdk", "source": proof["proposal"]["source"],
+                                  "studio_observation": setup["install-sdk"]})
+            dead_ends.append({"reproduced_in": [original["arm_id"], repeated["arm_id"]],
+                              "verified_in": proof["arms"]["B"]["arm_id"]})
+    return {"attempted_actions": len(observations), "successful_setup_actions": len(setup),
+            "setup_observations": list(setup.values()), "resolved_interventions": interventions,
+            "verified_dead_ends": dead_ends}
+
+
 def prepare(store: RequestStore, request_id: str) -> dict:
-    directory = None
-    try:
-        with closing(store.connect()) as db, db:
+    lock = store.path.with_name(store.path.name + ".studio.lock")
+    with lock.open("a") as handle, closing(store.connect()) as db:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        with db:
+            db.execute("UPDATE studio_builds SET state='INTERRUPTED',ended_at=CURRENT_TIMESTAMP WHERE state='BUILDING'")
+        with db:
             db.execute("BEGIN IMMEDIATE")
             current = db.execute("SELECT * FROM local_handoffs WHERE request_id=?", (request_id,)).fetchone()
             if current:
                 return describe(current)
-            active = db.execute("SELECT 1 FROM local_handoffs WHERE state IN ('READY','OWNED')").fetchone()
-            if active:
+            if db.execute("SELECT 1 FROM local_handoffs WHERE state IN ('READY','OWNED')").fetchone():
                 raise StudioConflict("The local Studio is reserved")
-            request = db.execute("SELECT * FROM requests WHERE request_key=?", (request_id,)).fetchone()
-            if request is None or request["state"] not in {"PASSED", "FAILED"}:
-                raise StudioConflict("A passing request is required")
-            plan = json.loads(request["plan"])
-            if revision(plan) != request["revision"] or plan != preview(request["guide"]):
-                raise StudioConflict("The approved fixture or runtime has changed")
-            if request["state"] == "FAILED":
-                experiment = db.execute("SELECT receipt FROM fixture_experiments WHERE request_id=?", (request_id,)).fetchone()
-                if experiment is None:
-                    raise StudioConflict("A verified repair is required")
-                proof = json.loads(experiment["receipt"])
-                if proof["verdict"] != "VERIFIED_REPAIR" or proof["original_revision"] != request["revision"]:
-                    raise StudioConflict("A verified repair is required")
-                plan = {**plan, "steps": proof["proposal"]["steps"]}
-                if revision(plan) != proof["arms"]["B"]["revision"]:
-                    raise StudioConflict("Verified plan revision mismatch")
-            root = store.path.with_name(store.path.name + ".studios")
+            plan, proof = verified_plan(db, request_id)
+            generation = db.execute(
+                """INSERT INTO studio_builds(generation,request_id,state)
+                   SELECT 1 + COALESCE(MAX(generation),0),?,'BUILDING'
+                   FROM (SELECT generation FROM local_handoffs UNION ALL SELECT generation FROM studio_builds)
+                   RETURNING generation""", (request_id,),
+            ).fetchone()[0]
+        root = store.path.with_name(store.path.name + ".studios")
+        directory = None
+        try:
             root.mkdir(mode=0o700, exist_ok=True)
-            directory = Path(tempfile.mkdtemp(dir=root, prefix="studio-"))
+            directory = Path(tempfile.mkdtemp(dir=root, prefix=f"studio-{generation}-"))
             observations = list(execute_in(plan, directory))
             if not check_result(plan, observations):
                 raise StudioConflict("Independent Studio check failed")
             receipt = {
-                "revision": revision(plan),
-                "steps": plan["steps"],
-                "oracle": plan["oracle"],
-                "observations": observations,
-                "sha256": {file.name: hashlib.sha256(file.read_bytes()).hexdigest() for file in sorted(directory.iterdir())},
+                "revision": revision(plan), "steps": plan["steps"], "oracle": plan["oracle"],
+                "observations": observations, "verified_at": datetime.now(UTC).isoformat(),
+                "work_absorbed": work_absorbed(observations, proof),
+                "sha256": {name: hashlib.sha256((directory / name).read_bytes()).hexdigest()
+                           for name in ("day_one_calc.py", "example.py")},
             }
-            row = db.execute(
-                """INSERT INTO local_handoffs(request_id,directory,state,receipt)
-                   VALUES (?,?,'READY',?) RETURNING *""",
-                (request_id, str(directory), encode(receipt)),
-            ).fetchone()
-            result = describe(row)
-        return result
-    except Exception:
-        if directory is not None:
-            shutil.rmtree(directory, ignore_errors=True)
-        raise
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                changed = db.execute(
+                    """UPDATE studio_builds SET state='VERIFIED',ended_at=CURRENT_TIMESTAMP
+                       WHERE generation=? AND state='BUILDING'""", (generation,),
+                )
+                if not changed.rowcount:
+                    raise StudioConflict("The Studio build generation changed")
+                row = db.execute(
+                    """INSERT INTO local_handoffs(generation,request_id,directory,state,receipt)
+                       VALUES (?,?,?,'READY',?) RETURNING *""",
+                    (generation, request_id, str(directory), encode(receipt)),
+                ).fetchone()
+                return describe(row)
+        except BaseException:
+            with db:
+                failed = db.execute("""UPDATE studio_builds SET state='FAILED',ended_at=CURRENT_TIMESTAMP
+                              WHERE generation=? AND state='BUILDING'""", (generation,))
+            if failed.rowcount and directory is not None:
+                shutil.rmtree(directory, ignore_errors=True)
+            raise
 
 
 def transition(store: RequestStore, request_id: str, generation: int, target: str) -> dict:
