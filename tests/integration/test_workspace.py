@@ -48,7 +48,8 @@ async def test_workspace_controls_private_receipts_and_cached_pages(tmp_path, mo
         proof = (await first.post(api + "/experiment", json={"allow_fixture_install": True})).json()
         assert (await first.get(api + "/repair-packet")).json()["sha256"] == proof["packet_sha256"]
         assert (await first.get(api + "/judgment")).json()["source"] == "UNSCORED_RULE"
-        assert (await first.post(api + "/judgment", json={})).status_code == 422
+        for body in ({}, {"allow_jev_call": 1}, {"allow_jev_call": "true"}):
+            assert (await first.post(api + "/judgment", json=body)).status_code == 422
         assert "Prepare Studio" in (await first.get(path)).text
         ready = (await first.post(api + "/handoff")).json()
         assert ready["receipt"]["work_absorbed"]["successful_setup_actions"] == 1

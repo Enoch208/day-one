@@ -1,13 +1,12 @@
 from pathlib import Path
-from typing import Literal
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from app import publication, publication_art
-from app.api.owner import DB, OwnedRequest, Owner
+from app.api.owner import ConsentFlag, DB, OwnedRequest, Owner
 
 router = APIRouter()
 templates = Jinja2Templates(directory=Path(__file__).resolve().parents[1] / "templates")
@@ -17,14 +16,7 @@ class PublicationConsent(BaseModel):
     model_config = ConfigDict(extra="forbid")
     preview_id: str = Field(pattern=r"^[A-Za-z0-9_-]{32}$")
     digest: str = Field(pattern=r"^[0-9a-f]{64}$")
-    approve_publication: Literal[True]
-
-    @field_validator("approve_publication", mode="before")
-    @classmethod
-    def explicit_approval(cls, value):
-        if value is not True:
-            raise ValueError("Explicit publication approval is required")
-        return value
+    approve_publication: ConsentFlag
 
 
 @router.post("/api/requests/{request_id}/publication-preview")

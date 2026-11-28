@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.concurrency import run_in_threadpool
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from app.auth import SESSION_SECONDS, OwnerStore
 from app.docs_ingestion import fetch as documents, review
@@ -21,6 +21,15 @@ from app.orchestrator.fixture import encode, preview, revision
 router = APIRouter(prefix="/api")
 COOKIE = "__Host-dayone"
 bearer = HTTPBearer(auto_error=False)
+
+
+def require_consent(value):
+    if value is not True:
+        raise ValueError("Explicit approval is required")
+    return value
+
+
+ConsentFlag = Annotated[Literal[True], BeforeValidator(require_consent)]
 
 
 class Guide(BaseModel):
@@ -167,7 +176,7 @@ class Generation(BaseModel):
 
 
 class Release(Generation):
-    confirm_release: Literal[True]
+    confirm_release: ConsentFlag
 
 
 @router.post("/requests/{request_id}/handoff")
@@ -193,7 +202,7 @@ def download_starter(key: OwnedRequest, db: DB):
 
 class ExperimentConsent(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    allow_fixture_install: Literal[True]
+    allow_fixture_install: ConsentFlag
     repair_mode: Literal["fixture", "fly-ollama"] = "fixture"
 
 
@@ -204,7 +213,7 @@ def experiment(body: ExperimentConsent, key: OwnedRequest, db: DB):
 
 class JudgmentConsent(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    allow_jev_call: Literal[True]
+    allow_jev_call: ConsentFlag
 
 
 @router.get("/requests/{request_id}/judgment")
