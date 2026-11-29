@@ -282,6 +282,25 @@ def calibration(suite, rows, saved):
             "accepted": accepted, "input_tokens": tokens, "models": sorted(models)}
 
 
+def heldout_metrics(rows):
+    clean = [r for r in rows if r["truth"] == "CLEAN"]
+    defects = [r for r in rows if r["truth"].startswith("DOCS_")]
+    certified = [r for r in rows if r["certified"]]
+    checked = [r for r in certified if r["replay_status"] in {"PASS", "FAIL"}]
+    count = evaluation.count
+    return {
+        "clean_pass": count(sum(r["strict_pass"] for r in clean), len(clean)),
+        "mutation_detection": count(sum(r["detected"] for r in defects), len(defects)),
+        "localization": count(sum(r["localized"] for r in defects), sum(r["detected"] for r in defects)),
+        "rule_classification": count(sum(r["diagnosed"] == r["truth"] for r in defects), len(defects)),
+        "assisted_recovery": count(sum(r["assisted"] for r in defects), len(defects)),
+        "verified_recovery": count(sum(r["certified"] and r["replayed"] for r in defects), len(defects)),
+        "false_certification": count(sum(not r["replayed"] for r in checked), len(checked)),
+        "unchecked_certifications": len(certified) - len(checked),
+        "clean_docs_candidates": count(sum(r["candidate"] == "AWAITING_OWNER_REVIEW" for r in clean), len(clean)),
+    }
+
+
 def report(directory, expected=None):
     header = evaluation.load(directory / "header.json")
     suite = header["suite"]
@@ -295,27 +314,12 @@ def report(directory, expected=None):
     if expected and expected != sha:
         raise ValueError("Holdout ledger checksum mismatch")
     rows = rows_for(suite, saved)
-    clean = [r for r in rows if r["truth"] == "CLEAN"]
-    defects = [r for r in rows if r["truth"].startswith("DOCS_")]
-    certified = [r for r in rows if r["certified"]]
     exclusions = [r for r in rows if r["truth"] in SKIPS]
-    checked = [r for r in certified if r["replay_status"] in {"PASS", "FAIL"}]
-    count = evaluation.count
     return {
         "split": "held-out", "cases": rows, "ledger_sha256": sha, "frozen_sha256": revision(suite),
         "measured_at": header["measured_at"], "platform": header["platform"],
         "implementation_sha256": header["implementation_sha256"],
-        "metrics": {
-            "clean_pass": count(sum(r["strict_pass"] for r in clean), len(clean)),
-            "mutation_detection": count(sum(r["detected"] for r in defects), len(defects)),
-            "localization": count(sum(r["localized"] for r in defects), sum(r["detected"] for r in defects)),
-            "rule_classification": count(sum(r["diagnosed"] == r["truth"] for r in defects), len(defects)),
-            "assisted_recovery": count(sum(r["assisted"] for r in defects), len(defects)),
-            "verified_recovery": count(sum(r["certified"] and r["replayed"] for r in defects), len(defects)),
-            "false_certification": count(sum(not r["replayed"] for r in checked), len(checked)),
-            "unchecked_certifications": len(certified) - len(checked),
-            "clean_docs_candidates": count(sum(r["candidate"] == "AWAITING_OWNER_REVIEW" for r in clean), len(clean)),
-        },
+        "metrics": heldout_metrics(rows),
         "exclusions": [r["id"] for r in exclusions], "jev": calibration(suite, rows, saved),
     }
 

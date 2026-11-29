@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Connector evidence{% endblock %}
+{% block body %}
+<section class="page-title compact">
+  <p class="eyebrow">Measured {{ evidence.measured_on }}</p>
+  <h1>Connector evidence</h1>
+  <p class="lede">Recorded Fly qualification and sandbox access for each provider.</p>
+</section>
+<div class="registry">
+{% for connector in evidence.connectors %}
+<section aria-labelledby="provider-{{ loop.index }}">
+  <h2 id="provider-{{ loop.index }}">{{ connector.name }}</h2>
+  <p>{{ connector.detail }} {{ connector.scope }}</p>
+</section>
+{% endfor %}
+</div>
+<p><a class="plain" href="/proof">Back to verified evidence</a></p>
+{% endblock %}

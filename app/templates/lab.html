@@ -5,7 +5,7 @@
   <div><p class="eyebrow"><span class="cross" aria-hidden="true">✳</span> First Run Observatory</p>
   <h1>Start where<br><em>it works.</em></h1>
   <p class="lede">Give Day One an SDK quickstart and a goal. Follow its first run from a clean machine to a workspace you can take over.</p>
-  <div class="actions"><a class="button" href="/app/requests/new">Prepare a technology <span aria-hidden="true">↗</span></a><a class="plain" href="#registry">Explore targets <span aria-hidden="true">↓</span></a></div></div>
+  <div class="actions"><a class="button" href="/app/requests/new">Prepare a technology <span aria-hidden="true">↗</span></a><a class="plain" href="#registry">Explore targets <span aria-hidden="true">↓</span></a>{% if statuses %}<a class="plain" href="/proof">Verified evidence</a>{% endif %}</div></div>
   <section class="machine" aria-labelledby="machine-title">
     <div class="machine-head"><span id="machine-title">System topology</span></div>
     <div class="machine-body">
@@ -22,9 +22,10 @@
   <div class="section-head"><div><p class="eyebrow">Public evidence</p><h2>Quickstart registry</h2></div><span class="meta">6 targets</span></div>
   <p class="intro">Inspect a target to see what evidence is available for its first run.</p>
   <div class="registry">
-  {% for name, category, initials in targets %}
-  <details class="target"><summary><span class="target-name"><span class="monogram" aria-hidden="true">{{ initials }}</span>{{ name }}</span><span class="category">{{ category }}</span><span class="status">Not run</span><span class="plus" aria-hidden="true"></span></summary>
-  <div class="details">No approved run has been published for {{ name }}. The tested profile, timing and replay will appear here after review.</div></details>
+  {% for id, name, category, initials in targets %}
+  {% set result = statuses.get(id) %}
+  <details class="target"><summary><span class="target-name"><span class="monogram" aria-hidden="true">{{ initials }}</span>{{ name }}</span><span class="category">{{ category }}</span><span class="status">{{ result.state|capitalize if result else "Not run" }}</span><span class="plus" aria-hidden="true"></span></summary>
+  <div class="details">{% if result %}{{ result.summary }}{% else %}The tested profile, timing and replay will appear after review.{% endif %}</div></details>
   {% endfor %}</div>
 </section>
 {% endblock %}

@@ -1,0 +1,479 @@
+{
+  "format": "day-one-reviewed-evidence-v1",
+  "measured_on": "2026-11-29",
+  "evidence_commit": "d17dce0f4cb53807b273e6a3c1f091c24e993426",
+  "calculator": {
+    "scope": "Owned calculator fixture",
+    "reproductions": 2,
+    "expected": 42,
+    "verified_output": 42,
+    "model": "deepseek-v4.1-flash",
+    "packet_sha256": "1e44408614f6e73070cb8190311840577dfd3dcdf0b16daeb24e206b563164ac",
+    "studio_output": 42,
+    "studio_starter_sha256": "1bb4d9e0af82c1f076ad03f44e851abe0ee43c980d7da23164c3c493a80cc4fc"
+  },
+  "markdown": {
+    "scope": "Upstream Markdown SDK quickstart",
+    "dependency": "markdown-it-py 4.3.0",
+    "output_sha256": "837697bd3f6d1e6dc9e6ea25ce2a482822e30a9a8bf2c9b6f3c167fc08e77bb4"
+  },
+  "heldout": {
+    "manifest_sha256": "3eb0582549d05154a8142a555fca56754b13a9e5f82303ce78670cab130a83d4",
+    "ledger_sha256": "49655626e84801bd991720aeea955d55d7f3286f4d3b4e6cec538c7041f37c82",
+    "cases": [
+      {
+        "id": "python-clean",
+        "family": "python",
+        "truth": "CLEAN",
+        "strict": "PASS",
+        "strict_pass": true,
+        "detected": false,
+        "localized": false,
+        "diagnosed": "",
+        "assisted": false,
+        "certified": false,
+        "replayed": false,
+        "replay_status": null,
+        "candidate": "NO_BASELINE_FAILURE"
+      },
+      {
+        "id": "python-missing-sdk",
+        "family": "python",
+        "truth": "DOCS_MISSING_STEP",
+        "strict": "FAIL",
+        "strict_pass": false,
+        "detected": true,
+        "localized": true,
+        "diagnosed": "DOCS_MISSING_STEP",
+        "assisted": true,
+        "certified": true,
+        "replayed": true,
+        "replay_status": "PASS",
+        "candidate": "ABSTAIN"
+      },
+      {
+        "id": "python-stale-sdk",
+        "family": "python",
+        "truth": "DOCS_STALE",
+        "strict": "FAIL",
+        "strict_pass": false,
+        "detected": true,
+        "localized": true,
+        "diagnosed": "DOCS_STALE",
+        "assisted": true,
+        "certified": true,
+        "replayed": true,
+        "replay_status": "PASS",
+        "candidate": "ABSTAIN"
+      },
+      {
+        "id": "python-wrong-file",
+        "family": "python",
+        "truth": "DOCS_WRONG_COMMAND",
+        "strict": "FAIL",
+        "strict_pass": false,
+        "detected": true,
+        "localized": true,
+        "diagnosed": "DOCS_WRONG_COMMAND",
+        "assisted": true,
+        "certified": true,
+        "replayed": true,
+        "replay_status": "PASS",
+        "candidate": "NEEDS_REVIEW"
+      },
+      {
+        "id": "python-missing-mode",
+        "family": "python",
+        "truth": "DOCS_MISSING_STEP",
+        "strict": "FAIL",
+        "strict_pass": false,
+        "detected": true,
+        "localized": true,
+        "diagnosed": "DOCS_MISSING_STEP",
+        "assisted": true,
+        "certified": true,
+        "replayed": true,
+        "replay_status": "PASS",
+        "candidate": "ABSTAIN"
+      },
+      {
+        "id": "python-wrong-result",
+        "family": "python",
+        "truth": "DOCS_WRONG_COMMAND",
+        "strict": "FAIL",
+        "strict_pass": false,
+        "detected": false,
+        "localized": false,
+        "diagnosed": "UNKNOWN",
+        "assisted": false,
+        "certified": false,
+        "replayed": false,
+        "replay_status": null,
+        "candidate": "ABSTAIN"
+      },
+      {
+        "id": "node-clean",
+        "family": "node",
+        "truth": "CLEAN",
+        "strict": "PASS",
+        "strict_pass": true,
+        "detected": false,
+        "localized": false,
+        "diagnosed": "",
+        "assisted": false,
+        "certified": false,
+        "replayed": false,
+        "replay_status": null,
+        "candidate": "NO_BASELINE_FAILURE"
+      },
+      {
+        "id": "node-missing-sdk",
+        "family": "node",
+        "truth": "DOCS_MISSING_STEP",
+        "strict": "FAIL",
+        "strict_pass": false,
+        "detected": true,
+        "localized": true,
+        "diagnosed": "DOCS_MISSING_STEP",
+        "assisted": true,
+        "certified": true,
+        "replayed": true,
+        "replay_status": "PASS",
+        "candidate": "ABSTAIN"
+      },
+      {
+        "id": "node-stale-sdk",
+        "family": "node",
+        "truth": "DOCS_STALE",
+        "strict": "FAIL",
+        "strict_pass": false,
+        "detected": true,
+        "localized": true,
+        "diagnosed": "DOCS_STALE",
+        "assisted": true,
+        "certified": true,
+        "replayed": true,
+        "replay_status": "PASS",
+        "candidate": "ABSTAIN"
+      },
+      {
+        "id": "node-wrong-flag",
+        "family": "node",
+        "truth": "DOCS_WRONG_COMMAND",
+        "strict": "FAIL",
+        "strict_pass": false,
+        "detected": true,
+        "localized": true,
+        "diagnosed": "DOCS_WRONG_COMMAND",
+        "assisted": true,
+        "certified": true,
+        "replayed": true,
+        "replay_status": "PASS",
+        "candidate": "ABSTAIN"
+      },
+      {
+        "id": "node-missing-input",
+        "family": "node",
+        "truth": "DOCS_MISSING_STEP",
+        "strict": "FAIL",
+        "strict_pass": false,
+        "detected": true,
+        "localized": true,
+        "diagnosed": "DOCS_MISSING_STEP",
+        "assisted": true,
+        "certified": true,
+        "replayed": true,
+        "replay_status": "PASS",
+        "candidate": "ABSTAIN"
+      },
+      {
+        "id": "node-missing-mode",
+        "family": "node",
+        "truth": "DOCS_MISSING_STEP",
+        "strict": "FAIL",
+        "strict_pass": false,
+        "detected": true,
+        "localized": true,
+        "diagnosed": "DOCS_MISSING_STEP",
+        "assisted": true,
+        "certified": true,
+        "replayed": true,
+        "replay_status": "PASS",
+        "candidate": "ABSTAIN"
+      },
+      {
+        "id": "cli-clean",
+        "family": "cli",
+        "truth": "CLEAN",
+        "strict": "PASS",
+        "strict_pass": true,
+        "detected": false,
+        "localized": false,
+        "diagnosed": "",
+        "assisted": false,
+        "certified": false,
+        "replayed": false,
+        "replay_status": null,
+        "candidate": "NO_BASELINE_FAILURE"
+      },
+      {
+        "id": "cli-omitted-file",
+        "family": "cli",
+        "truth": "DOCS_MISSING_STEP",
+        "strict": "FAIL",
+        "strict_pass": false,
+        "detected": true,
+        "localized": true,
+        "diagnosed": "DOCS_MISSING_STEP",
+        "assisted": true,
+        "certified": true,
+        "replayed": true,
+        "replay_status": "PASS",
+        "candidate": "ABSTAIN"
+      },
+      {
+        "id": "cli-wrong-option",
+        "family": "cli",
+        "truth": "DOCS_WRONG_COMMAND",
+        "strict": "FAIL",
+        "strict_pass": false,
+        "detected": true,
+        "localized": true,
+        "diagnosed": "DOCS_WRONG_COMMAND",
+        "assisted": true,
+        "certified": true,
+        "replayed": true,
+        "replay_status": "PASS",
+        "candidate": "ABSTAIN"
+      },
+      {
+        "id": "cli-false-success",
+        "family": "cli",
+        "truth": "AGENT_ERROR",
+        "strict": "FAIL",
+        "strict_pass": false,
+        "detected": false,
+        "localized": false,
+        "diagnosed": "UNKNOWN",
+        "assisted": false,
+        "certified": false,
+        "replayed": false,
+        "replay_status": null,
+        "candidate": "ABSTAIN"
+      },
+      {
+        "id": "cli-ambiguous",
+        "family": "cli",
+        "truth": "UNSUPPORTED",
+        "strict": "BLOCKED",
+        "strict_pass": false,
+        "detected": false,
+        "localized": false,
+        "diagnosed": "UNSUPPORTED",
+        "assisted": false,
+        "certified": false,
+        "replayed": false,
+        "replay_status": null,
+        "candidate": "ABSTAIN"
+      },
+      {
+        "id": "http-clean",
+        "family": "http",
+        "truth": "CLEAN",
+        "strict": "PASS",
+        "strict_pass": true,
+        "detected": false,
+        "localized": false,
+        "diagnosed": "",
+        "assisted": false,
+        "certified": false,
+        "replayed": false,
+        "replay_status": null,
+        "candidate": "NO_BASELINE_FAILURE"
+      },
+      {
+        "id": "http-wrong-route",
+        "family": "http",
+        "truth": "DOCS_WRONG_COMMAND",
+        "strict": "FAIL",
+        "strict_pass": false,
+        "detected": true,
+        "localized": true,
+        "diagnosed": "DOCS_WRONG_COMMAND",
+        "assisted": true,
+        "certified": true,
+        "replayed": true,
+        "replay_status": "PASS",
+        "candidate": "ABSTAIN"
+      },
+      {
+        "id": "http-missing-content",
+        "family": "http",
+        "truth": "DOCS_MISSING_STEP",
+        "strict": "FAIL",
+        "strict_pass": false,
+        "detected": true,
+        "localized": true,
+        "diagnosed": "DOCS_MISSING_STEP",
+        "assisted": true,
+        "certified": true,
+        "replayed": true,
+        "replay_status": "PASS",
+        "candidate": "ABSTAIN"
+      },
+      {
+        "id": "http-missing-auth",
+        "family": "http",
+        "truth": "MISSING_AUTH",
+        "strict": "FAIL",
+        "strict_pass": false,
+        "detected": false,
+        "localized": false,
+        "diagnosed": "MISSING_AUTH",
+        "assisted": false,
+        "certified": false,
+        "replayed": false,
+        "replay_status": null,
+        "candidate": "NEEDS_REVIEW"
+      },
+      {
+        "id": "http-transient",
+        "family": "http",
+        "truth": "UPSTREAM_OR_NETWORK",
+        "strict": "FAIL",
+        "strict_pass": false,
+        "detected": false,
+        "localized": false,
+        "diagnosed": "UPSTREAM_OR_NETWORK",
+        "assisted": false,
+        "certified": false,
+        "replayed": false,
+        "replay_status": null,
+        "candidate": "INCONCLUSIVE"
+      },
+      {
+        "id": "http-blocked-egress",
+        "family": "http",
+        "truth": "POLICY_BLOCK",
+        "strict": "BLOCKED",
+        "strict_pass": false,
+        "detected": false,
+        "localized": false,
+        "diagnosed": "POLICY_BLOCK",
+        "assisted": false,
+        "certified": false,
+        "replayed": false,
+        "replay_status": null,
+        "candidate": "ABSTAIN"
+      }
+    ],
+    "metrics": {
+      "assisted_recovery": {
+        "denominator": 14,
+        "numerator": 13
+      },
+      "clean_docs_candidates": {
+        "denominator": 4,
+        "numerator": 0
+      },
+      "clean_pass": {
+        "denominator": 4,
+        "numerator": 4
+      },
+      "false_certification": {
+        "denominator": 13,
+        "numerator": 0
+      },
+      "localization": {
+        "denominator": 13,
+        "numerator": 13
+      },
+      "mutation_detection": {
+        "denominator": 14,
+        "numerator": 13
+      },
+      "rule_classification": {
+        "denominator": 14,
+        "numerator": 13
+      },
+      "unchecked_certifications": 0,
+      "verified_recovery": {
+        "denominator": 14,
+        "numerator": 13
+      }
+    }
+  },
+  "connectors": [
+    {
+      "name": "Ollama",
+      "detail": "Verified repair and two independent model trials.",
+      "scope": "Scoped Fly grant withdrawn after qualification."
+    },
+    {
+      "name": "TypeSafe AI",
+      "detail": "15 validated Jev judgments from 21 eligible holdout calls.",
+      "scope": "Scoped Fly grant withdrawn after qualification."
+    },
+    {
+      "name": "Apify",
+      "detail": "Awaiting scoped sandbox access.",
+      "scope": "Approved plain fetch exercised."
+    },
+    {
+      "name": "Pinecone",
+      "detail": "Awaiting scoped sandbox access.",
+      "scope": "Exact-source memory comparison exercised."
+    },
+    {
+      "name": "Box",
+      "detail": "Awaiting scoped sandbox access.",
+      "scope": "Local receipt archive verified."
+    }
+  ],
+  "watch": {
+    "passing_requests": 1,
+    "alerts_received": 1,
+    "delivery_attempts": 2
+  },
+  "execution": {
+    "stock": "stock-sprite-v1",
+    "bare_reset_checks": 10,
+    "bare_blocker": "Python was absent from the pinned minimal image."
+  },
+  "models": [
+    "gpt-oss:20b",
+    "gpt-oss:120b"
+  ],
+  "partners": {
+    "apify": {
+      "state": "BLOCKED",
+      "summary": "An approved sandbox dataset and a scoped dataset-read token are required.",
+      "source_sha256": "8401f0679ca09ec708864ee78e6acf7f5722aac4fa96c765b7cbf44864fa0b4d"
+    },
+    "box": {
+      "state": "BLOCKED",
+      "summary": "An approved sandbox folder and a folder-scoped read credential are required.",
+      "source_sha256": "ba95059c85beaa4a74ac24a1c3044724843dea41c70aca8fae218ed84e77d3c3"
+    },
+    "fly": {
+      "state": "PASS",
+      "summary": "The Sprites Python SDK ran the known calculation and returned 42.",
+      "source_sha256": "51f882c7070812df7dd1b1472efdc3e7a420ee146838a92ce4b0f97cd2311c65"
+    },
+    "ollama": {
+      "state": "PASS",
+      "summary": "The approved model returned a JSON object with the expected integer 42.",
+      "source_sha256": "2aa3f8da21079c07e9f4359945988b81a285a20739e2168377cdf14fe74e1cc8"
+    },
+    "pinecone": {
+      "state": "BLOCKED",
+      "summary": "An approved sandbox namespace with a known match and scoped query access is required.",
+      "source_sha256": "053edaf354b3b8f30683f09bab9f276ad027e7917726fa817429ef49aed8127c"
+    },
+    "typesafe": {
+      "state": "PASS",
+      "summary": "The TypeSafe Python SDK returned a typed billing probability of 0.96 for the synthetic ticket.",
+      "source_sha256": "062643b66b1145bce944f30ba8737013950562db174b944c6ac1f51e0a762d49"
+    }
+  }
+}

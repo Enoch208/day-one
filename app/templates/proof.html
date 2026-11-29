@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Verified evidence{% endblock %}
+{% block body %}
+<section class="page-title compact">
+  <p class="eyebrow">Measured {{ evidence.measured_on }}</p>
+  <h1>Verified evidence</h1>
+  <p>On Fly, an owned calculator failure reproduced {{ evidence.calculator.reproductions }} times. A clean repair and independent Studio run both returned {{ evidence.calculator.verified_output }}.</p>
+  <p>The upstream {{ evidence.markdown.dependency }} quickstart also passed on Fly.</p>
+  <p class="actions"><a class="plain" href="/proof.json">Read evidence manifest</a><a class="plain" href="/connected">View connector checks</a></p>
+</section>
+<section aria-labelledby="holdout">
+  <h2 id="holdout">Held-out evaluation</h2>
+  <div class="registry">
+    {% for key in ["clean_pass", "mutation_detection", "verified_recovery", "false_certification"] %}
+    {% set metric = evidence.heldout.metrics[key] %}
+    <p>{{ key|replace('_', ' ')|capitalize }} <strong>{{ metric.numerator }} / {{ metric.denominator }}</strong></p>
+    {% endfor %}
+  </div>
+  <p>Four owned fixture families. The wrong-result mutation remained unresolved.</p>
+</section>
+<section aria-labelledby="runtime">
+  <h2 id="runtime">Models, profiles and Watch</h2>
+  <p>{{ evidence.models|join(' and ') }} independently recovered the calculator using Stock. Bare cleared {{ evidence.execution.bare_reset_checks }} reset checks. {{ evidence.execution.bare_blocker }}</p>
+  <p>A signed wake reached Mentor from a Fly-reported cold state. One controlled alert was recorded across {{ evidence.watch.delivery_attempts }} delivery attempts.</p>
+</section>
+{% endblock %}

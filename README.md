@@ -2,6 +2,8 @@
 
 Day One aims to take the first day with a new SDK for you and hand you a machine where it already works. The local workspace lets an owner review a plan, run an approved calculator guide, verify a repair and take over the resulting local Studio. The Observatory serves reviewed public replays.
 
+[Release audit and evidence rehearsal](docs/RELEASE_AUDIT.md) · [Held-out Fly evaluation](docs/HELD_OUT_EVALUATION.md)
+
 ## Run locally
 
 From this directory, with uv installed, run the following commands.

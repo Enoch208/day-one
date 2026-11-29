@@ -1,0 +1,38 @@
+# Day One release rehearsal
+
+**Hero:** the genuine upstream Markdown pass and the explicitly owned calculator repair. The Markdown example passed on Fly Rookie and Studio. A separate recorded calculator experiment reproduced the missing SDK twice, used a bounded Ollama action and verified the patched result. The independently qualified Studio returned 42, recorded the owner claim and exported a starter that reran offline. [Fly evidence](FLY_QUALIFICATION.md)
+
+| Gate | Evidence and scope |
+| --- | --- |
+| G1 · Sprites and native connector | Git history records the build during Hacksgiving week. The Fly qualification ties an actual Ollama completion to the owned repair. [Native repair](FLY_QUALIFICATION.md#verified-native-ollama-repair) |
+| G2 · Clean state | Stock remains the default. Fly checkpoint series cleared the expected canaries, including the ten Bare checks. Bare requires a Python prerequisite for the calculator. [Profile contrast](FLY_QUALIFICATION.md#bare-and-stock-profile-contrast) |
+| G3 · Boundaries | The fixed owned runner had no socket creation and no connector grants. Peer access was denied, the scoped token was revoked and the trusted controller rebuilt Rookie. Wider untrusted dispatch remains outside the qualified scope. [Platform boundaries](FLY_QUALIFICATION.md#verified-platform-boundaries-and-rookie-rebuild) |
+| G4–G5 · Repair and counterfactual | The two original runs reproduced the missing SDK. A real typed model decision produced a bounded insertion, and both the patched run and independent replay passed. [Native repair](FLY_QUALIFICATION.md#verified-native-ollama-repair) |
+| G6 · Studio | Private Fly Studio rebuilt the fixture, verified the output, recorded owner takeover and produced a verified offline starter. [Studio handoff](FLY_QUALIFICATION.md#verified-private-fly-studio-handoff) |
+| G7 · Watch | The signed one-shot wake reached Fly-reported cold Mentor, and the controlled alert was saved once after two attempts. [Watch evidence](FLY_QUALIFICATION.md#verified-fly-watch-wake-and-alert-delivery) |
+| G8 · Partner board | Fly.io, Ollama and TypeSafe passed eligible goals. Apify, Box and Pinecone await scoped sandbox access. [Six-partner board](PARTNER_BOARD.md#live-partner-qualification) |
+| G9 · Evidence integrity | The sealed holdout regenerated 13 of 14 verified recoveries and zero false certifications across 13 replays. The false-success case was rejected. [Holdout](HELD_OUT_EVALUATION.md) |
+| G10 · Usability | The isolated rehearsal verified a reviewed replay, Observatory, proof and connector pages, local owner claim, badge/card and starter download. Public access for organizers remains pending. |
+| G11 · Qualified depth | Both GPT-OSS variants independently recovered the calculator on Fly. Jev returned 15 validated held-out judgments. Three provider receipts remain open. [Models](MODEL_RECEIPTS.md#live-two-model-comparison-on-fly) · [Calibration](HELD_OUT_EVALUATION.md#jev-calibration) |
+
+## Evidence pages and five-beat demo
+
+The current build serves the reviewed evidence on `/proof`, the machine-readable case ledger on `/proof.json` and connector results on `/connected`. The Observatory shows the same six reviewed outcomes when the bundle is enabled. The bundled copy contains sanitized observations and recorded evidence from the private release history.
+
+```sh
+proof_sha=$(shasum -a 256 targets/release_evidence.json | cut -d' ' -f1)
+uv run --locked python -m scripts.verify_evidence --expect-sha256 "$proof_sha"
+DAY_ONE_PROOF_SHA256="$proof_sha" uv run --locked uvicorn app.main:app --host 127.0.0.1
+```
+
+Review the digest before enabling the pages on a host. A missing or different digest leaves the evidence routes unavailable. The release video is a local rehearsal using actual local app screens and separately labeled recorded Fly receipts.
+
+| Time | Material |
+| --- | --- |
+| 00:00–00:10 | First-run goal with the Observatory screen |
+| 00:10–00:25 | Pinned Markdown result measured on Fly |
+| 00:25–00:45 | Owned calculator, two reproduced failures, typed insertion and clean pass |
+| 00:45–01:05 | Verified Studio claim and offline starter result |
+| 01:05–01:30 | Six-partner board and held-out evidence page |
+
+The [submission draft](SUBMISSION_DRAFT.md) follows the official form fields. Public hosting, a tagged post and the organizer submission remain open.

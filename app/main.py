@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app import watch_delivery, workspace
-from app.api import board, publication, run_control, url_watch, watch
+from app.api import board, proof, publication, run_control, url_watch, watch
 from app.api.owner import router
 from app.docs_ingestion.fetch import ReviewError
 from app.docs_ingestion.review import MissingReview, StaleReview
@@ -41,6 +41,7 @@ app.include_router(publication.router)
 app.include_router(watch.router)
 app.include_router(url_watch.router)
 app.include_router(board.router)
+app.include_router(proof.router)
 app.include_router(run_control.router)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 templates = Jinja2Templates(directory=ROOT / "templates")
@@ -81,18 +82,21 @@ async def rate_limited(request: Request, error: TooManyRequests):
 
 
 TARGETS = [
-    ("Apify", "Automation", "AP"),
-    ("Box", "Content management", "BX"),
-    ("Fly.io", "Compute", "FL"),
-    ("Ollama", "Model runtime", "OL"),
-    ("Pinecone", "Vector database", "PC"),
-    ("TypeSafe AI", "AI development", "TS"),
+    ("apify", "Apify", "Automation", "AP"),
+    ("box", "Box", "Content management", "BX"),
+    ("fly", "Fly.io", "Compute", "FL"),
+    ("ollama", "Ollama", "Model runtime", "OL"),
+    ("pinecone", "Pinecone", "Vector database", "PC"),
+    ("typesafe", "TypeSafe AI", "AI development", "TS"),
 ]
 
 
 @app.get("/", response_class=HTMLResponse)
 def observatory(request: Request):
-    return templates.TemplateResponse(request, "lab.html", {"page": "lab", "targets": TARGETS})
+    evidence = proof.reviewed()
+    statuses = evidence["partners"] if evidence else {}
+    return templates.TemplateResponse(request, "lab.html", {"page": "lab", "targets": TARGETS, "statuses": statuses},
+                                      headers=proof.HEADERS if evidence else None)
 
 
 @app.get("/health")
