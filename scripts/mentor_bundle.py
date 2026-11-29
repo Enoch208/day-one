@@ -31,7 +31,7 @@ RELEASE_FILES = (
 URL_WATCH_FILES = ("app/url_watch.py", "app/api/url_watch.py")
 OBSERVATORY_FILES = (
     "app/static/observatory.css", "app/quickstart_inputs.py", "app/templates/quickstart_replay.html", "app/templates/watch_activity.html",
-    "targets/hero/python-wrong-result-regression.json", "targets/hero/markdown-profile-check.json", "targets/hero/markdown-conformance.json", "targets/hero/markdown-offline.zip", "targets/hero/pyyaml-offline.zip", "app/templates/run_stories.html", "app/static/draft.js", "app/static/lenis-LICENSE.txt", "app/static/day-one.svg", "app/static/technologies.svg",
+    "targets/hero/pyyaml-watch.json", "targets/hero/python-wrong-result-regression.json", "targets/hero/markdown-profile-check.json", "targets/hero/markdown-conformance.json", "targets/hero/markdown-offline.zip", "targets/hero/pyyaml-offline.zip", "app/templates/run_stories.html", "app/static/draft.js", "app/static/lenis-LICENSE.txt", "app/static/day-one.svg", "app/static/technologies.svg",
     "app/static/fonts/dm-sans-latin.woff2", "app/static/fonts/dm-sans-OFL.txt",
     "app/static/fonts/geist-mono-latin.woff2", "app/static/fonts/geist-mono-OFL.txt",
 )

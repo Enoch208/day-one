@@ -160,6 +160,12 @@ def reviewed_report(name, digest):
     return Response(report, media_type="application/json", headers=HEADERS)
 
 
+@router.get("/proof/pyyaml-watch.json")
+def pyyaml_watch():
+    require_sdk("pyyaml", require_proof())
+    return reviewed_report("pyyaml-watch.json", "5f396656305a0490c8a0069cb10181311cf33b20b300c6c40337c3ddcd133bc4")
+
+
 @router.get("/proof/markdown-profile-check.json")
 def markdown_profile_check():
     require_sdk("markdown", require_proof())

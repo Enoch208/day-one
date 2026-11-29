@@ -62,7 +62,14 @@
     {% if repair %}<a class="plain" href="/proof/pyyaml-starter.zip">Original Linux Studio archive →</a>{% endif %}</div>
     {% if repair %}<p>To try your own input, add another item to the YAML list in <code>example.py</code> and run it again.</p>{% endif %}
   </section>
-  {% if not repair %}
+  {% if repair %}
+  <section class="evidence-section" id="watch">
+    <h2>What happened after the guide changed?</h2>
+    <p>Watch compared an archived tutorial with the current page and flagged a changed cookbook link. After review, an operator ran the tutorial’s existing example on a clean Rookie. It failed twice. One Ollama call proposed the fix, and a separate Studio reproduced the expected list.</p>
+    <p>In Studio, a second program parsed two new items. It returned <code>['first', 'next']</code> before and after Watch checked the source again.</p>
+    <a class="plain" href="/proof/pyyaml-watch.json">Inspect the Watch events and five runs →</a>
+  </section>
+  {% else %}
   <section class="evidence-section" id="profile-check">
     <h2>When the command succeeds but the HTML is wrong.</h2>
     <p>In a separate local evaluation, three parser configurations each had one feature switched off. Day One reproduced each mismatch and selected the one change that corrected three development examples. Each repair then passed 172 published CommonMark examples twice in fresh Python processes.</p>

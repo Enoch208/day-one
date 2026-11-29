@@ -26,3 +26,11 @@ The model received the program, the expected output, the installed version and t
 - All three temporary Sprites were destroyed and the connector policy returned to empty.
 
 The sanitized receipt is [targets/hero/receipt.json](../targets/hero/receipt.json). The starter at `/proof/pyyaml-starter.zip` is served only when its SHA-256 matches the reviewed evidence. This is one example on one package version; it does not certify the rest of the PyYAML documentation.
+
+## Watch recheck on Fly
+
+On November 29 a signed Watch on the existing Mentor fetched the official tutorial over HTTPS. Its baseline came from the March 2019 upstream revision. The fetched bytes matched the November 2019 revision, which changed a cookbook link. Watch opened a private review. After source-only approval, a separate operator controller extracted the previously qualified example from the saved snapshot and dispatched it to a private Rookie. The example predates the link change. [Upstream diff](https://github.com/yaml/pyyaml.org/compare/93f52b9e57e267d8f1c50d36eb343a2c22620686...797d709cc7639b1851ceaf9cdd1e6db5a7149ce4)
+
+Both clean baseline arms reproduced the missing Loader. One scoped Ollama request proposed `yaml.safe_load` and used 567 tokens. Both repaired Rookie arms passed. A separate Studio rebuilt the example and replayed the starter. An operator then wrote a second program in Studio and ran it before and after another signed source check. Both executions printed `['first', 'next']`, and the file hashes matched. Watch used an isolated rehearsal database. The operator used the private Studio console for the follow-up.
+
+Both temporary Sprites were removed. The connector returned HTTP 403 before the grant and after withdrawal. [Sanitized receipt](../targets/hero/pyyaml-watch.json)

@@ -1,0 +1,118 @@
+{
+  "format": "day-one-pyyaml-watch-rehearsal-v1",
+  "source_url": "https://pyyaml.org/wiki/PyYAMLDocumentation",
+  "baseline_commit": "93f52b9e57e267d8f1c50d36eb343a2c22620686",
+  "current_page_commit": "797d709cc7639b1851ceaf9cdd1e6db5a7149ce4",
+  "baseline_source_sha256": "9b3574991f86827527fee1248dff4f4930bdd5025737f33a71b3ecb73b50b8ac",
+  "reviewed_source_sha256": "073e624f52d66cc94c984c40dc1b1cce315882f444b5216630e4c2f9082a16bb",
+  "change": "Historical replay of a cookbook link edit. The tutorial example was present in both snapshots.",
+  "watch_events": [
+    {
+      "generation": 1,
+      "stamp": 1795950325,
+      "state": "AWAITING_APPROVAL",
+      "source_sha256": "073e624f52d66cc94c984c40dc1b1cce315882f444b5216630e4c2f9082a16bb",
+      "at": "2026-11-29T11:05:25+00:00"
+    },
+    {
+      "generation": 2,
+      "stamp": 1795950554,
+      "state": "UNCHANGED",
+      "source_sha256": "073e624f52d66cc94c984c40dc1b1cce315882f444b5216630e4c2f9082a16bb",
+      "at": "2026-11-29T11:09:14+00:00"
+    }
+  ],
+  "approval": "Source-only monitoring resumed at generation 2. A separate operator controller dispatched only the previously qualified SDK example.",
+  "automatic_execution_requests": 0,
+  "execution_started_at": "2026-11-29T11:07:40.791981+00:00",
+  "finished_at": "2026-11-29T11:09:22.130571+00:00",
+  "oracle_stdout": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']\n",
+  "arms": [
+    {
+      "arm": "A",
+      "clean_start": true,
+      "status": "FAIL",
+      "exit": 1,
+      "stdout": "",
+      "diagnostic": "TypeError: load() missing 1 required positional argument: 'Loader'",
+      "program_sha256": "fa35627ac09d7d89f4baa72877f5f4a67bc45a7e07de2419bcb37141f7667971",
+      "sdk_version": "6.0.4",
+      "python": "3.12.13"
+    },
+    {
+      "arm": "A-prime",
+      "clean_start": true,
+      "status": "FAIL",
+      "exit": 1,
+      "stdout": "",
+      "diagnostic": "TypeError: load() missing 1 required positional argument: 'Loader'",
+      "program_sha256": "fa35627ac09d7d89f4baa72877f5f4a67bc45a7e07de2419bcb37141f7667971",
+      "sdk_version": "6.0.4",
+      "python": "3.12.13"
+    },
+    {
+      "arm": "X",
+      "clean_start": true,
+      "status": "PASS",
+      "exit": 0,
+      "stdout": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']\n",
+      "diagnostic": "",
+      "program_sha256": "53428e7d0e89608ff5d8ac86dc9ff6c6c0d3404d5efe9e7947019a520c1657e6",
+      "sdk_version": "6.0.4",
+      "python": "3.12.13"
+    },
+    {
+      "arm": "B",
+      "clean_start": true,
+      "status": "PASS",
+      "exit": 0,
+      "stdout": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']\n",
+      "diagnostic": "",
+      "program_sha256": "53428e7d0e89608ff5d8ac86dc9ff6c6c0d3404d5efe9e7947019a520c1657e6",
+      "sdk_version": "6.0.4",
+      "python": "3.12.13"
+    },
+    {
+      "arm": "Studio",
+      "clean_start": true,
+      "status": "PASS",
+      "exit": 0,
+      "stdout": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']\n",
+      "diagnostic": "",
+      "program_sha256": "53428e7d0e89608ff5d8ac86dc9ff6c6c0d3404d5efe9e7947019a520c1657e6",
+      "sdk_version": "6.0.4",
+      "python": "3.12.13"
+    }
+  ],
+  "model": {
+    "model": "deepseek-v4.1-flash",
+    "usage": {
+      "prompt_tokens": 342,
+      "completion_tokens": 225,
+      "total_tokens": 567,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "before": 403,
+    "after": 403,
+    "decision": {
+      "action": "replace_line",
+      "line": 2,
+      "text": "result = yaml.safe_load(\"\"\""
+    },
+    "response_sha256": "ea5855b112a84a334f42ee2e8d827c4bdfa54fe6f412c8ae99327b6347cef3e9"
+  },
+  "starter_sha256": "4ddee15da4ca0f016fe384a064387022d9c75f20744673ff90dc7abcd09b73f5",
+  "followup_program": "import yaml\nprint(yaml.safe_load(\"- first\\n- next\"))\n",
+  "studio_edit_before_watch": {
+    "program_sha256": "2dd034849081e5104c5a04c908fde0c5a0924a602f2893c57c78201141a0aec9",
+    "stdout": "['first', 'next']"
+  },
+  "studio_edit_after_watch": {
+    "program_sha256": "2dd034849081e5104c5a04c908fde0c5a0924a602f2893c57c78201141a0aec9",
+    "stdout": "['first', 'next']"
+  },
+  "temporary_sprites_removed": true,
+  "connector_grant_withdrawn": true
+}
