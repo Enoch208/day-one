@@ -1,14 +1,49 @@
 # Day One
 
-Day One runs Python quickstarts on clean Fly Sprites, tests a small repair when an example fails, and packages the working code with its dependencies.
+**Documentation makes promises. Day One tests them.**
 
-**[Run a Python quickstart](https://day-one-bvetf.sprites.app/quickstart).** Choose **PyYAML tutorial** and click **Run on a clean Sprite**. The original example raises a missing-loader error. In the public judging run, Ollama proposed a one-line repair, a fresh Sprite matched the tutorial’s output, and the browser downloaded the starter zip. [See the recorded PyYAML repair](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml).
+A developer following the official PyYAML tutorial can install the right package and still hit a missing `Loader` argument on their first example. Day One runs the instructions on a clean machine, tries one small change at a time, and gives you a working starter when the evidence supports it.
 
-In the LunarLander run below, installing Gymnasium was ordinary setup. Creating the environment then failed because Box2D was missing. One install of `gymnasium[box2d]` on a fresh Sprite made the original code print the documented result.
+**[Run the PyYAML example live](https://day-one-bvetf.sprites.app/quickstart?guide=pyyaml)** · [Recorded repair and downloadable starter](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml) · [What Day One caught on a later source check](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml#watch)
 
-![Recorded staging run showing the selected guide, missing Box2D, fresh restore, matched output and starter download](docs/lunar-quickstart.gif)
+1. Review the selected blocks from the official page. The package’s documented installation is setup.
+2. Watch the original error, the proposed change, and a second checkpoint restore. Day One compares the output against the reviewed page.
+3. Download the Python example and wheel hashes. Return in the same browser session to reopen the receipt. For catalog examples, the receipt shows the latest source check. A changed guide asks for a new review before another execution.
 
-[What the staging runs proved](docs/claims.md#public-url-runner-staging-29-november-2026) · [Public demo](https://day-one-bvetf.sprites.app/) · [Held-out evaluation](docs/HELD_OUT_EVALUATION.md)
+![Recorded Fly staging run showing the missing Box2D dependency, second restore, exact output match and starter download](docs/lunar-quickstart.gif)
+
+### What the evidence shows
+
+| Example | Observed result |
+| --- | --- |
+| PyYAML tutorial | The original call raised `TypeError`. On a fresh restore, `yaml.safe_load` produced the documented four-item list. |
+| Gymnasium LunarLander | After installing Gymnasium, the example reported missing Box2D. One install of `gymnasium[box2d]` allowed the unchanged program to print the documented environment. |
+| XGBoost Get Started | The classification example ran after installing the scikit-learn extra. The guide gives no prediction output to compare. |
+| Frozen evaluation | 13 of 14 planted defects recovered. The later wrong-result regression has its own record. |
+
+[Acceptance checklist](docs/OPTION_B_ACCEPTANCE.md) · [Measured results](docs/claims.md) · [Frozen evaluation](docs/HELD_OUT_EVALUATION.md)
+
+### Why Sprites
+
+The public web Sprite accepts a reviewed selection. A restricted Fly connector passes it to a private controller, which restores a dedicated Rookie before each attempt. The Rookie installs wheels under a two-host network policy and runs the example offline. The controller compares the observations with the documentation. Its model credential stays outside the Rookie.
+
+In the separate owner workflow, a persistent Studio replays the starter and retains the developer’s edits across later source checks. The historical PyYAML rehearsal caught a cookbook link change, held the new revision for approval, and preserved the developer’s second Python program. An operator approved the replay. [Workspace and Watch receipts](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml#watch)
+
+### What the connectors do
+
+| Provider | Input and outcome | If unavailable |
+| --- | --- | --- |
+| Fly and Ollama | The private controller grants one model endpoint access to a masked failing call or missing import. The Rookie tests the proposal after a clean restore. | A model outage cannot produce a verified result. |
+| TypeSafe AI | Jev assessed failure metadata in three separately qualified rehearsals and returned “Uncertain” for all three. The public judging controller runs with Jev disabled. | The deterministic comparison still decides the outcome. |
+| Apify | The separately qualified owner Watch path reads a scoped source snapshot and opens a review on change. | The owner sees the fetch status. The judging catalog also supports direct source checks. |
+| Pinecone | The separate memory qualification retrieves a sanitized repair record bound to the source digest. | The public runner can repair from the current observation. |
+| Box | The archive qualification stored and retrieved a synthetic receipt with matching bytes. | A successful visitor run still offers the session-private ZIP. |
+
+[Connector receipts and limits](docs/PARTNER_BOARD.md) · [Deployment and recovery](docs/RELEASE_AUDIT.md)
+
+### Scope
+
+The visitor flow supports selected Python blocks from approved documentation hosts. API keys, external services, unsupported GUI operations, and source builds can block a run. A clean exit without a documented answer gets the label “ran without errors, no documented output to compare”. The catalog Watch checks published source bytes. A source change asks for review and does not itself prove the program broke. Private visitor downloads stay in memory for up to 15 minutes.
 
 ## Run locally
 
@@ -22,6 +57,9 @@ uv run uvicorn app.main:app --reload
 Open the [Observatory](http://127.0.0.1:8000/) or [local workspace](http://127.0.0.1:8000/app). Run `uv run pytest` to check the service.
 
 Vite builds the browser interactions in `frontend/`. To edit them, run `npm ci` and `npm run dev` alongside Uvicorn. The watcher writes the bundle that FastAPI serves. Run `npm run build` for a one-time build. Templates and styles are served directly.
+
+<details>
+<summary>Operator workflows and development reference</summary>
 
 ## Run the local fixture
 
@@ -98,3 +136,5 @@ Use the [Ollama repair runbook](docs/CONNECTOR_REPAIR.md) for the service config
 Read the [project guide](docs/START_HERE.md), [build plan](docs/ROADMAP.md) and [UI/UX plan](docs/design/interface.md).
 
 The [final v3.1 specification](docs/PRD_TRD.md) defines the project layout in §13.4, the stack in §16.1 and the ticket order in Appendix A.1. The first ticket is to qualify the Mentor, Rookie and Studio environments and record the results. Live partner trials, remote Studio takeover and submission depend on platform and provider qualification.
+
+</details>

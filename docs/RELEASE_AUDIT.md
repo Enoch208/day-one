@@ -62,3 +62,11 @@ The public web process owns session receipts, the visitor queue and the site-wid
 Set the controller variables shown in [.env.example](../.env.example) on their respective services. The same random base64url key of at least 32 bytes authenticates the two processes. For a private Unix socket, start the controller with `uv run uvicorn app.visitor_controller:app --uds "$DAY_ONE_VISITOR_CONTROLLER_SOCKET" --no-access-log` inside an operator-owned directory. A separate host can use an authenticated HTTPS endpoint. Give Fly control access only to the private controller. Set `DAY_ONE_VISITOR_MODE=controller` on the web service after staging. An empty mode keeps the existing replay available.
 
 The catalog Watch checks the 12 reviewed documentation snapshots at 02:15 WAT. Set its dedicated `DAY_ONE_VISITOR_WATCH_SECRET` on the web service and in GitHub Actions. The scheduled workflow runs from the default branch when `DAY_ONE_VISITOR_WATCH=enabled`. The picker shows separate timestamps for checking the source and running the example.
+
+### Judging deployment and recovery
+
+The web Sprite uses a session-bound invitation for the final four admissions. The normal visitor flow stays open while public capacity remains. The invitation does not override the hourly limit, the WAT-day limit, the campaign limit or the spending guard. Keep its value on the web service only. Configure the same numeric reserve on the web and controller. The controller uses the campaign-start Unix timestamp for its organization usage query.
+
+The catalog scheduler needs the web-only signing secret, an HTTPS release origin, the enabled flag and the UTC expiration timestamp in GitHub Actions. A signed wake compares the twelve published sources. It does not fetch or run arbitrary visitors’ past URLs. Returning visitors see the current state next to the qualifying receipt in their own session.
+
+For rollback, drain active leases first. The public Sprite retains the preceding release and the configuration saved before the switch. The private controller retains the previous launcher and settings separately. The local release directory contains the pinned web rollback helper and recovery instructions. Verify the homepage, public quickstart and PyYAML fallback after a change. Keep the existing admission database across restarts.

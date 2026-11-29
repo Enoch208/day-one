@@ -1,21 +1,29 @@
-# Hacksgiving submission draft
+# Day One · submission package
 
-**Project name:** Day One
+## Final form copy
 
-**One line** — Paste a Python quickstart and see whether it works on a clean Fly Sprite.
+Documentation makes promises. Day One tests them. Paste an official Python quickstart and Day One tries it on an isolated Fly Sprite, tests a minimal repair after a clean restore, and gives you the working program with its wheel hashes. Return to a saved catalog run to see whether its source changed and what needs review.
 
-**Form description** — Day One runs a Python example from the documentation you choose on a clean Fly Sprite. If it fails, Ollama proposes a small repair, Day One tests it after another restore, and you can download the working example with hash-pinned dependencies.
+[Live PyYAML entry](https://day-one-bvetf.sprites.app/quickstart?guide=pyyaml) · [Recorded repair and starter](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml) · [Historical Watch and Studio replay](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml#watch)
 
-**Sprites connectors used** — Ollama proposes repairs. A Fly Custom API connector lets the public site submit a reviewed example to the private controller. TypeSafe AI, Apify, Pinecone and Box were also exercised in separate project workflows.
+**Platform and connectors.** Fly Sprites run the public app, controller and isolated Rookie. A scoped Fly Custom API connector admits the reviewed plan. Ollama proposes the repair. Jev, Apify, Pinecone and Box have separate qualification records.
 
-**Supporting details:** The official PyYAML tutorial example fails as written on PyYAML 6. Day One reproduced the TypeError twice on clean Fly Sprites; Ollama proposed `yaml.safe_load`, two fresh Sprites printed the documented output and a Studio Sprite replayed the starter. The upstream markdown-it-py quickstart passed on Fly. On an owned calculator with a missing setup step, Day One reproduced the failure twice and the Ollama fix returned the expected 42 on a clean run. A frozen held-out set recovered 13 of 14 planted defects. All six partner quickstart goals passed on Fly, and each scoped credential or connector grant was refused after it was withdrawn.
+**Publication status.** The repository remains private. The verified source ZIP is prepared for private delivery. Organizer access requires an authorized recipient or delivery channel. The social copy and form description are drafts. The organizer requests a code link, demo and tagged post before the close of November 29 Pacific time. [Event rules](https://fly.io/hacksgiving/) · [Submission form](https://docs.google.com/forms/d/e/1FAIpQLSfZ_xearoDOSRXI3VjAbM4BJlObUdxSFO0SDwyZ8G6M2lapRQ/viewform)
 
-## Tagged post draft
+## 90-second narration
 
-> I built Day One for @flydotio Hacksgiving. Paste a Python quickstart and watch it run on a clean Fly Sprite.
->
-> The official PyYAML example failed on its first run. Ollama proposed a one-line change. Day One restored the Sprite, matched the tutorial’s output and gave me a starter zip.
->
-> [Try the PyYAML tutorial](https://day-one-bvetf.sprites.app/quickstart)
+| Time | Picture | Voice |
+| --- | --- | --- |
+| 0–8 s | Public homepage and live PyYAML entry. | The official PyYAML tutorial can fail on its first example. What if the instructions you were following came with evidence that they actually worked? |
+| 8–21 s | Public browser run and clean restore. | Day One takes the Python straight from the page. It restores a dedicated Fly Sprite, installs the documented package, and runs the original program. |
+| 21–35 s | Original exception and proposed change. | Here is the error. The tutorial calls load without a Loader. Ollama proposes changing that one method to safe_load. A plausible fix still has to pass. |
+| 35–47 s | Run progress and second checkpoint restore. | Day One goes back to the clean checkpoint. It installs the package again and runs the changed line in a fresh environment. |
+| 47–63 s | The four documented list items, exit code and FIXED receipt. | All four items match the tutorial’s output. That earns FIXED. On a guide with no documented answer, Day One can only say that the example ran without errors. |
+| 63–75 s | Files from the downloaded public starter. | Take the working Python, requirements with wheel hashes, and reproduction instructions. This download produced the same four items offline on a separate Linux machine. |
+| 75–90 s | Historical source change and Studio evidence. | You can return to your receipt and check the guide again. In this historical replay, Day One caught a changed cookbook link. After human review, it rechecked the example, and the developer’s second program still worked in Studio. |
 
-Add the approved code and demo URLs to the post. The form requires an organizer-accessible code link, an accessible demo link and the published tagged post URL. It also asks for the entrant’s name and email. The current GitHub repository is private. The organizer lists the deadline as Sunday, November 29 at 11:59 p.m. Pacific, which is Monday, November 30 at 08:59 WAT. [Event rules](https://fly.io/hacksgiving/) · [Official form](https://docs.google.com/forms/d/e/1FAIpQLSfZ_xearoDOSRXI3VjAbM4BJlObUdxSFO0SDwyZ8G6M2lapRQ/viewform)
+## Social copy for owner review
+
+The official PyYAML tutorial can fail on its first example. I built Day One for @flydotio Hacksgiving to find out which quickstarts work and keep an eye on the ones developers use. Paste the guide, see the original error, and watch a clean Fly Sprite test the repair. You get the working starter and a source check you can revisit.
+
+[Try PyYAML live](https://day-one-bvetf.sprites.app/quickstart?guide=pyyaml)
