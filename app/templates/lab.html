@@ -72,7 +72,13 @@
   <div class="registry">{% for id, name, category, initials in targets %}{% set result = statuses.get(id) %}
     <details class="target" id="target-{{ id }}">
       <summary><span class="target-name">{{ name }}</span><span class="category">{{ category }}</span><span class="status" data-result="{{ result.state|lower if result else 'pending' }}">{{ result.state|capitalize if result else 'Awaiting evidence' }}</span><span class="plus" aria-hidden="true"></span></summary>
-      <div class="details">{% if result %}<p>{{ result.summary }}</p>{% endif %}<a class="plain" href="/app/requests/new?target={{ id }}">Prepare quickstart →</a></div>
+      <div class="details">
+        <p>{{ seeds[id].goal }}</p>
+        {% if result %}<p>{{ result.summary }}</p><small>Measured {{ evidence.measured_on }} · source SHA-256 {{ result.source_sha256[:16] }}…</small>{% endif %}
+        <div class="actions"><a class="plain" href="{{ seeds[id].url }}">Official quickstart →</a>
+          {% if result %}<a class="plain" href="{{ '/proof/quickstarts/pyyaml' if id == 'fly' else '/connected#' ~ id }}">Inspect {{ 'the Sprite repair' if id == 'fly' else 'connector evidence' }} →</a>{% endif %}
+          <a class="plain" href="/app/requests/new?target={{ id }}">Prepare quickstart →</a></div>
+      </div>
     </details>{% endfor %}</div>
 </section>
 <section class="sheet closing" aria-labelledby="closing-title">

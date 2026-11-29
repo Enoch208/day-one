@@ -9,9 +9,10 @@
 </section>
 <div class="tool-content provider-list">
   {% for connector in evidence.connectors %}
-  <section class="panel" aria-labelledby="provider-{{ loop.index }}">
+  <section id="{{ 'typesafe' if connector.name == 'TypeSafe AI' else connector.name|lower }}" class="panel" aria-labelledby="provider-{{ loop.index }}">
     <h2 id="provider-{{ loop.index }}">{{ connector.name }}</h2>
     <p>{{ connector.detail }} {{ connector.scope }}</p>
+    {% if connector.name == "Ollama" and evidence.hero %}<a class="plain" href="/proof/quickstarts/pyyaml">See the one-line repair →</a>{% endif %}
   </section>
   {% endfor %}
 </div>

@@ -11,7 +11,7 @@ from app import guest_trial, watch_delivery, workspace
 from app.api import board, guest, proof, publication, run_control, url_watch, watch
 from app.api.owner import router
 from app.docs_ingestion.fetch import ReviewError
-from app.docs_ingestion.review import MissingReview, StaleReview
+from app.docs_ingestion.review import MissingReview, SEEDS, StaleReview
 from app.handoff.studio import StudioConflict
 from app.orchestrator.rookies import ReservationConflict
 from app.verifier.experiment import ExperimentConflict
@@ -101,7 +101,7 @@ def observatory(request: Request):
     if trial:
         # A no-referrer page sends "Origin: null" with its form POST, which the trusted-origin check rejects.
         headers["Referrer-Policy"] = "same-origin"
-    return templates.TemplateResponse(request, "lab.html", {"page": "lab", "targets": TARGETS, "statuses": statuses,
+    return templates.TemplateResponse(request, "lab.html", {"page": "lab", "targets": TARGETS, "seeds": SEEDS, "statuses": statuses,
                                                           "evidence": evidence, "trial": trial, "hero": evidence.get("hero") if evidence else None},
                                       headers=headers or None)
 

@@ -66,10 +66,11 @@
         {% endif %}
         <div class="actions">
           {% if handoff.state == 'READY' %}<button class="button" type="button" data-action="claim" data-generation="{{ handoff.generation }}">Claim workspace</button>
-          {% elif handoff.state == 'OWNED' %}<button class="text-button" type="button" data-action="claim" data-generation="{{ handoff.generation }}">Show workspace path</button>{% endif %}
+          {% elif handoff.state == 'OWNED' and not guest %}<button class="text-button" type="button" data-action="claim" data-generation="{{ handoff.generation }}">Show workspace path</button>{% endif %}
           <a class="plain" href="/api/handoffs/{{ report.request_key }}/starter">Download verified starter</a>
         </div>
         {% if handoff.state == 'OWNED' %}
+        <p>Extract the starter and run <code>python3 example.py</code>. To try your own input, change 21 to 32 in <code>example.py</code> and run it again. The result should be 64.</p>
         <label class="check"><input type="checkbox" id="release-confirm"> I have saved my work and approve release.</label>
         <button class="text-button" type="button" data-action="release" data-generation="{{ handoff.generation }}">Release Studio</button>
         {% endif %}
