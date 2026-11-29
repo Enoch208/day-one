@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from app import board
+from app import board, guest_trial
 from app.api.owner import COOKIE, DB, OwnedRequest, Owner
 from app.docs_ingestion.review import SEEDS
 from app.orchestrator.fixture import GUIDES
@@ -31,7 +31,7 @@ def workspace(request: Request, db: DB, before: Annotated[int | None, Query(gt=0
                 (identity, before, before),
             ).fetchall()
     return templates.TemplateResponse(request, "workspace.html", {
-        "page": "workspace", "identity": identity, "requests": rows[:25],
+        "page": "workspace", "identity": identity, "guest": guest_trial.is_guest(identity), "requests": rows[:25],
         "next_page": rows[24]["sequence"] if len(rows) > 25 else None,
     })
 
@@ -46,11 +46,12 @@ def new_request(request: Request, db: DB, target: str | None = None):
     if target is not None and target not in SEEDS:
         raise HTTPException(404, "Unknown quickstart")
     identity = db.session_owner(request.cookies.get(COOKIE, ""))
-    return templates.TemplateResponse(request, "request.html", {"page": "request", "identity": identity, "seed": SEEDS.get(target)})
+    return templates.TemplateResponse(request, "request.html", {"page": "request", "identity": identity, "guest": guest_trial.is_guest(identity),
+                                                         "seed": None if guest_trial.is_guest(identity) else SEEDS.get(target)})
 
 
 @router.get("/requests/{request_id}", response_class=HTMLResponse)
-def detail(request: Request, key: OwnedRequest, db: DB):
+def detail(request: Request, key: OwnedRequest, identity: Owner, db: DB):
     report = db.report(key)
     with closing(db.connect()) as conn:
         result = conn.execute("SELECT receipt FROM fixture_experiments WHERE request_id=?", (key,)).fetchone()
@@ -64,7 +65,7 @@ def detail(request: Request, key: OwnedRequest, db: DB):
         ).fetchone()
         handoff = conn.execute("SELECT state,generation,receipt FROM local_handoffs WHERE request_id=?", (key,)).fetchone()
     return templates.TemplateResponse(request, "run.html", {
-        "page": "workspace", "report": report, "fixture": fixture, "watch_base": "/api/watch" if fixture else "/api/url-watch",
+        "page": "workspace", "report": report, "fixture": fixture, "guest": guest_trial.is_guest(identity), "watch_base": "/api/watch" if fixture else "/api/url-watch",
         "proof": json.loads(result["receipt"]) if result else None, "subscription": subscription,
         "handoff": {**dict(handoff), "receipt": json.loads(handoff["receipt"])} if handoff else None,
     })

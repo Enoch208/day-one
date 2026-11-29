@@ -3,6 +3,7 @@
 {% block body %}
 <section class="page-title compact"><h1>Your <em>workspace.</em></h1></section>
 {% if identity %}
+{% if guest %}<p class="trial-note">Public trial. This runs the owned calculator inside this Sprite, so nothing you do here reaches a model, a partner or the internet. The separate Rookie and Studio Sprite runs are recorded on <a href="/proof">Verified evidence</a>.</p>{% endif %}
 <section class="panel"><div class="section-head"><h2>Preparation queue</h2><a class="button" href="/app/requests/new">Prepare a technology</a></div>
 {% if requests %}<ul class="request-list">{% for item in requests %}
 <li><a href="/app/requests/{{ item.request_id }}">{{ item.guide }}</a> <span class="status">{{ item.studio or item.state }}</span> <time>{{ item.updated }}</time></li>

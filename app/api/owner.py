@@ -9,6 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
+from app import guest_trial
 from app.auth import SESSION_SECONDS, OwnerStore
 from app.docs_ingestion import fetch as documents, review
 from app.handoff import studio
@@ -99,6 +100,7 @@ def sign_out(request: Request, response: Response, db: DB, identity: Owner):
 @router.post("/preflight")
 async def preflight(body: Guide | review.Candidate, identity: Owner, db: DB):
     if isinstance(body, review.Candidate):
+        guest_trial.forbid(identity)
         await run_in_threadpool(db.limit, "preflight:" + identity, 12, 60)
         source, goal = await run_in_threadpool(review.resolve, db, identity, body)
         sequence = await run_in_threadpool(review.current_sequence, db, identity, source)
@@ -112,6 +114,7 @@ async def preflight(body: Guide | review.Candidate, identity: Owner, db: DB):
 @router.post("/approvals")
 def approve(body: Approval | review.Consent, identity: Owner, db: DB):
     if isinstance(body, review.Consent):
+        guest_trial.forbid(identity)
         return review.approve(db, identity, body)
     plan = preview(body.guide)
     if body.revision != revision(plan):
@@ -181,6 +184,8 @@ class Release(Generation):
 
 @router.post("/requests/{request_id}/handoff")
 def prepare_handoff(key: OwnedRequest, db: DB):
+    if guest_trial.enabled():
+        guest_trial.release_idle_studio(db)
     return studio.prepare(db, key)
 
 
@@ -216,7 +221,9 @@ class ExperimentConsent(BaseModel):
 
 
 @router.post("/requests/{request_id}/experiment")
-def experiment(body: ExperimentConsent, key: OwnedRequest, db: DB):
+def experiment(body: ExperimentConsent, key: OwnedRequest, identity: Owner, db: DB):
+    if body.repair_mode != "fixture":
+        guest_trial.forbid(identity)
     return run_experiment(db, key, body.repair_mode)
 
 
@@ -235,7 +242,8 @@ def inspect_judgment(key: OwnedRequest, db: DB):
 
 
 @router.post("/requests/{request_id}/judgment")
-def assess_experiment(body: JudgmentConsent, key: OwnedRequest, db: DB):
+def assess_experiment(body: JudgmentConsent, key: OwnedRequest, identity: Owner, db: DB):
+    guest_trial.forbid(identity)
     try:
         return judged_outcome(db, key, use_jev=True, require_fly_gateway=body.require_fly_gateway)
     except JudgmentUnavailable as error:

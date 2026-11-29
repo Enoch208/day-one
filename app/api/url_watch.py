@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Header
 
 from app import url_watch
+from app import guest_trial
 from app.api.owner import DB, Owner
 from app.api.watch import Subscription, call, watch_errors
 
@@ -16,6 +17,7 @@ class SourceSubscription(Subscription):
 
 @router.post("")
 def subscribe(body: SourceSubscription, identity: Owner, db: DB):
+    guest_trial.forbid(identity)
     return call(url_watch.subscribe, db, identity, body.revision, body.transport)
 
 

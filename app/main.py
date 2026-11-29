@@ -7,8 +7,8 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import watch_delivery, workspace
-from app.api import board, proof, publication, run_control, url_watch, watch
+from app import guest_trial, watch_delivery, workspace
+from app.api import board, guest, proof, publication, run_control, url_watch, watch
 from app.api.owner import router
 from app.docs_ingestion.fetch import ReviewError
 from app.docs_ingestion.review import MissingReview, StaleReview
@@ -43,6 +43,7 @@ app.include_router(url_watch.router)
 app.include_router(board.router)
 app.include_router(proof.router)
 app.include_router(run_control.router)
+app.include_router(guest.router)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 templates = Jinja2Templates(directory=ROOT / "templates")
 
@@ -95,8 +96,13 @@ TARGETS = [
 def observatory(request: Request):
     evidence = proof.reviewed()
     statuses = evidence["partners"] if evidence else {}
-    return templates.TemplateResponse(request, "lab.html", {"page": "lab", "targets": TARGETS, "statuses": statuses},
-                                      headers=proof.HEADERS if evidence else None)
+    trial = guest_trial.enabled()
+    headers = dict(proof.HEADERS) if evidence else {}
+    if trial:
+        # A no-referrer page sends "Origin: null" with its form POST, which the trusted-origin check rejects.
+        headers["Referrer-Policy"] = "same-origin"
+    return templates.TemplateResponse(request, "lab.html", {"page": "lab", "targets": TARGETS, "statuses": statuses,
+                                                          "trial": trial}, headers=headers or None)
 
 
 @app.get("/health")

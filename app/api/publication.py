@@ -6,6 +6,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import publication, publication_art
+from app import guest_trial
 from app.api.owner import ConsentFlag, DB, OwnedRequest, Owner
 
 router = APIRouter()
@@ -21,11 +22,13 @@ class PublicationConsent(BaseModel):
 
 @router.post("/api/requests/{request_id}/publication-preview")
 def publication_preview(key: OwnedRequest, identity: Owner, db: DB):
+    guest_trial.forbid(identity)
     return publication.preview(db, key, identity)
 
 
 @router.post("/api/publications")
 def publish(body: PublicationConsent, identity: Owner, db: DB):
+    guest_trial.forbid(identity)
     return publication.approve(db, identity, body.preview_id, body.digest)
 
 

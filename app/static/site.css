@@ -123,3 +123,6 @@ footer { border-top: 1px solid var(--line) }
 .request-list li { padding-block: .55rem; overflow-wrap: anywhere }
 time { color: var(--muted); font-size: .85em }
 [hidden] { display: none !important }
+.inline-form { margin: 0; display: inline }
+.trial-note { border: 1px solid var(--line); border-radius: 7px; padding: 14px 18px; color: var(--muted); max-width: 72ch; margin-block: 0 24px }
+.trial-note a { color: var(--green) }

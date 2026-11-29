@@ -6,6 +6,7 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import watch
+from app import guest_trial
 from app.api.owner import DB, Owner
 
 router = APIRouter(prefix="/api/watch")
@@ -37,6 +38,7 @@ def call(operation, *args, **kwargs):
 
 @router.post("")
 def subscribe(body: Subscription, identity: Owner, db: DB):
+    guest_trial.forbid(identity)
     return call(watch.subscribe, db, identity, body.revision)
 
 

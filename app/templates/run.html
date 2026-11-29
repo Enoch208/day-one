@@ -8,12 +8,14 @@
 <a class="plain" href="/api/requests/{{ report.request_key }}">Open private evidence</a>
 {% if fixture and report.state in ['QUEUED', 'RUNNING'] %}<button class="button" data-action="run">Run approved fixture</button> <button class="text-button" data-action="cancel" {% if report.cancel_requested %}disabled{% endif %}>Cancel baseline</button>{% endif %}
 </section>
+{% if guest %}<p class="trial-note">Public trial. This runs the owned calculator inside this Sprite, so nothing you do here reaches a model, a partner or the internet. The separate Rookie and Studio Sprite runs are recorded on <a href="/proof">Verified evidence</a>.</p>{% else %}
 <section class="panel"><h2>{{ "Watch this guide" if fixture else "Watch this source" }}</h2>
 {% if not fixture %}<p>Check the approved documentation URL for revisions. Changes return to the owner for review.</p>{% endif %}
 {% if subscription and subscription.enabled %}<a href="{{ watch_base }}/{{ subscription.id }}">Checks and alerts</a>
 {% if not fixture %}<a href="{{ watch_base }}/{{ subscription.id }}/review">Latest source review</a>{% endif %}
 <button class="text-button" data-action="pause-watch" data-watch="{{ subscription.id }}">Pause Watch</button>
 {% else %}<button class="text-button" data-action="watch">Enable Watch for this approved revision</button>{% endif %}</section>
+{% endif %}
 {% if fixture and report.state in ['PASSED','FAILED'] %}
 <section class="panel"><h2>Verification</h2>
 {% if proof %}<p>{{ proof.verdict }}</p><ul>{% for name in ["A","A-prime","X","B"] if name in proof.arms %}<li>{{ name }} · {{ proof.arms[name].status }}</li>{% endfor %}</ul>
@@ -35,10 +37,10 @@
 {% else %}<button class="button" data-action="handoff">Prepare Studio</button>
 <a class="plain" href="/api/requests/{{ report.request_key }}/starter">Download starter from verified run</a>{% endif %}</section>
 {% endif %}
-<section class="panel"><h2>Public replay</h2><button class="text-button" data-action="preview">Review public fields</button>
+{% if not guest %}<section class="panel"><h2>Public replay</h2><button class="text-button" data-action="preview">Review public fields</button>
 <div id="publication" hidden><pre id="public-fields"></pre>
 <button class="button" id="publish">Approve this public replay</button>
-<p id="public-link"></p><button class="text-button" id="revoke" hidden>Revoke public access</button></div></section>
+<p id="public-link"></p><button class="text-button" id="revoke" hidden>Revoke public access</button></div></section>{% endif %}
 {% endif %}
 <p id="action-status" role="status"></p></div>
 <script defer src="/static/owner.js"></script>

@@ -5,7 +5,7 @@
   <div><p class="eyebrow"><span class="cross" aria-hidden="true">✳</span> First Run Observatory</p>
   <h1>Start where<br><em>it works.</em></h1>
   <p class="lede">Give Day One an SDK quickstart and a goal. Follow its first run from a clean machine to a workspace you can take over.</p>
-  <div class="actions"><a class="button" href="/app/requests/new">Prepare a technology <span aria-hidden="true">↗</span></a><a class="plain" href="#registry">Explore targets <span aria-hidden="true">↓</span></a>{% if statuses %}<a class="plain" href="/proof">Verified evidence</a>{% endif %}</div></div>
+  <div class="actions">{% if trial %}<form method="post" action="/try" class="inline-form"><button class="button" type="submit">Try it now, no sign-in <span aria-hidden="true">→</span></button></form>{% else %}<a class="button" href="/app/requests/new">Prepare a technology <span aria-hidden="true">↗</span></a>{% endif %}<a class="plain" href="#registry">Explore targets <span aria-hidden="true">↓</span></a>{% if statuses %}<a class="plain" href="/proof">Verified evidence</a>{% endif %}</div></div>
   <section class="machine" aria-labelledby="machine-title">
     <div class="machine-head"><span id="machine-title">System topology</span></div>
     <div class="machine-body">
