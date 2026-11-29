@@ -106,3 +106,17 @@ At 15:57:48 WAT, a manually dispatched GitHub Actions job reached the production
 The [second production Watch job](https://github.com/Enoch208/day-one/actions/runs/46283268327) was also manually triggered. It reported zero fresh checks at 17:18:47 WAT because all twelve already had a completed record for the day.
 
 By 18:45 WAT, GitHub had recorded two successful manual production wakes and zero schedule-triggered runs, including the launch-day verification windows. The default branch requests wakes at 02:15 and 16:53 WAT. The Mac can be off for either. Delivery time and unattended monitoring remain unverified. To confirm the first automatic wake, match a GitHub Actions run with event `schedule` to its signed wake log and the public picker’s source timestamps. If a source changes, review its new snapshot before claiming the example still works.
+
+### November 29 evening · hosted timer and live PyYAML latency
+
+The unchanged public release returned FIXED in 44.510 seconds at 20:00:14 WAT. The updated controller (`25105814fffc`) checks independent Fly policies concurrently under the same deadline and verifies the runner hashes in the execution command. It still checks the worker before and after each restore, installs the documented package, requests a bounded proposal from Ollama, and compares the fresh program output.
+
+| Measurement | Run click (WAT) | FIXED visible (WAT) | Elapsed | Checkpoint restore times |
+| --- | --- | --- | ---: | --- |
+| Candidate on the hosted controller | Controller entry | Controller return | 21.87 s | 4.6 s and 5.5 s |
+| Public Chrome after deployment | 20:06:06.015 | 20:06:34.652 | 28.637 s | 5.394 s and 5.433 s |
+| Public Chrome after both private Sprites went cold | 20:11:50.902 | 20:12:22.760 | 31.858 s | 4.790 s and 5.991 s |
+
+The provider reported both private Sprites cold at 20:11:47 WAT. The two browser checks followed the ordinary public path, executed blocks 1, 8 and 9, and waited for the verified starter to become available. Two runs characterize these visits only. The earlier 79.153-second observation remains in the ledger. The controller then showed one general admission and four reserved judging admissions remaining, no active lease and an empty model grant. The release suite passed 413 cases. [Controller CI](https://github.com/Enoch208/day-one/actions/runs/46298948545)
+
+The private timer Machine delivered two signed production wakes automatically, at 20:09:00.367 and 20:12:00.232 WAT. Both were acknowledged with zero new source fetches because all twelve had already been checked at 15:57 WAT. Fly reported 256 MB, one shared CPU, zero public services, zero volumes and automatic destruction on exit. The controller reserves $0.40 of the existing $5 allowance for the timer. The projected compute charge is about $0.19 through its December 2 09:15 WAT expiry. [Fly pricing](https://docs.fly.io/about/pricing)

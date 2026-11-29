@@ -70,3 +70,11 @@ The web Sprite uses a session-bound invitation for the final four admissions. Th
 The catalog scheduler needs the web-only signing secret, an HTTPS release origin, the enabled flag and the UTC expiration timestamp in GitHub Actions. A signed wake compares the twelve published sources. It does not fetch or run arbitrary visitors’ past URLs. Returning visitors see the current state next to the qualifying receipt in their own session.
 
 For rollback, drain active leases first. The public Sprite retains the preceding release and the configuration saved before the switch. The private controller retains the previous launcher and settings separately. The local release directory contains the pinned web rollback helper and recovery instructions. Verify the homepage, public quickstart and PyYAML fallback after a change. Keep the existing admission database across restarts.
+
+### Independent Watch timer for judging
+
+A private 256 MB Fly Machine in Ashburn wakes the catalog endpoint on a UTC clock. It has zero public services, public IPs or volumes. Its encrypted configuration holds a finite list of signed requests. Each signature authorizes a single timestamp, event ID and endpoint within the web service’s five-minute window. The signing key stays off the Machine. The web service still checks each guide once per WAT day. A duplicate delivery acknowledges the event and skips completed guides.
+
+The timer retries a failed delivery within that ticket’s window, catches upcoming tickets after a restart, and exits at 09:15 WAT on December 2. Fly is configured to remove the Machine on exit. The judging controller reserves 40 cents for this Machine in addition to its existing per-run reservations. The GitHub schedule remains a second delivery path. A clean exit from a guest or a source-check timestamp has no effect on the original receipt’s output verification.
+
+Use the private Fly app logs to match a “timer due” line to its acceptance. Check the public picker for the new source timestamps after the first wake of each WAT day. The timer’s six-hour cadence provides retries across the day without spending visitor admissions. [Timer implementation](../scripts/visitor_watch_timer.py) · [Public picker](https://day-one-bvetf.sprites.app/quickstart)

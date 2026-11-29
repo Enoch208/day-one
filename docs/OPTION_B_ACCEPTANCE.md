@@ -83,3 +83,5 @@ The GitHub repository is private. The working release passed [GitHub Actions](ht
 By 18:45 WAT, GitHub had recorded two successful manual production wakes and zero schedule-triggered runs, including the launch-day verification windows. The default branch requests wakes at 02:15 and 16:53 WAT. The Mac can be off for either. Delivery time and unattended monitoring remain unverified. To confirm the first automatic wake, match a GitHub Actions run with event `schedule` to its signed wake log and the public picker’s source timestamps. If a source changes, review its new snapshot before claiming the example still works.
 
 At 18:32:07 WAT the private controller still showed nine admissions used, zero active leases, five general slots available and four reserved judging slots. The provider usage endpoint continued to report zero metered campaign usage despite completed runs. The final Fly bill remains outstanding.
+
+The subsequent [evening release checks](claims.md#november-29-evening--hosted-timer-and-live-pyyaml-latency) measured two public PyYAML runs below 32 seconds and confirmed that a dedicated Fly Machine can deliver signed production wakes unattended.
