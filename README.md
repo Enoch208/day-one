@@ -1,73 +1,120 @@
+<div align="center">
+
+<a href="https://day-one-bvetf.sprites.app/"><img src="docs/observatory.png" alt="The Day One Observatory, showing the machines that plan, run, and rebuild a quickstart" width="800"></a>
+
 # Day One
 
 **Documentation makes promises. Day One tests them.**
 
-A developer following the official PyYAML tutorial can install the right package and still hit a missing `Loader` argument on their first example. Day One runs the instructions on a clean machine, tries one small change at a time, and gives you a working starter when the evidence supports it.
+[![Tests](https://github.com/Enoch208/day-one/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Enoch208/day-one/actions/workflows/ci.yml)
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB)](pyproject.toml)
 
-**[Run the PyYAML example live](https://day-one-bvetf.sprites.app/quickstart?guide=pyyaml)** · [Recorded repair and downloadable starter](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml) · [What Day One caught on a later source check](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml#watch)
+[Open the Observatory](https://day-one-bvetf.sprites.app/) · [Try PyYAML live](https://day-one-bvetf.sprites.app/quickstart?guide=pyyaml) · [Replay the repair](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml) · [Run locally](#run-locally)
 
-1. Review the selected blocks from the official page. The package’s documented installation is setup.
-2. Watch the original error, the proposed change, and a second checkpoint restore. Day One compares the output against the reviewed page.
-3. Download the Python example and wheel hashes. Return in the same browser session to reopen the receipt. For catalog examples, the receipt shows the latest source check. A changed guide asks for a new review before another execution.
+</div>
 
-![Recorded Fly staging run showing the missing Box2D dependency, second restore, exact output match and starter download](docs/lunar-quickstart.gif)
+Day One helps developers get through their first run with an unfamiliar Python library. Give it a supported quickstart, choose the example you want to try, and it follows the instructions on a clean Fly Sprite. If the example breaks, Day One tests a small repair against the answer in the guide. You get a record of what ran and a starter you can download and edit.
 
-### What the evidence shows
+Built for Fly.io Hacksgiving. [How it works](#how-it-works) · [Verified examples](#verified-examples) · [Project layout](#project-layout) · [Documentation](#documentation)
 
-| Example | Observed result |
+## Try it with PyYAML
+
+The official PyYAML tutorial promises a list of four butterfly and moth families. With PyYAML 6.0.4 installed, its first call to `yaml.load` raised a `TypeError` because it omitted the required `Loader` argument. Day One reproduced the error after a clean restore. Ollama proposed this one-line change. [Recorded experiment](docs/PYYAML_HERO.md)
+
+```diff
+-result = yaml.load("""
++result = yaml.safe_load("""
+```
+
+On a fresh machine the repaired example printed all four names in the documented order. A separate workspace rebuilt the example and reproduced the same list.
+
+1. **Run the guide.** Open the live quickstart, review the selected Python blocks, and choose **Run on a clean Sprite**. The receipt shows the error, the change, and the output comparison. [Live quickstart](https://day-one-bvetf.sprites.app/quickstart?guide=pyyaml)
+2. **Change the input.** On the recorded repair page, enter `coffee` and `tea` on separate lines and choose **Run my input**. The result should be `['coffee', 'tea']`. [Try your own input](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml#your-input)
+3. **Take it offline.** Choose **Download my example**, extract the ZIP, and run `python3 -S my_example.py` inside the extracted folder with Python 3.12. The ZIP includes the library. The same two items should print on your machine.
+
+## How it works
+
+| Component | What it does |
 | --- | --- |
-| PyYAML tutorial | The original call raised `TypeError`. On a fresh restore, `yaml.safe_load` produced the documented four-item list. |
-| Gymnasium LunarLander | After installing Gymnasium, the example reported missing Box2D. One install of `gymnasium[box2d]` allowed the unchanged program to print the documented environment. |
-| XGBoost Get Started | The classification example ran after installing the scikit-learn extra. The guide gives no prediction output to compare. |
-| Frozen evaluation | 13 of 14 planted defects recovered. The later wrong-result regression has its own record. |
+| **Mentor** | Keeps the reviewed instructions, the expected result, and the run history. Its private controller coordinates execution and asks for a bounded repair when needed. |
+| **Rookie** | Restores a clean checkpoint, installs the approved packages, and runs the selected code. The hosted visitor runner downloads wheels from PyPI and runs the example with networking disabled. |
+| **Studio** | Independently rebuilds a verified example in a separate workspace. In the owner workflow, a developer can claim Studio and keep editing while Rookie handles later runs. The public walkthrough offers a downloadable starter. |
+| **Watch** | Checks approved sources for changes. A changed revision goes back for review. In the PyYAML rehearsal, Watch caught a changed cookbook link and the owner’s program still ran in Studio. |
 
-[Acceptance checklist](docs/OPTION_B_ACCEPTANCE.md) · [Measured results](docs/claims.md) · [Frozen evaluation](docs/HELD_OUT_EVALUATION.md)
+The expected answer comes from the reviewed page. A model can suggest a fix, but the controller compares the actual output with that original answer after a fresh run. When a guide gives no expected output, the receipt says **“ran without errors, no documented output to compare.”** Examples that need credentials, external services, unsupported GUI operations, or source builds can be blocked. [Visitor acceptance checks](docs/OPTION_B_ACCEPTANCE.md) · [Watch and Studio receipts](docs/PYYAML_HERO.md#watch-recheck-on-fly)
 
-### Why Sprites
+## Verified examples
 
-The public web Sprite accepts a reviewed selection. A restricted Fly connector passes it to a private controller, which restores a dedicated Rookie before each attempt. The Rookie installs wheels under a two-host network policy and runs the example offline. The controller compares the observations with the documentation. Its model credential stays outside the Rookie.
+| Guide | What Day One observed |
+| --- | --- |
+| PyYAML tutorial | Switching to `yaml.safe_load` produced the documented list on a clean Rookie and in Studio. |
+| Gymnasium LunarLander | The first run reported a missing Box2D dependency. Installing `gymnasium[box2d]` let the original program print the documented environment. |
+| XGBoost Get Started | The example ran after installation of the scikit-learn extra. The guide supplies no prediction values to compare. |
 
-In the separate owner workflow, a persistent Studio replays the starter and retains the developer’s edits across later source checks. The historical PyYAML rehearsal caught a cookbook link change, held the new revision for approval, and preserved the developer’s second Python program. An operator approved the replay. [Workspace and Watch receipts](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml#watch)
+The recording below follows the LunarLander run from the missing dependency through the clean retry and starter download.
 
-### What the connectors do
+![Recorded LunarLander staging run showing the missing Box2D dependency, checkpoint restore, matching output and starter download](docs/lunar-quickstart.gif)
 
-| Provider | Input and outcome | If unavailable |
-| --- | --- | --- |
-| Fly and Ollama | The private controller grants one model endpoint access to a masked failing call or missing import. The Rookie tests the proposal after a clean restore. | A model outage cannot produce a verified result. |
-| TypeSafe AI | Jev assessed failure metadata in three separately qualified rehearsals and returned “Uncertain” for all three. The public judging controller runs with Jev disabled. | The deterministic comparison still decides the outcome. |
-| Apify | The separately qualified owner Watch path reads a scoped source snapshot and opens a review on change. | The owner sees the fetch status. The judging catalog also supports direct source checks. |
-| Pinecone | The separate memory qualification retrieves a sanitized repair record bound to the source digest. | The public runner can repair from the current observation. |
-| Box | The archive qualification stored and retrieved a synthetic receipt with matching bytes. | A successful visitor run still offers the session-private ZIP. |
-
-[Connector receipts and limits](docs/PARTNER_BOARD.md) · [Deployment and recovery](docs/RELEASE_AUDIT.md)
-
-### Scope
-
-The visitor flow supports selected Python blocks from approved documentation hosts. API keys, external services, unsupported GUI operations, and source builds can block a run. A clean exit without a documented answer gets the label “ran without errors, no documented output to compare”. A dedicated Fly timer wakes the production catalog independently of the developer’s laptop. The November 29 verification observed two automatic deliveries skip the twelve sources already checked that day. A source change asks for review and does not itself prove the program broke. Private visitor downloads stay in memory for up to 15 minutes.
+In a separate frozen evaluation of 23 controlled cases, all four clean cases passed and Day One recovered 13 of 14 planted defects. The missed recovery was a program that exited successfully but printed `21` when the expected answer was `42`. The output check caught the mismatch, and Day One withheld a repair. [Evaluation and case counts](docs/HELD_OUT_EVALUATION.md) · [Claim ledger](docs/claims.md)
 
 ## Run locally
 
-From this directory, with uv installed, run the following commands.
+The local service includes the Observatory, an owner workspace, and controlled examples. The hosted visitor runner uses a separately configured Fly controller. You can try a local example with Python 3.12 and uv. [Install uv](https://docs.astral.sh/uv/getting-started/installation/)
 
 ```sh
+git clone https://github.com/Enoch208/day-one.git
+cd day-one
 uv sync --locked
 uv run uvicorn app.main:app --reload
 ```
 
-Open the [Observatory](http://127.0.0.1:8000/) or [local workspace](http://127.0.0.1:8000/app). Run `uv run pytest` to check the service.
+Open the [local Observatory](http://127.0.0.1:8000/), [owner workspace](http://127.0.0.1:8000/app), or [API explorer](http://127.0.0.1:8000/docs). To check a real library locally, run the Markdown example in a second terminal from the same directory.
 
-Vite builds the browser interactions in `frontend/`. To edit them, run `npm ci` and `npm run dev` alongside Uvicorn. The watcher writes the bundle that FastAPI serves. Run `npm run build` for a one-time build. Templates and styles are served directly.
+```sh
+uv run --offline --locked python -m app.markdown_quickstart
+```
+
+Look for `"status": "PASS"` in the JSON receipt. The command renders `some *text*` with the locked Markdown library and compares the resulting HTML, including its trailing newline, with the expected answer. [Markdown quickstart](docs/MARKDOWN_QUICKSTART.md)
+
+### Development
+
+```sh
+uv run pytest
+```
+
+FastAPI serves the checked-in browser bundle. When editing `frontend/`, run `npm ci` and then `npm run dev` alongside Uvicorn to rebuild on changes. Use `npm run build` for a single production build.
+
+## Project layout
+
+| Path | Contents |
+| --- | --- |
+| [app/](app/) | FastAPI routes, SQLite-backed workflow state, source review, execution, verification, and Studio handoff |
+| [runner/visitor/](runner/visitor/) | Code that executes approved visitor examples inside the isolated Rookie |
+| [frontend/](frontend/) · [app/templates/](app/templates/) | Browser interactions and server-rendered pages for the Observatory and workspace |
+| [targets/](targets/) · [eval/heldout/](eval/heldout/) | Registered quickstarts, sanitized run receipts, and the frozen evaluation cases |
+| [tests/](tests/) · [scripts/](scripts/) | Unit and integration tests, browser rehearsals, and operator verification tools |
+
+## Integrations
+
+Fly Sprites provide the execution environments. A scoped Fly connector connects the public service to the private controller, and Ollama proposes repairs. The owner workflow also has separately recorded checks for TypeSafe AI’s Jev assessments, Apify source monitoring, Pinecone repair retrieval, and Box receipt archiving. Each record describes the operation performed and its limits. [Partner records](docs/PARTNER_BOARD.md) · [Fly qualification](docs/FLY_QUALIFICATION.md)
+
+## Documentation
+
+- [PyYAML repair and handoff](docs/PYYAML_HERO.md) follows the original error, the fresh retry, the offline starter, and the later source change.
+- [URL preflight](docs/URL_PREFLIGHT.md) and [Watch](docs/URL_WATCH.md) explain how owners approve a guide and review changes.
+- [Release audit](docs/RELEASE_AUDIT.md) and [Mentor release instructions](docs/MENTOR_RELEASE.md) cover deployment and recovery.
+- [Day One v3.1 specification](docs/PRD_TRD.md) defines the product and technical design. Appendix A lists the implementation order and acceptance criteria.
 
 <details>
-<summary>Operator workflows and development reference</summary>
+<summary>Operator reference · local calculator, worker queue, and private owner API</summary>
 
 ## Run the local fixture
 
-Preview the owned calculator guide, inspect its steps and expected output, and copy the revision printed by the first command.
+Preview the owned calculator guide, inspect its steps and expected output, and replace `REVISION` with the digest printed by the first command.
 
 ```sh
 uv run python -m app.fixture_cli preview complete
-uv run python -m app.fixture_cli approve complete <revision> baseline-complete
+uv run python -m app.fixture_cli approve complete REVISION baseline-complete
 uv run python -m app.fixture_cli run baseline-complete
 uv run python -m app.fixture_cli show baseline-complete
 ```
@@ -115,26 +162,6 @@ Open [the API explorer](http://127.0.0.1:8000/docs), choose **Authorize**, enter
 
 The default trusted origin is `http://127.0.0.1:8000`. Use the exact origin for your browser and the `Origin` header on writes from API clients. Configure `DAY_ONE_ORIGIN` for another port or HTTPS host. Set `DAY_ONE_DB` in the server and owner creation shell to use another private SQLite file. The owner dashboard uses these routes. Open a request to inspect its private evidence, prepare and claim Studio, enroll in Watch or review the fields of a public replay. Publication requires a separate approval. Revoking access withdraws the replay, badge and card.
 
-## External documentation preflight
-
-The [URL review guide](docs/URL_PREFLIGHT.md) covers arbitrary public documentation URLs, the six official seeds, approval revisions, scope narrowing and saved requests.
-
-## Local verification
-
-The authenticated request detail includes cancellation, event history, the verified repair packet and a read-only assessment. An explicit `POST /api/requests/{request_id}/judgment` with `{"allow_jev_call":true}` permits one assessment when the operator has configured `DAY_ONE_JEV_CONNECTION_ID` for Fly or `DAY_ONE_JEV_API_KEY` for direct TypeSafe access. The read-only endpoint uses a stored response or an unscored local rule. Public reports exclude owner identities, credentials, model prompts and raw output. [Jev qualification](docs/CONNECTOR_REPAIR.md#qualify-jev-through-fly)
-
-Use the [Watch guide](docs/WATCH.md) to exercise signed local wakes and the [partner board guide](docs/PARTNER_BOARD.md) to inspect the six seeded goals. To reproduce the local evidence, run the [development evaluation](docs/DEVELOPMENT_EVALUATION.md), [independent demo audit](docs/DEMO_AUDIT.md) or [pinned Markdown quickstart](docs/MARKDOWN_QUICKSTART.md). An operator can [compare existing native repair receipts](docs/MODEL_RECEIPTS.md) once independently consented runs exist.
-
-The [Mentor release instructions](docs/MENTOR_RELEASE.md) build a deterministic source archive from a commit and verify it on an already authorized host. The archive excludes private runs and credentials.
-
-## Native connector qualification
-
-Use the [Ollama repair runbook](docs/CONNECTOR_REPAIR.md) for the service configuration, one-command check and expected evidence on the authorized Mentor Sprite.
-
-## Start building
-
-Read the [project guide](docs/START_HERE.md), [build plan](docs/ROADMAP.md) and [UI/UX plan](docs/design/interface.md).
-
-The [final v3.1 specification](docs/PRD_TRD.md) defines the project layout in §13.4, the stack in §16.1 and the ticket order in Appendix A.1. The first ticket is to qualify the Mentor, Rookie and Studio environments and record the results. Live partner trials, remote Studio takeover and submission depend on platform and provider qualification.
+[Native connector setup](docs/CONNECTOR_REPAIR.md) · [Independent demo audit](docs/DEMO_AUDIT.md) · [Compare native repair receipts](docs/MODEL_RECEIPTS.md)
 
 </details>
