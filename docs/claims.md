@@ -73,3 +73,18 @@ The [sandbox qualification](../scripts/qualify_visitor.py) checked the unprivile
 On release `6ab1a7c`, a staged web process on the public Day One Sprite accepted the five visitor submissions with its Fly CLI and control credentials unavailable. A separately authenticated controller re-fetched each reviewed snapshot. PyYAML and LunarLander returned FIXED, hashlib and reprlib returned PASS, and XGBoost exited successfully with no documented output. The staging client downloaded each starter, matched its Python to the final run’s SHA-256, checked the dependency pins, and confirmed a new browser session could not read the receipt. An earlier rehearsal ended inconclusively during LunarLander’s second restore.
 
 A separate signed staging wake on release `6143d8d` checked all 12 catalog sources. All 12 matched their reviewed snapshots. The page displayed their source-check timestamps, a duplicate wake performed zero checks, and an invalid signature returned HTTP 401. Scheduled production wakes depend on activating the default-branch workflow and the public endpoint.
+
+### November 29 hosted judging check
+
+Release `e4de0ba` served the [public Python quickstart flow](https://day-one-bvetf.sprites.app/quickstart). The public site called a private Fly controller through an endpoint-limited connector. The controller restored a separate Rookie for each attempt. The Mac acted only as the visiting browser in the public check.
+
+| Reviewed example | Hosted result before switching |
+| --- | --- |
+| PyYAML tutorial | FIXED after one code change |
+| XGBoost Get Started | Ran without errors after installing the scikit-learn extra. The page supplied no output to compare. |
+| Gymnasium LunarLander | FIXED after installing the documented project's Box2D extra |
+| Python hashlib and reprlib | Both matched their documented output on the first attempt |
+
+The public browser then ran PyYAML. The original example exited 1 with a missing Loader argument. The repaired example exited 0 after a second clean restore and matched the documented list. The two restores took 4.9 and 4.7 seconds. The downloaded ZIP passed its integrity check, contained the expected program, README and hash-pinned requirements, and matched the staged program digest. The Ollama access policy was empty after the run. Boundary checks passed on the same Rookie before switching. The application suite passed 395 tests.
+
+The hosted controller's lifetime admission limit is 18 including release checks. Admission closes before the judging credentials expire on December 1 at 01:00 WAT. The application checks reported daily Fly usage before execution. These controls bound runs while billing data settles. Final charges depend on the provider's invoice.
