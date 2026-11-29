@@ -43,7 +43,7 @@ In the separate owner workflow, a persistent Studio replays the starter and reta
 
 ### Scope
 
-The visitor flow supports selected Python blocks from approved documentation hosts. API keys, external services, unsupported GUI operations, and source builds can block a run. A clean exit without a documented answer gets the label “ran without errors, no documented output to compare”. The catalog Watch checks published source bytes. A source change asks for review and does not itself prove the program broke. Private visitor downloads stay in memory for up to 15 minutes.
+The visitor flow supports selected Python blocks from approved documentation hosts. API keys, external services, unsupported GUI operations, and source builds can block a run. A clean exit without a documented answer gets the label “ran without errors, no documented output to compare”. A production Watch job checked all twelve curated sources on November 29. Both observed wakes were triggered manually. Scheduled delivery remains under qualification. A source change asks for review and does not itself prove the program broke. Private visitor downloads stay in memory for up to 15 minutes.
 
 ## Run locally
 

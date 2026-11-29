@@ -79,3 +79,7 @@ At 15:57:48 WAT, a manually dispatched GitHub Actions job reached the production
 A second manual production wake at 17:18:47 WAT reported zero fresh checks. The first wake had already covered that WAT day. A repeated delivery therefore leaves visitor capacity and the reviewed results intact. [Repeat production Watch job](https://github.com/Enoch208/day-one/actions/runs/46283268327)
 
 The GitHub repository is private. The working release passed [GitHub Actions](https://github.com/Enoch208/day-one/actions/runs/46273121629). Public visitors can use the demo and recorded fallback without repository access.
+
+By 18:45 WAT, GitHub had recorded two successful manual production wakes and zero schedule-triggered runs, including the launch-day verification windows. The default branch requests wakes at 02:15 and 16:53 WAT. The Mac can be off for either. Delivery time and unattended monitoring remain unverified. To confirm the first automatic wake, match a GitHub Actions run with event `schedule` to its signed wake log and the public picker’s source timestamps. If a source changes, review its new snapshot before claiming the example still works.
+
+At 18:32:07 WAT the private controller still showed nine admissions used, zero active leases, five general slots available and four reserved judging slots. The provider usage endpoint continued to report zero metered campaign usage despite completed runs. The final Fly bill remains outstanding.
