@@ -28,4 +28,6 @@ A successful check exits with status 0 after matching the returned native receip
 
 Repeat the command with the same key to retrieve the saved result. If the worker stopped after reserving the model call, inspect the request before authorizing a fresh key. Another key permits another call. Use a new request when switching between the fixture rule and the native connector.
 
+An HTTP 200 from `/api/tags` establishes gateway reachability. An inference HTTP 402 indicates a funding problem when the account has a zero usage credit balance. After adding credits, rerun with a fresh request key because the prior result is saved. Use exact endpoint paths for a narrow policy. [Recorded Fly check](FLY_QUALIFICATION.md#ollama-gateway-reachability) · [Fly connector access](https://fly.io/sprites/ollama/)
+
 The authenticated API also accepts `{"allow_fixture_install":true,"repair_mode":"fly-ollama"}` at `POST /api/requests/{request_id}/experiment`. After a verified result, the existing handoff endpoint can independently rebuild the fixture. The local fixture mode remains the default for existing callers.
