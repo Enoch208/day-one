@@ -21,7 +21,12 @@
       1
     ],
     "checked_at": "2026-11-29T12:20:05.759603+00:00",
-    "label": "ran without errors, no documented output to compare"
+    "label": "ran without errors, no documented output to compare",
+    "jev": {
+      "model": "jev-1.14.0",
+      "category": "Uncertain",
+      "confidence": 0.52
+    }
   },
   {
     "key": "lunar",
@@ -32,7 +37,12 @@
       2
     ],
     "checked_at": "2026-11-29T12:18:40.378610+00:00",
-    "label": "FIXED"
+    "label": "FIXED",
+    "jev": {
+      "model": "jev-1.14.0",
+      "category": "Uncertain",
+      "confidence": 0.4
+    }
   },
   {
     "key": "decimal",
@@ -109,6 +119,28 @@
       43
     ],
     "checked_at": "2026-11-29T12:15:41.374584+00:00",
+    "label": "PASS"
+  },
+  {
+    "key": "hashlib",
+    "title": "Message digests",
+    "source": "https://docs.python.org/3/library/hashlib.html",
+    "snapshot": "7dc3937adfb0fd45684f1bb54ced9e5255a02b69584ab4636d35e997c59135ef",
+    "blocks": [
+      1
+    ],
+    "checked_at": "2026-11-29T12:22:16.581853+00:00",
+    "label": "PASS"
+  },
+  {
+    "key": "reprlib",
+    "title": "Object representations",
+    "source": "https://docs.python.org/3/library/reprlib.html",
+    "snapshot": "7aa52cd7343742e8854cc74905671634a4e8002f64dfdf99c307fff5cee85071",
+    "blocks": [
+      4
+    ],
+    "checked_at": "2026-11-29T12:22:35.060952+00:00",
     "label": "PASS"
   }
 ]

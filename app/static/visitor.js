@@ -1,5 +1,10 @@
 const byId = id => document.getElementById(id);
-const message = text => { byId('status').textContent = text; };
+const message = text => {
+  const status = byId('status');
+  status.textContent = text;
+  status.dataset.tone = /^(PASS|FIXED)/.test(text) ? 'success' :
+    /failed|BLOCKED|MISMATCH|INCONCLUSIVE/i.test(text) ? 'failure' : 'neutral';
+};
 let snapshot;
 let picked;
 document.querySelectorAll('[data-example]').forEach(button => button.onclick = () => {
@@ -88,6 +93,7 @@ byId('blocks').onsubmit = async event => {
     const run = await request('run', {snapshot, blocks});
     sessionStorage.setItem('quickstart-receipt', run.id);
     byId('blocks').hidden = true;
+    byId('status').scrollIntoView({block: 'center', behavior: 'smooth'});
     await follow(run.id);
   } catch (error) { message(error.message); }
   finally { button.disabled = false; byId('inspect').querySelector('button').disabled = false; }

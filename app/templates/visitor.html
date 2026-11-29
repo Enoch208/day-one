@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Try your quickstart{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="/static/visitor.css">{% endblock %}
 {% block body %}
 <section class="page-title">
   <h1>Try your Python quickstart</h1>
   <p class="lede">Paste a public documentation URL and choose the example to run on a clean Sprite. Only this browser session can view the result.</p>
 </section>
-<div class="tool-content form-layout">
+<div class="tool-content visitor-workspace">
   <form id="inspect" class="form panel"><label for="url">Documentation URL</label>
     <input id="url" name="url" type="url" required maxlength="2048" placeholder="https://…" autocomplete="off">
     <button class="button" type="submit">Inspect page</button>

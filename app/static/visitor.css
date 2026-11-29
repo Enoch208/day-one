@@ -1,0 +1,9 @@
+.visitor-workspace { max-width: 72rem; margin-inline: auto; }
+.visitor-workspace .form { max-width: 54rem; }
+.visitor-workspace details { margin-block: .75rem 1rem; }
+.visitor-workspace pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 20rem; overflow: auto; }
+.visitor-workspace #status { font-variant-numeric: tabular-nums; padding: .65rem .9rem; width: fit-content; background: #eef1ed; }
+.visitor-workspace #status[data-tone="failure"] { color: #772f12; background: #ffe6d8; }
+.visitor-workspace #status[data-tone="success"] { color: #155830; background: #d5f5d9; }
+.visitor-workspace #receipt p { padding-block: .65rem; border-bottom: 1px solid #dce2d9; }
+.visitor-workspace #download { margin-block: 1rem; }
