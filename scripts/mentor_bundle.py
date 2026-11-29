@@ -18,6 +18,7 @@ RELEASE_FILES = (
     "app/connectors/ollama.py", "app/docs_ingestion/fetch.py", "app/docs_ingestion/review.py", "app/handoff/studio.py",
     "app/handoff/fly_studio.py", "app/handoff/fly_studio_guest.py",
     "app/orchestrator/fixture.py", "app/orchestrator/requests.py", "app/orchestrator/rookies.py",
+    "app/orchestrator/fly_rookie.py", "app/orchestrator/fly_rookie_guest.py",
     "app/verifier/audit.py", "app/verifier/experiment.py", "app/verifier/judgment.py", "app/verifier/judgment_jev.py",
     "app/verifier/packet.py", "app/verifier/replay.py",
     "app/static/owner.js", "app/static/site.css", "app/static/site.js",

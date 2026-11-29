@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from app.connectors.ollama import ConnectorConfigError, OllamaRepair
-from app.orchestrator import rookies
+from app.orchestrator import fly_rookie, rookies
 from app.orchestrator.fixture import check_result, encode, execute, preview, revision
 from app.verifier import packet
 
@@ -30,6 +30,10 @@ class ExperimentConflict(ValueError):
 
 
 def observe(plan, before_step=None):
+    return observe_execution(plan, execute(plan, before_step=before_step))
+
+
+def observe_execution(plan, execution):
     start = time.monotonic()
     record = {
         "arm_id": str(uuid.uuid4()),
@@ -37,7 +41,7 @@ def observe(plan, before_step=None):
         "revision": revision(plan),
     }
     try:
-        steps = list(execute(plan, before_step=before_step))
+        steps = list(execution)
     except (OSError, subprocess.TimeoutExpired) as error:
         return {**record, "status": "ERROR", "diagnostic": type(error).__name__}
     return {
@@ -58,6 +62,8 @@ def repair_evidence(plan):
 
 def compare(plan: dict, connector: OllamaRepair | None = None, before_dispatch=None, reservation=None) -> dict:
     def run_arm(arm_plan):
+        if reservation and fly_rookie.requested():
+            return observe_execution(arm_plan, fly_rookie.dispatch(arm_plan, reservation, reservation.check, execute))
         return observe(arm_plan, reservation.check if reservation else None)
 
     arms = {"A": run_arm(plan)}

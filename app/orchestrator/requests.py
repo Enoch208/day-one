@@ -7,7 +7,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 from app import watch
-from app.orchestrator import rookies
+from app.orchestrator import fly_rookie, rookies
 from app.orchestrator.fixture import check_result, encode, execute, preview, revision
 from app.orchestrator.rookies import PRIORITIES
 from app.verifier.experiment import ExperimentConflict, run_locked_experiment
@@ -237,7 +237,7 @@ class RequestStore:
 
         observations = []
         try:
-            for observation in execute(plan, before_step=before_step):
+            for observation in fly_rookie.dispatch(plan, reservation, before_step, execute):
                 with reservation.transaction() as db:
                     self.event(db, key, attempt, "step", observation)
                 observations.append(observation)

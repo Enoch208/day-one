@@ -123,7 +123,8 @@ def implementation_commit(root, file_hashes):
 
 def implementation():
     root = Path(__file__).resolve().parents[2]
-    paths = ("app/orchestrator/fixture.py", "app/verifier/experiment.py", "app/verifier/packet.py",
+    paths = ("app/orchestrator/fixture.py", "app/orchestrator/fly_rookie.py", "app/orchestrator/fly_rookie_guest.py",
+             "app/verifier/experiment.py", "app/verifier/packet.py",
              "app/verifier/replay.py", "app/connectors/ollama.py")
     hashes = {path: hashlib.sha256((root / path).read_bytes()).hexdigest() for path in paths}
     return {"checkout_commit": implementation_commit(root, hashes), "file_sha256": hashes}

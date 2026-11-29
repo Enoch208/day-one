@@ -17,7 +17,7 @@ from app.api.owner import COOKIE
 from app.auth import OwnerStore, digest
 from app.handoff import fly_studio
 from app.main import app
-from app.orchestrator import rookies
+from app.orchestrator import fixture, fly_rookie, rookies
 
 ORIGIN = "https://dayone.test"
 
@@ -67,6 +67,55 @@ async def run_approved_calculator(http, guide):
     assert run.status_code == 200
     assert run.json()["state"] == {"complete": "PASSED", "incomplete": "FAILED"}[guide]
     return path, run.json()
+
+
+@pytest.mark.anyio
+async def test_fly_rookie_dispatch_checks_scope_and_refuses_local_fallback(service, monkeypatch):
+    settings = ("test-org", "dayone-test-rookie", "sprite-11111111-1111-1111-1111-111111111111",
+                "/opt/rookie/bin/python3.12", "v1", "0" * 64)
+    for name, value in zip(fly_rookie.SETTINGS, settings, strict=True):
+        monkeypatch.setenv(name, value)
+    calls = []
+    policy = {}
+
+    def simulated(args, *, body=None, timeout=16):
+        calls.append(args[0])
+        if args[0] == "restore":
+            assert args[-1] == "v1"
+            return "restored"
+        if args[0] == "exec":
+            job = json.loads(body)
+            assert calls.count("restore") == calls.count("exec") and job["baseline_sha256"] == "0" * 64
+            traces = list(fixture.execute(job["plan"]))
+            traces[-1]["runner"].update(system="Linux", dispatch="fly-restricted-t0", uid=65534,
+                                        socket_creation="denied", supervisor_state="inaccessible",
+                                        capabilities="none", no_new_privileges=True)
+            return json.dumps({"reset_marker": "verified", "revision": job["revision"],
+                               "fence": job["fence"], "observations": traces})
+        if args[3].endswith("/policy/network"):
+            return json.dumps(fly_rookie.DENY_ALL)
+        if args[3] == "/oauth/connections":
+            return json.dumps({"connections": [{"id": "test-connector"}]})
+        if args[3] == "/oauth/connections/test-connector":
+            return json.dumps({"connection": {"access_policy": policy}})
+        return json.dumps({"id": settings[2], "name": settings[1], "organization": settings[0],
+                           "url_settings": {"auth": "sprite"}, "labels": ["role-rookie"]})
+
+    monkeypatch.setattr(fly_rookie, "command", simulated)
+    async with client() as owner:
+        await login(owner, service, "rookie-owner")
+        route, baseline = await run_approved_calculator(owner, "incomplete")
+        checks = [event["payload"] for event in baseline["events"] if event["kind"] == "step"]
+        assert checks[-1]["runner"]["dispatch"] == "fly-restricted-t0"
+        result = (await owner.post(route + "/experiment", json={"allow_fixture_install": True})).json()
+        assert result["verdict"] == "VERIFIED_REPAIR" and calls.count("restore") == calls.count("exec") == 5
+        assert result["arms"]["B"]["steps"][-1]["stdout"] == "42\n"
+        policy["allow_all"] = True
+        digest = await approve(owner, "complete")
+        key = (await owner.post("/api/requests", json={"revision": digest, "idempotency_key": "must-block"})).json()["request_id"]
+        blocked = (await owner.post(f"/api/requests/{key}/run")).json()
+        assert blocked["state"] == "FAILED_INTERNAL" and calls.count("restore") == calls.count("exec") == 5
+        assert not any(event["kind"] == "step" for event in blocked["events"])
 
 
 def saved_state(service):
