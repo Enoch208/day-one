@@ -41,7 +41,7 @@ python3 -I -S ./markdown-starter-replay/run.py
 
 ## Open gates
 
-Broader execution-tier qualification remains open. The live native checks below cover the owned calculator. [Connector setup and qualification](CONNECTOR_REPAIR.md)
+The platform decision below covers owned-fixture execution. Target-specific external execution, the Bare profile, and the signed cold wake have separate qualification gates. [Connector setup and qualification](CONNECTOR_REPAIR.md)
 
 ## Ollama gateway reachability
 
@@ -101,4 +101,14 @@ On 29 November 2026, the owner API from release `2a32420` dispatched the owned c
 
 The fixed interpreter was CPython 3.12.13 on x86-64 Linux. The stateful install and calculation shared the fresh workspace. The worker ran as UID 65534 with zero effective and bounding capabilities, `no_new_privs` enabled and the supervisor marker inaccessible. The worker could not create IPv4, IPv6 or Unix sockets. Each calculator observation reported a cleared process group, a five-second step limit and a 256 KiB output limit. The controller also verified private identity, deny-all Fly network policy and zero matching connector grants. A routine HTTPS probe reached HTTP 200 before the network policy and returned no HTTP response after it was applied. [Fly network policy](https://docs.fly.io/sprites/api/network-policy/get-network-policy)
 
-The repair packet SHA-256 is `dc8e079dda6fa5e83d30d2e48cdbe35d2b84828df205f631fe8ddc46e55b2c29`. The run took 110 seconds, used zero model calls and left zero Sprites after teardown. This qualifies the fixed, credential-free calculator. T01’s broader cross-Sprite control, credential scope and trusted rebuild checks remain open.
+The repair packet SHA-256 is `dc8e079dda6fa5e83d30d2e48cdbe35d2b84828df205f631fe8ddc46e55b2c29`. The run took 110 seconds, used zero model calls and left zero Sprites after teardown. This qualifies the fixed, credential-free calculator. The separate T01 check below verified cross-Sprite control, credential revocation and trusted rebuild.
+
+## Verified platform boundaries and Rookie rebuild
+
+On 29 November 2026, the trusted controller used release `e48002e` to provision private Mentor, Rookie and Studio Sprites. Peak simultaneous capacity was three. A temporary Fly token restricted by the original Rookie name prefix and a one-Sprite limit listed exactly one Sprite. Fly returned `200` for the original Rookie and `403` for Mentor, Studio and the organization connector inventory. The same token returned `403` for the replacement Rookie. The dashboard revoked the token, and a repeat API request returned `401`. The scoped credential was used only from the trusted controller. [Fly scoped-token guide](https://mcp.fly.io/)
+
+Access to the saved Ollama connector was limited to the uniquely labeled Mentor and the `/api/tags` catalog endpoint. The catalog returned `200` on Mentor and `403` on Studio and both Rookie generations. This probe made zero model calls. The actual inference evidence for G1 is the [recorded Ollama repair](#verified-native-ollama-repair) and [live Jev judgment](#verified-live-jev-judgment). The controller restored the original deny-all Ollama policy at teardown.
+
+The controller retired the first Rookie before provisioning a replacement. It built a new, private instance from the checksum-pinned CPython archive and a fresh checkpoint, then rechecked deny-all network policy and connector exclusion. The old-generation canary was absent from the replacement, and the Mentor and Studio files matched their original canaries. Both restricted calculator runs returned `42`. Initial bootstrap plus verified run took 63.5 and 60.7 seconds. With a checkpoint in place, restore and dispatch took 15.3 and 16.1 seconds. The 20 earlier marker restores supply G2’s reset evidence. The four disposable instances across the two generations were removed by the end of the check.
+
+The platform profile is `stock-sprite-v1` with a pinned interpreter for the calculator. The supported capacity is one active Rookie alongside Mentor and Studio. The recorded G3 outcome authorizes the fixed, credential-free T0 fixture within the measured boundaries. T1 and T2 external execution remain `BLOCKED` pending per-target effect and credential scope and the applicable execution-tier controls. Bare remains a separate profile qualification.

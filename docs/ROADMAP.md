@@ -4,14 +4,14 @@ The owner dashboard drives the approved local request, independent repair check,
 
 ## Progress map
 
-**29 November 2026 · 8 of 14 implementation tickets demonstrated (57%) · 1 qualified live Studio handoff.** Each Appendix A.1 ticket carries one point when its stated acceptance check passes. Partial work earns zero points. Tickets differ in size, so this percentage measures demonstrated scope. Remaining effort and competition results are separate measures.
+**29 November 2026 · 9 of 14 implementation tickets demonstrated (64%) · 1 qualified live Studio handoff.** Each Appendix A.1 ticket carries one point when its stated acceptance check passes. Partial work earns zero points. Tickets differ in size, so this percentage measures demonstrated scope. Remaining effort and competition results are separate measures.
 
 | Tickets | Progress | What the evidence shows |
 | --- | --- | --- |
 | T05 · Frozen plan and independent result check | 1/1 | The owned calculator fixture freezes the guide and expected result, passes on 42 and rejects 21 even with exit code zero. The scope is local. |
 | T03 · URL preflight and owner approval | 1/1 | Six official quickstarts retrieved and hashed. Tests cover public destination checks, redirect limits, immutable approval, narrowing of hosts/effects, expiring credential scope, stale revisions and owner isolation. [Evidence and API guide](URL_PREFLIGHT.md) |
 | T02 · Durable owner requests and Rookie scheduling | 1/1 | On one local controller, competing processes claim each request once. A reserved Rookie holds the complete experiment across a window change. Tests cover WAT cutoffs, stale generations, bounded crash recovery, owner isolation, Studio ownership and gated second-worker registration. [Queue and restart tests](../tests/integration/test_rookie_queue.py) |
-| T01 · Fly platform and isolation tiers | 0/1 | Fly accepted all three private roles and Rookie passed 20 marker restores. The instrumented series retained the same boot ID across all ten restores. Cross-Sprite control, scoped credentials and trusted rebuild still need their own qualification. [Live qualification](FLY_QUALIFICATION.md) |
+| T01 · Fly platform and isolation tiers | 1/1 | Three private roles ran together. A one-Rookie credential was denied on both peer roles and on the replacement, then rejected after revocation. The trusted controller rebuilt Rookie from pinned inputs and reran the calculator. The qualified execution scope is the owned fixture on Stock. [Live platform evidence](FLY_QUALIFICATION.md#verified-platform-boundaries-and-rookie-rebuild) |
 | T04 · Restricted Fly Rookie runner | 1/1 | The owner API dispatched a baseline and all four calculator repair arms to a private Rookie. Every arm restored its checkpoint first. The non-root worker had no capabilities or socket creation, and the final arm returned 42. [Live Rookie evidence](FLY_QUALIFICATION.md#verified-restricted-fly-rookie) |
 | T07 · Reproducible repair packet | 1/1 | A and A′ reproduced the missing SDK, X and B passed, and a separate process replayed the patch from its checksum-bound private packet. [Packet tests](../tests/integration/test_repair_packet.py) |
 | T09 · Owner dashboard and reviewed replay | 1/1 | Browser-tested sign-in, plan approval, baseline execution, repair, Studio claim, publication preview, approval and revocation on a disposable local server. Separate tests verify isolation across owners, cancellation and a public projection that excludes private evidence. [Workspace tests](../tests/integration/test_workspace.py) and [publication tests](../tests/integration/test_publications.py) |
@@ -45,7 +45,7 @@ Implemented through the [local fixture CLI](../README.md#run-the-local-fixture).
 
 **Ollama qualification checklist finished (6/6).** Local checks cover (1) gateway request shape and secret-free input, (2) typed patch or abstention, (3) independent X/B verification, (4) durable one-call reservation and replay, and (5) the operator command through the owner API. The funded Mentor run cleared the sixth check through a real gateway response and an independently verified B receipt. [Native repair evidence](FLY_QUALIFICATION.md#verified-native-ollama-repair)
 
-Restricted dispatch, deny-all egress and checkpoint resets passed on the owned calculator. The broader T01 execution-tier decision still requires cross-Sprite control, temporary-key scope and an externally driven rebuild. [Live Rookie evidence](FLY_QUALIFICATION.md#verified-restricted-fly-rookie)
+Restricted dispatch, checkpoint resets, cross-Sprite denial and trusted rebuild passed for the owned calculator. The recorded platform decision uses Stock and blocks external T1/T2 execution until the required target-specific controls are qualified. [Live Rookie evidence](FLY_QUALIFICATION.md#verified-restricted-fly-rookie) · [Platform decision](FLY_QUALIFICATION.md#verified-platform-boundaries-and-rookie-rebuild)
 
 ## First live demonstration
 
