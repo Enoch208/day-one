@@ -117,3 +117,23 @@ async def test_blocked_receipt_requires_current_approval_and_unexpired_scope(tmp
                           WHERE owner=? AND digest=?""", ("2000-01-01T00:00:00Z", "owner", grant["revision"]))
         expired = (await client.get("/api/board")).json()
         assert expired["targets"][1]["next_action"] == "RENEW_SCOPE" and expired["summary"]["current_approvals"] == 0
+
+
+def test_live_qualification_is_bound_to_the_registered_goal(tmp_path, monkeypatch):
+    store = OwnerStore(tmp_path / "board.db")
+    store.create_owner("owner")
+    report = board.board(store, "owner")
+    assert report["live_qualification"] == {"measured_on": "2026-11-29", "passed": 3}
+    assert report["summary"]["executed_goals"] == 0
+    evidence = {row["id"]: row["live_qualification"] for row in report["targets"]}
+    assert {target for target, row in evidence.items() if row["state"] == "PASS"} == {"fly", "ollama", "typesafe"}
+    assert evidence["fly"]["revocation"] == {"kind": "test_key", "http_status": 401}
+    for target in ("ollama", "typesafe"):
+        assert evidence[target]["revocation"] == {"kind": "connector_grant", "http_status": 403}
+    for target in ("apify", "box", "pinecone"):
+        assert evidence[target]["state"] == "BLOCKED" and evidence[target]["revocation"] is None
+
+    monkeypatch.setitem(review.SEEDS, "fly", {**review.SEEDS["fly"], "goal": "Run a different check."})
+    changed = board.board(store, "owner")
+    assert changed["live_qualification"]["passed"] == 2
+    assert next(row for row in changed["targets"] if row["id"] == "fly")["live_qualification"] is None

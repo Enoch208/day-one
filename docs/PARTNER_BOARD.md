@@ -11,7 +11,26 @@ Sign in and call `GET /api/board` to inspect the six official SDK goals for the 
 | `RECORD_REQUEST` | Submit the current approval revision with an idempotency key to record the request and its execution status. |
 | `QUALIFY_RUNNER_AND_GOAL` | Complete the row’s Rookie and goal-check prerequisites, then obtain a measured execution receipt. |
 
-Historical blocked receipts remain inspectable when a source or approval changes. The totals count fetched sources, active approvals, recorded blocked requests and SDK goals with execution proof separately. The current external adapter records blocked requests. Native connector calls, calculator results and documentation snapshots do not establish an official SDK result.
+Historical blocked receipts remain inspectable when a source or approval changes. The totals count fetched sources, active approvals, recorded blocked requests and SDK goals with execution proof separately. The current external adapter records blocked requests. The dated live qualification reports measured results for the registered goals. Your own source reviews, approvals and requests appear in the same rows.
+
+## Live partner qualification
+
+On 29 November 2026, Day One fetched and hashed all six official quickstarts. Three goals had eligible access and passed on disposable private Fly Sprites. Three remain blocked on sandbox access. The [board evidence](../targets/partner_evidence.json) records the source hashes, goal digests and sanitized revocation statuses.
+
+| Partner | Result | Observation |
+| --- | --- | --- |
+| Apify | BLOCKED | Needs an approved sandbox dataset with an expected item and a token scoped to reading that dataset. [Apify scoped tokens](https://docs.apify.com/integrations/api) |
+| Box | BLOCKED | Needs an approved sandbox folder and a read credential scoped to that folder. [Box developer quickstart](https://developer.box.com/guides/getting-started) |
+| Fly.io | PASS | Sprites Python SDK 0.7.2 ran the fixed calculation and returned `42`. The temporary key matched one Sprite and had a 20-minute expiry. Revocation returned HTTP 401 on the same Sprite while the trusted controller could still read it. [Fly Python SDK](https://github.com/superfly/sprites-py) |
+| Ollama | PASS | One `deepseek-v4.1-flash` call used the quickstart’s Chat Completions route through the Fly gateway. The returned JSON matched the frozen schema and contained the expected integer `42`. The former recipient received HTTP 403 after the grant was removed. [Ollama quickstart](https://docs.ollama.com/quickstart) |
+| Pinecone | BLOCKED | Needs an approved sandbox namespace, a seeded expected match and scoped query access. [Pinecone quickstart](https://docs.pinecone.io/guides/get-started/quickstart) |
+| TypeSafe AI | PASS | TypeSafe Python SDK 0.7.6 returned a typed probability of 0.96 for the billing question on a synthetic ticket, above the frozen threshold of 0.80. The former recipient received HTTP 403 after the grant was removed. [TypeSafe Python SDK quickstart](https://docs.typesafe.ai/sdk/python) |
+
+The initial scoped Fly create attempt returned 403 because it included label creation. The trusted controller then provisioned and labeled the disposable target. The scoped key listed that one Sprite, ran the calculation and received 403 on the peer Sprite and the organization connector endpoint. The controller used the key outside the guest and revoked both disposable test keys through Fly’s dashboard. [Fly token revocation](https://fly.io/changelog/easier-sprites-token-revocation/)
+
+Each connector grant named one private Sprite by its unique label and allowed only the catalog and the required inference endpoint. Fly’s outbound policy allowed the gateway host and blocked the unrelated HTTPS control. The gateway returned 403 for the differently labeled peer and for an out-of-scope path. The same inference endpoints returned 403 after the original connector policies were restored. The provider keys stayed in Fly’s connector store. Only numeric outputs, statuses and checksums were retained from the model responses. [Fly Ollama connector](https://fly.io/sprites/ollama/) · [Fly Jev connector](https://fly.io/sprites/jev/)
+
+The fixed runs made one inference request per model provider and sent synthetic inputs only. The Fly key never entered a Sprite. All disposable Sprites were removed after verification. The tracked evidence contains the goal results, digests and sanitized revocation statuses.
 
 ## Sharing an owned fixture result
 

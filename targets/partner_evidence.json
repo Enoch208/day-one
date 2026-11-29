@@ -1,0 +1,56 @@
+{
+  "measured_on": "2026-11-29",
+  "targets": {
+    "apify": {
+      "goal_sha256": "85231b06540a702097c0e077b789a015d90de208c0eb27819cc09bea4ce0febe",
+      "source_sha256": "8401f0679ca09ec708864ee78e6acf7f5722aac4fa96c765b7cbf44864fa0b4d",
+      "state": "BLOCKED",
+      "summary": "An approved sandbox dataset and a scoped dataset-read token are required.",
+      "revocation": null
+    },
+    "box": {
+      "goal_sha256": "5fe5976d2cdbd91c85889b0f86f24ac07ec59b7842928d7aa8a8e8337d62bcf2",
+      "source_sha256": "ba95059c85beaa4a74ac24a1c3044724843dea41c70aca8fae218ed84e77d3c3",
+      "state": "BLOCKED",
+      "summary": "An approved sandbox folder and a folder-scoped read credential are required.",
+      "revocation": null
+    },
+    "fly": {
+      "goal_sha256": "789eaa671b2257b04f748660001afecc2cdaa81149dfd6a616cb9abef878da04",
+      "source_sha256": "51f882c7070812df7dd1b1472efdc3e7a420ee146838a92ce4b0f97cd2311c65",
+      "state": "PASS",
+      "summary": "The Sprites Python SDK ran the known calculation and returned 42.",
+      "revocation": {
+        "kind": "test_key",
+        "http_status": 401
+      }
+    },
+    "ollama": {
+      "goal_sha256": "397df07f3b04d3eb989a33dea33a6322396ca0b1e5552196789436d53583b9bb",
+      "source_sha256": "2aa3f8da21079c07e9f4359945988b81a285a20739e2168377cdf14fe74e1cc8",
+      "state": "PASS",
+      "summary": "The approved model returned a JSON object with the expected integer 42.",
+      "revocation": {
+        "kind": "connector_grant",
+        "http_status": 403
+      }
+    },
+    "pinecone": {
+      "goal_sha256": "8a795bde89035efc56130abaf86773459bd96e8af0c9a97e574e89901142fc59",
+      "source_sha256": "053edaf354b3b8f30683f09bab9f276ad027e7917726fa817429ef49aed8127c",
+      "state": "BLOCKED",
+      "summary": "An approved sandbox namespace with a known match and scoped query access is required.",
+      "revocation": null
+    },
+    "typesafe": {
+      "goal_sha256": "271d37d2df0ca3107160c0a86a495f6c41c3cc7776cc25e74b34aa1664fb6195",
+      "source_sha256": "062643b66b1145bce944f30ba8737013950562db174b944c6ac1f51e0a762d49",
+      "state": "PASS",
+      "summary": "The TypeSafe Python SDK returned a typed billing probability of 0.96 for the synthetic ticket.",
+      "revocation": {
+        "kind": "connector_grant",
+        "http_status": 403
+      }
+    }
+  }
+}

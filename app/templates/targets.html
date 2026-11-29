@@ -2,11 +2,12 @@
 {% block title %}Partner goals{% endblock %}
 {% block body %}
 <section class="page-title compact"><a class="plain" href="/app">← Workspace</a>
-<h1>Partner <em>goals.</em></h1><p class="lede">{{ board.summary.sources_fetched }} of {{ board.summary.targets }} sources inspected · {{ board.summary.executed_goals }} goals executed</p></section>
+<h1>Partner <em>goals.</em></h1><p class="lede">{{ board.summary.sources_fetched }} of {{ board.summary.targets }} sources inspected · {{ board.live_qualification.passed }} of {{ board.summary.targets }} passed live on Fly · {{ board.summary.executed_goals }} goals executed from your queue</p></section>
 <div class="registry">{% for target in board.targets %}
-<details class="target"><summary><span class="target-name">{{ target.name }}</span><span class="category">{{ target.goal_execution.state|replace('_',' ')|capitalize }}</span>
+<details class="target"><summary><span class="target-name">{{ target.name }}</span><span class="category">{{ (target.live_qualification.state if target.live_qualification else target.goal_execution.state)|replace('_',' ')|capitalize }}</span>
 <span class="status">{{ target.next_action|replace('_',' ')|capitalize }}</span><span class="plus" aria-hidden="true"></span></summary>
-<div class="details"><p>{{ target.goal }}</p><p>{{ target.qualification }}</p>
+<div class="details"><p>{{ target.goal }}</p>
+{% if target.live_qualification %}<p>{{ target.live_qualification.summary }} · {{ board.live_qualification.measured_on }}</p>{% else %}<p>{{ target.qualification }}</p>{% endif %}
 {% if target.source %}<p>Source retrieved {{ target.source.fetched_at }}</p>{% endif %}
 {% if target.requests.latest_blocked %}<a class="plain" href="/app/requests/{{ target.requests.latest_blocked.request_id }}">Open blocked request</a>{% endif %}
 <a class="plain" href="/app/requests/new?target={{ target.id }}">Review official quickstart</a></div></details>

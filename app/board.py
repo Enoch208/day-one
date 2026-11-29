@@ -1,8 +1,12 @@
 import json
 from contextlib import closing
 from datetime import UTC, datetime
+from pathlib import Path
 
 from app.docs_ingestion import review
+from app.orchestrator.fixture import revision
+
+LIVE_CAMPAIGN = json.loads((Path(__file__).resolve().parents[1] / "targets/partner_evidence.json").read_text())
 
 QUALIFICATIONS = {
     "apify": "Qualify the Rookie and independently check the expected item in the approved sandbox dataset.",
@@ -38,7 +42,10 @@ def row_for_seed(db, owner, seed, now):
     target = review.target_key(seed["url"])
     head = review.head(db, owner, target)
     requests = requests_for_goal(db, owner, target, seed["goal"])
-    row = {**seed, "source": None, "approval": None, "requests": requests,
+    live = LIVE_CAMPAIGN["targets"].get(seed["id"])
+    if live and live["goal_sha256"] != revision({"url": seed["url"], "goal": seed["goal"]}):
+        live = None
+    row = {**seed, "source": None, "approval": None, "requests": requests, "live_qualification": live,
            "goal_execution": {"state": "NOT_RUN", "receipt": None}, "qualification": QUALIFICATIONS[seed["id"]]}
     if head is None:
         return {**row, "next_action": "PREFLIGHT_SOURCE"}
@@ -79,4 +86,6 @@ def board(store, owner):
                                                  for r in targets),
                         "blocked_requests": sum(r["requests"]["blocked"] for r in targets),
                         "executed_goals": sum(r["goal_execution"]["receipt"] is not None for r in targets)},
+            "live_qualification": {"measured_on": LIVE_CAMPAIGN["measured_on"],
+                                   "passed": sum((r["live_qualification"] or {}).get("state") == "PASS" for r in targets)},
             "targets": targets}

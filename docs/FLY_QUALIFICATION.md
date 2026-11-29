@@ -122,3 +122,8 @@ On 29 November 2026, release `6d00e53` ran on a temporary Mentor Sprite with a r
 - After a controlled checkpoint restore, Fly reported Mentor as `cold`. The next signed HTTPS POST returned 200 in 726 ms and retrieved the same completed request. The Mentor process started after the request was sent. The Linux boot ID stayed the same. The shipped scheduler command then returned the same request on a second Fly-reported cold wake. The database still held one passing request, and the receiver still held one alert with two attempts.
 
 The qualification used a one-shot external scheduler, an operator-invoked worker and an owned fixture. Recurring production scheduling and Apify remain open. Both temporary Sprites were removed after checking the persistent receipts. [Fly wake and Services behavior](https://docs.sprites.dev/working-with-sprites/) · [Watch setup](WATCH.md)
+
+
+## Verified partner goals and scoped access
+
+Three fixed partner goals passed on 29 November 2026. The Sprites SDK returned the expected calculation, the Ollama completion matched the expected JSON, and the TypeSafe SDK returned the expected typed judgment. The revoked Fly test key returned HTTP 401. Both model gateways returned HTTP 403 after grant withdrawal. The six-row record includes all three access blockers. [Partner board](PARTNER_BOARD.md#live-partner-qualification)
