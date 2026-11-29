@@ -13,6 +13,7 @@ from app.api.owner import COOKIE, DB, OwnedRequest, Owner
 from app.reviewed_evidence import matches_pyyaml_example
 from app.api.watch import call
 from app.docs_ingestion.review import SEEDS
+from app.handoff import fly_studio, studio
 from app.orchestrator.fixture import GUIDES
 
 router = APIRouter(prefix="/app")
@@ -67,9 +68,18 @@ def detail(request: Request, key: OwnedRequest, identity: Owner, db: DB):
                WHERE o.request_id=? AND w.target=?""", (key, report["guide"]),
         ).fetchone()
         handoff = conn.execute("SELECT state,generation,receipt FROM local_handoffs WHERE request_id=?", (key,)).fetchone()
+        pyyaml_match = not fixture and matches_pyyaml_example(report["plan"])
+        studio_available = False
+        if pyyaml_match and not handoff:
+            try:
+                if fly_studio.configured():
+                    studio.approved_pyyaml(conn, key)
+                    studio_available = True
+            except (fly_studio.FlyStudioError, studio.StudioConflict):
+                pass
     return templates.TemplateResponse(request, "run.html", {
         "page": "workspace", "report": report, "fixture": fixture, "guest": guest_trial.is_guest(identity), "watch_base": "/api/watch" if fixture else "/api/url-watch",
-        "pyyaml_match": not fixture and matches_pyyaml_example(report["plan"]),
+        "pyyaml_match": pyyaml_match, "pyyaml_studio_available": studio_available,
         "proof": json.loads(result["receipt"]) if result else None, "subscription": subscription,
         "handoff": {**dict(handoff), "receipt": json.loads(handoff["receipt"])} if handoff else None,
     })

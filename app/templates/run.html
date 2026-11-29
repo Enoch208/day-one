@@ -55,9 +55,11 @@
         </div>
         {% else %}<button class="button" type="button" data-action="experiment">Verify with the owned fixture rule</button>{% endif %}
       </section>
-      {% if report.state == 'PASSED' or (proof and proof.verdict == 'VERIFIED_REPAIR') %}
+      {% endif %}
+      {% if (fixture and (report.state == 'PASSED' or (proof and proof.verdict == 'VERIFIED_REPAIR'))) or pyyaml_studio_available or handoff %}
       <section class="panel">
-        <h2>Studio</h2>
+        <h2>{{ "Studio" if fixture else "Private PyYAML Studio" }}</h2>
+        {% if not fixture %}<p>Prepare the tutorial example on a separate private Sprite. Open the claimed workspace with your Fly organization credentials.</p>{% endif %}
         {% if handoff %}
         <p><span class="status" data-result="{{ handoff.state|lower }}">{{ handoff.state }}</span> · generation {{ handoff.generation }}</p>
         {% if handoff.receipt.studio %}<p>Private Fly Sprite {{ handoff.receipt.studio.name }}</p>{% endif %}
@@ -71,18 +73,22 @@
           <a class="plain" href="/api/handoffs/{{ report.request_key }}/starter">Download verified starter</a>
         </div>
         {% if handoff.state == 'OWNED' %}
-        <p>Extract the starter and run <code>python3 example.py</code>. To try your own input, change 21 to 32 in <code>example.py</code> and run it again. The result should be 64.</p>
+        {% if not fixture %}<p>Open the workspace path, edit the list in <code>example.py</code> and run <code>{{ handoff.receipt.interpreter }} -S example.py</code>. Reopen this request to return to the same directory.</p>
+        {% else %}<p>Extract the starter and run <code>python3 example.py</code>. To try your own input, change 21 to 32 in <code>example.py</code> and run it again. The result should be 64.</p>{% endif %}
         <label class="check"><input type="checkbox" id="release-confirm"> I have saved my work and approve release.</label>
         <button class="text-button" type="button" data-action="release" data-generation="{{ handoff.generation }}">Release Studio</button>
         {% endif %}
         {% else %}
         <div class="actions">
+          {% if not fixture %}
+          <button class="button" type="button" data-action="pyyaml-handoff">Prepare tutorial workspace</button>
+          {% else %}
           <button class="button" type="button" data-action="handoff">Prepare Studio</button>
           <a class="plain" href="/api/requests/{{ report.request_key }}/starter">Download starter from verified run</a>
+          {% endif %}
         </div>
         {% endif %}
       </section>
-      {% endif %}
       {% endif %}
       {% if guest %}<p class="trial-note">Public trial. This runs the owned calculator inside this Sprite, so nothing you do here reaches a model, a partner or the internet. The separate Rookie and Studio Sprite runs are recorded on <a href="/proof">Verified evidence</a>.</p>{% else %}
       <section class="panel">

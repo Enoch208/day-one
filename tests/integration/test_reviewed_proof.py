@@ -16,7 +16,7 @@ async def test_reviewed_digest_controls_evidence_routes(tmp_path, monkeypatch, a
     async with app.router.lifespan_context(app), httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="https://proof.test",
     ) as client:
-        for path in ("/proof", "/connected", "/proof.json", "/proof/pyyaml-watch.json"):
+        for path in ("/proof", "/connected", "/proof.json", "/proof/pyyaml-watch.json", "/proof/pyyaml-takeover.json"):
             assert (await client.get(path)).status_code == 404
         assert "Verified evidence" not in (await client.get("/")).text
         monkeypatch.setenv("DAY_ONE_PROOF_SHA256", "0" * 64)
@@ -55,6 +55,10 @@ async def test_pyyaml_hero_and_starter_follow_the_reviewed_digest(tmp_path, monk
         watch = (await client.get("/proof/pyyaml-watch.json")).json()
         assert [event["state"] for event in watch["watch_events"]] == ["AWAITING_APPROVAL", "UNCHANGED"]
         assert watch["studio_edit_before_watch"] == watch["studio_edit_after_watch"]
+        claim = (await client.get("/proof/pyyaml-takeover.json")).json()
+        assert claim["states"] == ["READY", "OWNED", "RELEASED"]
+        assert claim["edit_sha256_before"] == claim["edit_sha256_after"]
+        assert claim["temporary_studio_removed"] and claim["other_owner_http"] == 404
         starter = await client.get("/proof/pyyaml-starter.zip")
         assert hashlib.sha256(starter.content).hexdigest() == watch["starter_sha256"]
         evidence = (await client.get("/proof.json")).json()["hero"]

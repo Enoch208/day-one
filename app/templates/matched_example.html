@@ -5,6 +5,7 @@
     <a class="button" href="/proof/quickstarts/pyyaml?run=true#replay">Replay the tutorial example</a>
     <a class="plain" href="/proof/quickstarts/pyyaml/starter.zip">Download offline starter</a>
   </div>
+  {% if report is defined and not pyyaml_studio_available and not handoff %}<p>The offline starter is available for this request. A hosted workspace requires a configured private Studio and workspace approval.</p>{% endif %}
   <p>Extract the starter and run <code>python3 -S example.py</code> with Python 3.12.</p>
   <a class="plain" href="/proof/quickstarts/pyyaml#your-input">Make a starter with your own list →</a>
 </section>

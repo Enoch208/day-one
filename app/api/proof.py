@@ -12,7 +12,7 @@ from fastapi.templating import Jinja2Templates
 
 from app import markdown_quickstart, quickstart_inputs
 
-from app.reviewed_evidence import FILE, PYYAML_STARTER_SHA256, reviewed
+from app.reviewed_evidence import FILE, PYYAML_OFFLINE_SHA256, PYYAML_STARTER_SHA256, reviewed
 
 router = APIRouter()
 templates = Jinja2Templates(directory=Path(__file__).resolve().parents[1] / "templates")
@@ -68,7 +68,7 @@ def connected(request: Request):
 
 SDK = Literal["pyyaml", "markdown"]
 OFFLINE_DIGESTS = {
-    "pyyaml": "ff9d738b81dca0544689d1c184cf24404955acfef9c8e729800f68ed03c9a587",
+    "pyyaml": PYYAML_OFFLINE_SHA256,
     "markdown": "6e543868d4eb0f2c66fb9641741a725313eab43c7bdf8ed4c0d8650061fc36ee",
 }
 
@@ -148,6 +148,12 @@ def reviewed_report(name, digest):
 def pyyaml_watch():
     require_sdk("pyyaml", require_proof())
     return reviewed_report("pyyaml-watch.json", "5f396656305a0490c8a0069cb10181311cf33b20b300c6c40337c3ddcd133bc4")
+
+
+@router.get("/proof/pyyaml-takeover.json")
+def pyyaml_takeover():
+    require_sdk("pyyaml", require_proof())
+    return reviewed_report("pyyaml-takeover.json", "12a65b401ce97c8577f6c175311f299d130a4def0f6be9873ad25d102bc1815d")
 
 
 @router.get("/proof/markdown-profile-check.json")

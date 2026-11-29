@@ -16,7 +16,7 @@ RELEASE_FILES = (
     "app/guest_trial.py", "app/watch.py", "app/watch_delivery.py", "app/watch_wake.py", "app/workspace.py",
     "app/api/board.py", "app/api/guest.py", "app/api/proof.py", "app/api/owner.py", "app/api/publication.py", "app/api/run_control.py", "app/api/watch.py",
     "app/connectors/ollama.py", "app/docs_ingestion/fetch.py", "app/docs_ingestion/review.py", "app/handoff/studio.py",
-    "app/handoff/fly_studio.py", "app/handoff/fly_studio_guest.py",
+    "app/handoff/fly_studio.py", "app/handoff/fly_studio_guest.py", "app/handoff/pyyaml_studio_guest.py",
     "app/orchestrator/fixture.py", "app/orchestrator/requests.py", "app/orchestrator/rookies.py",
     "app/orchestrator/fly_rookie.py", "app/orchestrator/fly_rookie_guest.py",
     "app/verifier/assisted_comparison.py", "app/verifier/audit.py", "app/verifier/experiment.py", "app/verifier/judgment.py", "app/verifier/judgment_jev.py",
@@ -31,7 +31,7 @@ RELEASE_FILES = (
 URL_WATCH_FILES = ("app/url_watch.py", "app/api/url_watch.py")
 OBSERVATORY_FILES = (
     "app/static/observatory.css", "app/quickstart_inputs.py", "app/templates/quickstart_replay.html", "app/templates/matched_example.html", "app/templates/watch_activity.html",
-    "targets/hero/pyyaml-watch.json", "targets/hero/python-wrong-result-regression.json", "targets/hero/markdown-profile-check.json", "targets/hero/markdown-conformance.json", "targets/hero/markdown-offline.zip", "targets/hero/pyyaml-offline.zip", "app/templates/run_stories.html", "app/static/draft.js", "app/static/lenis-LICENSE.txt", "app/static/day-one.svg", "app/static/technologies.svg",
+    "targets/hero/pyyaml-watch.json", "targets/hero/pyyaml-takeover.json", "targets/hero/python-wrong-result-regression.json", "targets/hero/markdown-profile-check.json", "targets/hero/markdown-conformance.json", "targets/hero/markdown-offline.zip", "targets/hero/pyyaml-offline.zip", "app/templates/run_stories.html", "app/static/draft.js", "app/static/lenis-LICENSE.txt", "app/static/day-one.svg", "app/static/technologies.svg",
     "app/static/fonts/dm-sans-latin.woff2", "app/static/fonts/dm-sans-OFL.txt",
     "app/static/fonts/geist-mono-latin.woff2", "app/static/fonts/geist-mono-OFL.txt",
 )

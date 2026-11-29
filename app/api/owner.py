@@ -193,6 +193,12 @@ def prepare_handoff(key: OwnedRequest, db: DB):
     return studio.prepare(db, key)
 
 
+@router.post("/requests/{request_id}/pyyaml-handoff")
+def prepare_pyyaml(key: OwnedRequest, identity: Owner, db: DB):
+    guest_trial.forbid(identity)
+    return studio.prepare(db, key, pyyaml=True)
+
+
 @router.post("/handoffs/{request_id}/claim")
 def claim_handoff(body: Generation, key: OwnedRequest, db: DB):
     return studio.transition(db, key, body.generation, "OWNED")
@@ -203,19 +209,20 @@ def release_handoff(body: Release, key: OwnedRequest, db: DB):
     return studio.transition(db, key, body.generation, "RELEASED")
 
 
-def calculator_download(data: bytes):
+def starter_download(data: bytes, filename="day-one-calculator.zip"):
     return Response(data, media_type="application/zip",
-                    headers={"Content-Disposition": 'attachment; filename="day-one-calculator.zip"'})
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 @router.get("/handoffs/{request_id}/starter")
 def download_starter(key: OwnedRequest, db: DB):
-    return calculator_download(studio.starter(db, key))
+    filename, data = studio.starter_file(db, key)
+    return starter_download(data, filename)
 
 
 @router.get("/requests/{request_id}/starter")
 def download_run_starter(key: OwnedRequest, db: DB):
-    return calculator_download(studio.request_starter(db, key))
+    return starter_download(studio.request_starter(db, key))
 
 
 class ExperimentConsent(BaseModel):
@@ -280,5 +287,5 @@ def source_snapshot(review_id: int, identity: Owner, db: DB):
     if row is None:
         raise review.MissingReview()
     return Response(row["source"], media_type="application/octet-stream",
-                    headers={"Content-Disposition": 'attachment; filename="documentation.txt"',
+                    headers={"Content-Disposition": f'attachment; filename="documentation.txt"',
                              "X-Content-Type-Options": "nosniff"})

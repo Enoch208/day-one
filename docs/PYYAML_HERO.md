@@ -34,3 +34,9 @@ On November 29 a signed Watch on the existing Mentor fetched the official tutori
 Both clean baseline arms reproduced the missing Loader. One scoped Ollama request proposed `yaml.safe_load` and used 567 tokens. Both repaired Rookie arms passed. A separate Studio rebuilt the example and replayed the starter. An operator then wrote a second program in Studio and ran it before and after another signed source check. Both executions printed `['first', 'next']`, and the file hashes matched. Watch used an isolated rehearsal database. The operator used the private Studio console for the follow-up.
 
 Both temporary Sprites were removed. The connector returned HTTP 403 before the grant and after withdrawal. [Sanitized receipt](../targets/hero/pyyaml-watch.json)
+
+## Authenticated owner takeover
+
+A signed-in owner submitted the official URL in mobile Chrome against a local Mentor, approved workspace access, and claimed the tutorial on a separate private Fly Studio. The Studio unpacked the checksum-pinned offline distribution into a fresh directory and reproduced the documented list with Linux CPython 3.12.13. The private starter download matched the independently checked distribution. The owner opened the returned directory through the Fly CLI with existing organization access and added a second program. After enabling Watch, opening the source review and returning to the request, the program checksum and its two-item output matched. Another signed-in owner received HTTP 404 for the private download. The owner confirmed release, and the temporary Studio was removed after 38.6 seconds. [Sanitized takeover receipt](../targets/hero/pyyaml-takeover.json)
+
+The public Sprite offers the portable starter. A hosted claim requires a configured private Studio, current workspace approval and an exact match to the reviewed tutorial. The request retains its own baseline verdict.

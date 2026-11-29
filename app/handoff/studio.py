@@ -9,7 +9,9 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
+from app.docs_ingestion import review
 from app.handoff import fly_studio
+from app.reviewed_evidence import matched_pyyaml_hero, PYYAML_OFFLINE_SHA256
 from app.orchestrator.fixture import check_result, encode, execute_in, preview, revision
 from app.orchestrator.requests import RequestStore
 from app.verifier import packet
@@ -45,7 +47,8 @@ def describe(row) -> dict:
         "generation": row["generation"],
         "request_id": row["request_id"],
         "state": row["state"],
-        "environment": "fly-owned-fixture" if "studio" in receipt else "local-owned-fixture",
+        "environment": ("fly-pyyaml" if receipt.get("sdk") == "pyyaml" else
+                        "fly-owned-fixture" if "studio" in receipt else "local-owned-fixture"),
         "receipt": receipt,
     }
     if row["state"] == "OWNED":
@@ -97,7 +100,24 @@ def work_absorbed(observations, proof):
             "verified_dead_ends": dead_ends}
 
 
-def prepare(store: RequestStore, request_id: str) -> dict:
+def approved_pyyaml(db, request_id):
+    row = db.execute("""SELECT o.owner,r.revision,r.plan FROM requests r
+                        JOIN owner_requests o ON o.request_id=r.request_key WHERE r.request_key=?""",
+                     (request_id,)).fetchone()
+    approval = review.approval_record(db, row["owner"], row["revision"]) if row else None
+    if not approval or approval["current_digest"] != row["revision"]:
+        raise StudioConflict("Approve the current PyYAML source before preparing the tutorial")
+    plan = json.loads(approval["plan"])
+    policy = json.loads(approval["policy"])
+    hero = matched_pyyaml_hero(plan)
+    if (not hero or "local_workspace" not in policy["effects"]
+            or review.head(db, row["owner"], approval["target"])["sequence"] != approval["sequence"]
+            or json.loads(row["plan"]) != {**plan, "policy": policy}):
+        raise StudioConflict("The reviewed tutorial and current workspace approval are required")
+    return hero
+
+
+def prepare(store: RequestStore, request_id: str, *, pyyaml=False) -> dict:
     lock = store.path.with_name(store.path.name + ".studio.lock")
     with lock.open("a") as handle, closing(store.connect()) as db:
         fcntl.flock(handle, fcntl.LOCK_EX)
@@ -107,14 +127,21 @@ def prepare(store: RequestStore, request_id: str) -> dict:
             db.execute("BEGIN IMMEDIATE")
             current = db.execute("SELECT * FROM local_handoffs WHERE request_id=?", (request_id,)).fetchone()
             if current:
+                if pyyaml and json.loads(current["receipt"]).get("sdk") != "pyyaml":
+                    raise StudioConflict("This request already has a different Studio handoff")
                 return describe(current)
             if db.execute("SELECT 1 FROM local_handoffs WHERE state IN ('READY','OWNED')").fetchone():
                 raise StudioConflict("The local Studio is reserved")
-            plan, proof = verified_plan(db, request_id)
+            if pyyaml:
+                hero = approved_pyyaml(db, request_id)
+            else:
+                plan, proof = verified_plan(db, request_id)
             try:
                 remote = fly_studio.configured()
             except fly_studio.FlyStudioError as error:
                 raise StudioConflict(str(error)) from None
+            if pyyaml and not remote:
+                raise StudioConflict("A private Fly Studio is required. The offline starter is available.")
             generation = db.execute(
                 """INSERT INTO studio_builds(generation,request_id,state)
                    SELECT 1 + COALESCE(MAX(generation),0),?,'BUILDING'
@@ -124,26 +151,27 @@ def prepare(store: RequestStore, request_id: str) -> dict:
         root = store.path.with_name(store.path.name + ".studios")
         directory = None
         try:
-            if remote:
-                try:
-                    workspace, observations, hashes = remote.rebuild(plan, generation)
-                except fly_studio.FlyStudioError as error:
-                    raise StudioConflict(str(error)) from None
+            if pyyaml:
+                workspace, receipt = remote.rebuild_pyyaml(hero, generation)
             else:
-                root.mkdir(mode=0o700, exist_ok=True)
-                directory = Path(tempfile.mkdtemp(dir=root, prefix=f"studio-{generation}-"))
-                observations = list(execute_in(plan, directory))
-                if not check_result(plan, observations):
-                    raise StudioConflict("Independent Studio check failed")
-                workspace = str(directory)
-                hashes = {name: hashlib.sha256((directory / name).read_bytes()).hexdigest()
-                          for name in ("day_one_calc.py", "example.py")}
-            receipt = {
-                "revision": revision(plan), "steps": plan["steps"], "oracle": plan["oracle"],
-                "observations": observations, "verified_at": datetime.now(UTC).isoformat(),
-                "work_absorbed": work_absorbed(observations, proof),
-                "sha256": hashes,
-            }
+                if remote:
+                    workspace, observations, hashes = remote.rebuild(plan, generation)
+                else:
+                    root.mkdir(mode=0o700, exist_ok=True)
+                    directory = Path(tempfile.mkdtemp(dir=root, prefix=f"studio-{generation}-"))
+                    observations = list(execute_in(plan, directory))
+                    if not check_result(plan, observations):
+                        raise StudioConflict("Independent Studio check failed")
+                    workspace = str(directory)
+                    hashes = {name: hashlib.sha256((directory / name).read_bytes()).hexdigest()
+                              for name in ("day_one_calc.py", "example.py")}
+                receipt = {
+                    "revision": revision(plan), "steps": plan["steps"], "oracle": plan["oracle"],
+                    "observations": observations,
+                    "work_absorbed": work_absorbed(observations, proof),
+                    "sha256": hashes,
+                }
+            receipt["verified_at"] = datetime.now(UTC).isoformat()
             if remote:
                 receipt["studio"] = remote.target()
             with db:
@@ -160,12 +188,14 @@ def prepare(store: RequestStore, request_id: str) -> dict:
                     (generation, request_id, workspace, encode(receipt)),
                 ).fetchone()
                 return describe(row)
-        except BaseException:
+        except BaseException as error:
             with db:
                 failed = db.execute("""UPDATE studio_builds SET state='FAILED',ended_at=CURRENT_TIMESTAMP
                               WHERE generation=? AND state='BUILDING'""", (generation,))
             if failed.rowcount and directory is not None:
                 shutil.rmtree(directory, ignore_errors=True)
+            if isinstance(error, fly_studio.FlyStudioError):
+                raise StudioConflict(str(error)) from None
             raise
 
 
@@ -197,7 +227,7 @@ def transition(store: RequestStore, request_id: str, generation: int, target: st
         return describe(updated)
 
 
-def starter(store: RequestStore, request_id: str) -> bytes:
+def starter_file(store: RequestStore, request_id: str) -> tuple[str, bytes]:
     with closing(store.connect()) as db:
         row = db.execute(
             """SELECT r.plan,h.receipt FROM local_handoffs h
@@ -206,7 +236,19 @@ def starter(store: RequestStore, request_id: str) -> bytes:
         ).fetchone()
     if row is None:
         raise StudioConflict("Prepare the local Studio first")
-    return starter_archive(json.loads(row["plan"]), json.loads(row["receipt"]))
+    receipt = json.loads(row["receipt"])
+    if receipt.get("sdk") == "pyyaml":
+        if receipt.get("archive_sha256") != PYYAML_OFFLINE_SHA256:
+            raise StudioConflict("The Studio archive differs from the verified receipt")
+        try:
+            return "pyyaml-offline.zip", fly_studio.portable_pyyaml()
+        except fly_studio.FlyStudioError as error:
+            raise StudioConflict(str(error)) from None
+    return "day-one-calculator.zip", starter_archive(json.loads(row["plan"]), receipt)
+
+
+def starter(store: RequestStore, request_id: str) -> bytes:
+    return starter_file(store, request_id)[1]
 
 
 def starter_archive(plan, receipt) -> bytes:

@@ -1,0 +1,21 @@
+{
+  "flow": "authenticated owner in Chrome, local Mentor, separate private Fly Studio",
+  "source_sha256": "073e624f52d66cc94c984c40dc1b1cce315882f444b5216630e4c2f9082a16bb",
+  "studio_python": "3.12.13",
+  "observed_stdout": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']",
+  "archive_sha256": "ff9d738b81dca0544689d1c184cf24404955acfef9c8e729800f68ed03c9a587",
+  "personal_stdout": "['working', 'after reopening']",
+  "edit_sha256_before": "a7da699622e6804afb112c697ec737dc6d96323bcba480b92221961f90f59ce9",
+  "edit_sha256_after": "a7da699622e6804afb112c697ec737dc6d96323bcba480b92221961f90f59ce9",
+  "states": [
+    "READY",
+    "OWNED",
+    "RELEASED"
+  ],
+  "other_owner_http": 404,
+  "model_calls": 0,
+  "temporary_studio_removed": true,
+  "lifetime_seconds": 38.6,
+  "watch_action": "enabled source monitoring and reopened its review",
+  "edit_method": "Fly CLI with existing organization access"
+}

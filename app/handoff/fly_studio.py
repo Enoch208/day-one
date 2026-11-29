@@ -1,10 +1,15 @@
+import base64
+import hashlib
+import io
 import json
 import os
 import re
 import subprocess
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from app.reviewed_evidence import PYYAML_OFFLINE_SHA256
 from app.orchestrator import fixture
 from app.verifier import packet
 
@@ -42,11 +47,55 @@ class FlyStudio:
         job = {"generation": generation, "plan": plan, "revision": fixture.revision(plan),
                "runner": Path(fixture.__file__).read_text(encoding="utf-8"),
                "sources": {name: (fixture.FIXTURE / name).read_text(encoding="utf-8") for name in SOURCES}}
-        guest = Path(__file__).with_name("fly_studio_guest.py").read_text(encoding="utf-8")
+        result = self.run_guest("fly_studio_guest.py", job)
+        return validate(result, plan, generation)
+
+    def run_guest(self, filename, job):
+        guest = Path(__file__).with_name(filename).read_text(encoding="utf-8")
         result = cli_json(["sprite", "exec", "-o", self.org, "-s", self.name, "--stdin", "--no-port-forward", "--",
                            self.python, "-I", "-S", "-c", guest], stdin=fixture.encode(job), timeout=45)
         self.check_identity()
-        return validate(result, plan, generation)
+        return result
+
+    def rebuild_pyyaml(self, hero, generation):
+        archive = portable_pyyaml()
+        stdout = hero["documented_output"] + "\n"
+        with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+            files = {name: hashlib.sha256(bundle.read(name)).hexdigest() for name in bundle.namelist()}
+        self.check_identity()
+        result = self.run_guest("pyyaml_studio_guest.py", {
+            "archive": base64.b64encode(archive).decode("ascii"), "archive_sha256": PYYAML_OFFLINE_SHA256,
+            "generation": generation, "expected_stdout": stdout,
+        })
+        if (result.get("archive_sha256") != PYYAML_OFFLINE_SHA256 or result.get("files_sha256") != files
+                or result.get("system") != "Linux" or not re.fullmatch(r"3\.12\.\d+", str(result.get("python")))
+                or type(result.get("generation")) is not int or result["generation"] != generation
+                or type(result.get("exit_code")) is not int or result["exit_code"] != 0
+                or result.get("stdout") != stdout or not valid_workspace(result.get("workspace"), generation)):
+            raise FlyStudioError("Fly Studio did not reproduce the reviewed PyYAML starter")
+        receipt = {"sdk": "pyyaml", "package_version": hero["version"], "source_sha256": hero["source"]["sha256"],
+                   "archive_sha256": PYYAML_OFFLINE_SHA256, "sha256": files, "stdout": stdout, "python": result["python"],
+                   "interpreter": self.python}
+        return result["workspace"], receipt
+
+
+def portable_pyyaml():
+    try:
+        archive = (Path(__file__).resolve().parents[2] / "targets/hero/pyyaml-offline.zip").read_bytes()
+    except OSError:
+        archive = b""
+    if hashlib.sha256(archive).hexdigest() != PYYAML_OFFLINE_SHA256:
+        raise FlyStudioError("The reviewed PyYAML starter is unavailable")
+    return archive
+
+
+def valid_workspace(raw, generation):
+    if not isinstance(raw, str):
+        return False
+    workspace = PurePosixPath(raw)
+    return (workspace.is_absolute() and ".." not in workspace.parts and workspace.parent.name == ".day-one-studios"
+            and re.fullmatch(f"studio-{generation}-[a-z0-9_]+", workspace.name)
+            and all(re.fullmatch(r"[A-Za-z0-9_.-]+", part) for part in workspace.parts[1:]))
 
 
 def configured():
@@ -75,14 +124,12 @@ def cli_json(command, *, stdin=None, timeout):
 def validate(result, plan, generation):
     manifest = packet.original_manifest(plan)
     try:
-        workspace = PurePosixPath(result["workspace"])
+        workspace = result["workspace"]
         observations = result["observations"]
         runner = observations[-1]["runner"]
         verified = (
             type(result["generation"]) is int and result["generation"] == generation and result["revision"] == manifest["revision"]
-            and result["sha256"] == manifest["files_sha256"] and workspace.is_absolute() and ".." not in workspace.parts
-            and workspace.parent.name == ".day-one-studios" and re.fullmatch(f"studio-{generation}-[a-z0-9_]+", workspace.name)
-            and all(re.fullmatch(r"[A-Za-z0-9_.-]+", part) for part in workspace.parts[1:])
+            and result["sha256"] == manifest["files_sha256"] and valid_workspace(workspace, generation)
             and [row["step"] for row in observations] == plan["steps"] and fixture.check_result(plan, observations)
             and runner["system"] == "Linux" and runner["python"] == plan["python"] and runner["profile"] == plan["profile"]
             and runner["initial_workspace"] == "empty" and runner["process_group"] == "cleared"
