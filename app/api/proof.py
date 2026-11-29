@@ -166,6 +166,12 @@ def markdown_profile_check():
     return reviewed_report("markdown-profile-check.json", "a93e8381fe1a256790d8cf1498df2ecc1acfbafda38b0179451ca1fcfa2765f7")
 
 
+@router.get("/proof/markdown-conformance.json")
+def markdown_conformance():
+    require_sdk("markdown", require_proof())
+    return reviewed_report("markdown-conformance.json", "0ebfc8de4ae66ce2c1536c9a0087a2802162470faaac1b27278a3847684433cc")
+
+
 @router.get("/proof/python-wrong-result-regression.json")
 def wrong_result_regression():
     require_proof()

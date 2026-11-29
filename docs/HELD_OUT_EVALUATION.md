@@ -71,6 +71,12 @@ curl -fsS https://spec.commonmark.org/0.31.2/spec.json -o /tmp/commonmark-0.31.2
 uv run --locked python -m app.verifier.output_repair --spec /tmp/commonmark-0.31.2.json
 ```
 
+### All 652 CommonMark examples
+
+A second run verified the same candidates against all 26 published sections. The standard renderer and each selected one-rule change matched 649 of 652 expected HTML strings. Examples 218, 239 and 240 expect a newline between the opening and closing tags of an empty blockquote. The pinned SDK omits it. The exact-output oracle abstained for all five scenarios. For the double fault, none of the candidates passed development checks. [Full results](../targets/hero/markdown-conformance.json)
+
+Add `--all-sections` to the command above to regenerate this record. The three-section evaluation remains available separately.
+
 ## Retesting the original missed case
 
 The local follow-up reproduced the exit-zero, output-21 mismatch in the frozen Python case. A bounded command edit removed the optional `legacy` argument, with the program, SDK and input file held fixed. The selection checks used 21 and 5. Fresh workspaces verified six additional inputs (−9, 0, 1, 13, 32 and 101) and repeated the results independently. The original case subsequently returned its required 42. This is a retrospective regression check informed by the published miss. [Recorded witnesses](../targets/hero/python-wrong-result-regression.json)

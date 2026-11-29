@@ -40,3 +40,11 @@ Review the digest before enabling the pages on a host. A missing or different di
 The private Fly staging run used runtime build `47ee920`. The Mentor source archive SHA-256 was `050bb7021a72e2d3fe4030895b617b5ef76a347797c098a354bf617f7dd75b4d`. The temporary Sprite was removed after the route checks. Both previously qualified Fly starters were replayed offline during rehearsal.
 
 The [submission draft](SUBMISSION_DRAFT.md) follows the official form fields. The [public Observatory](https://day-one-bvetf.sprites.app/) is reachable. The tagged post and organizer submission belong to the entrant.
+
+## November 29 release checks
+
+The executable release at `bc22553` passed 359 tests locally and again on Ubuntu. Its source archive contained 82 checksum-verified files. A clean Linux x86-64 container installed the pinned wheels offline, started Mentor against an empty database, served both SDK replays and personal downloads, and returned HTTP 401 on the private board. [CI run](https://github.com/Enoch208/day-one/actions/runs/46254246738)
+
+Chrome and WebKit completed both SDK journeys at 320, 390 and 1440 CSS pixels, with JavaScript disabled at 390 pixels. Firefox 160.0.1 completed both journeys on desktop and with JavaScript disabled in a narrow window. Each browser downloaded the visitor's program, and Python reproduced the displayed output. A separate calculator trial at two viewport widths went from approval through Studio claim. Changing its downloaded input from 21 to 32 produced 64.
+
+An automated axe-core 4.14.1 scan of six anonymous pages returned zero WCAG A/AA violations for the 2.0 and 2.1 rule sets at two viewport widths. A local link check resolved 21 destinations and all referenced anchors. These are technical checks. First-time user feedback remains outstanding.

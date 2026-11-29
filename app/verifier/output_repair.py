@@ -77,17 +77,18 @@ def verify_candidates(baseline, candidates, checks, independent, observe, propos
     return record
 
 
-def evaluate(path):
+def evaluate(path, *, all_sections=False):
     if version("markdown-it-py") != "4.3.0":
         raise ValueError("Evaluation requires markdown-it-py 4.3.0")
     data = path.read_bytes()
     if hashlib.sha256(data).hexdigest() != SPEC_SHA256:
         raise ValueError("CommonMark suite digest mismatch")
-    cases = [row for row in json.loads(data) if row["section"] in SECTIONS]
+    suite = json.loads(data)
+    cases = suite if all_sections else [row for row in suite if row["section"] in SECTIONS]
     scenarios = {"clean": [], **{rule + "-disabled": [rule] for rule in RULES},
                  "two-rules-disabled": ["heading", "emphasis"]}
     return {"spec_sha256": SPEC_SHA256, "sdk_version": version("markdown-it-py"),
-            "sections": sorted(SECTIONS), "verification_examples": len(cases),
+            "sections": sorted({row["section"] for row in cases}), "verification_examples": len(cases),
             "scenarios": {name: diagnose(disabled, DEVELOPMENT, cases) for name, disabled in scenarios.items()}}
 
 
@@ -96,10 +97,11 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--spec", type=Path)
     mode.add_argument("--render", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--all-sections", action="store_true", help="Verify every published CommonMark example")
     args = parser.parse_args()
     if args.render:
         task = json.load(sys.stdin)
         renderer = MarkdownIt().disable(task["disabled"])
         print(json.dumps([renderer.render(text) for text in task["documents"]]))
     else:
-        print(json.dumps(evaluate(args.spec), indent=2))
+        print(json.dumps(evaluate(args.spec, all_sections=args.all_sections), indent=2))

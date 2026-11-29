@@ -68,6 +68,8 @@
     <p>In a separate local evaluation, three parser configurations each had one feature switched off. Day One reproduced each mismatch and selected the one change that corrected three development examples. Each repair then passed 172 published CommonMark examples twice in fresh Python processes.</p>
     <p>The clean configuration passed. A configuration with two disabled features exceeded the one-change repair limit and Day One abstained.</p>
     <a class="plain" href="/proof/markdown-profile-check.json">Inspect the five scenario records →</a>
+    <p>Across the full CommonMark suite, the pinned SDK matched 649 of 652 expected HTML strings. Three empty blockquotes differed by a newline. Each proposed repair retained those differences, so full-suite verification withheld certification.</p>
+    <a class="plain" href="/proof/markdown-conformance.json">Inspect all 26 sections →</a>
   </section>
   {% endif %}
   <p class="actions"><a class="plain" href="/proof/quickstarts/{{ 'markdown' if repair else 'pyyaml' }}">Try the {{ 'Markdown first run' if repair else 'PyYAML repair' }} →</a></p>
