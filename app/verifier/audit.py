@@ -41,6 +41,9 @@ def read_snapshot(path, key):
         if row["guide"] != "incomplete" or row["state"] != "FAILED" or row["plan"] != row["approved"]:
             raise AuditError("approved_owned_failure_required")
         if row["receipt"] is None:
+            has_dispatches = db.execute("SELECT 1 FROM sqlite_schema WHERE name='connector_dispatches'").fetchone()
+            if has_dispatches and db.execute("SELECT 1 FROM connector_dispatches WHERE request_id=?", (key,)).fetchone():
+                raise AuditError("connector_dispatch_without_receipt")
             raise AuditError("verified_experiment_missing")
         plan, proof = json.loads(row["plan"]), json.loads(row["receipt"])
         if fixture.revision(plan) != row["revision"] or plan != fixture.preview("incomplete"):
@@ -55,18 +58,47 @@ def read_snapshot(path, key):
             raise AuditError("baseline_failure_unproven")
         if proof.get("verdict") != "VERIFIED_REPAIR" or not proof.get("packet_sha256"):
             raise AuditError("verified_packet_missing")
+        starts = [json.loads(e["payload"]) for e in events if e["kind"] == "started"]
+        if len(starts) != 1 or events[0]["kind"] != "started" or starts[0].get("profile") != plan["profile"]:
+            raise AuditError("baseline_reservation_unproven")
+        baseline = db.execute(
+            """SELECT 1 FROM rookie_reservations WHERE request_key=? AND worker=? AND fence=?
+               AND phase='baseline' AND state='CLOSED' AND ended IS NOT NULL""",
+            (key, starts[0].get("worker"), starts[0].get("fence")),
+        ).fetchone()
+        if not baseline:
+            raise AuditError("baseline_reservation_unproven")
         holder = db.execute(
             """SELECT 1 FROM rookie_reservations WHERE request_key=? AND worker=? AND fence=?
-               AND phase='experiment' AND mode=? AND state='CLOSED'""",
+               AND phase='experiment' AND mode=? AND state='CLOSED' AND ended IS NOT NULL""",
             (key, proof["rookie"]["worker"], proof["rookie"]["fence"], proof["repair_mode"]),
         ).fetchone()
         if not holder:
             raise AuditError("experiment_reservation_unproven")
+        if proof["repair_mode"] == "fly-ollama":
+            call = proof.get("connector") or {}
+            if "comparison_controls" in call or "native_receipt_sha256" in proof:
+                unsealed = {name: value for name, value in proof.items() if name != "native_receipt_sha256"}
+                if proof.get("native_receipt_sha256") != fixture.revision({"request_id": key, "receipt": unsealed}):
+                    raise AuditError("native_receipt_checksum_mismatch")
+            dispatch = db.execute("SELECT started_at FROM connector_dispatches WHERE request_id=?", (key,)).fetchone()
+            if (not dispatch or not dispatch["started_at"] or call.get("provider") != "fly-ollama"
+                    or call.get("outcome") != "accepted" or not 200 <= call.get("http_status", 0) < 300
+                    or call.get("decision") != {"action": "insert_before", "anchor": "calculate", "step": "install-sdk"}
+                    or not call.get("model") or not call.get("response_sha256") or not call.get("input_sha256")):
+                raise AuditError("native_dispatch_unproven")
+        if not db.execute("SELECT 1 FROM sqlite_schema WHERE name='studio_builds'").fetchone():
+            return plan, proof, {"state": None, "build": "UNRECORDED"}
         handoff = db.execute(
             """SELECT h.state,h.generation,h.receipt,b.state AS build,b.ended_at FROM local_handoffs h
                LEFT JOIN studio_builds b ON h.generation=b.generation AND h.request_id=b.request_id
                WHERE h.request_id=?""", (key,),
         ).fetchone()
+        if handoff is None:
+            handoff = db.execute(
+                """SELECT NULL AS state,state AS build FROM studio_builds WHERE request_id=?
+                   ORDER BY generation DESC LIMIT 1""", (key,),
+            ).fetchone()
         return plan, proof, dict(handoff) if handoff else None
 
 
@@ -119,6 +151,10 @@ def audit(path, key, packet_path=None):
         result["recorded_repair_source"] = source
         if handoff is None:
             raise AuditError("studio_handoff_missing")
+        if handoff["state"] is None:
+            reason = {"BUILDING": "studio_build_unfinished", "INTERRUPTED": "studio_build_interrupted",
+                      "FAILED": "studio_build_failed", "UNRECORDED": "studio_build_evidence_unavailable"}.get(handoff["build"], "studio_handoff_missing")
+            raise AuditError(reason)
         patched = packet.patched_plan(plan, body["patch"]["operation"])
         receipt = json.loads(handoff["receipt"])
         observed = receipt["observations"]

@@ -24,6 +24,10 @@ CREATE TABLE IF NOT EXISTS url_watch_wakes (
     source_sha256 TEXT, review_id INTEGER REFERENCES url_reviews(sequence)
 );
 CREATE INDEX IF NOT EXISTS url_wakes_by_watch ON url_watch_wakes(watch_id,stamp);
+CREATE TABLE IF NOT EXISTS url_watch_retries (
+    original_nonce TEXT PRIMARY KEY REFERENCES url_watch_wakes(nonce),
+    retry_nonce TEXT NOT NULL UNIQUE REFERENCES url_watch_wakes(nonce)
+);
 CREATE TABLE IF NOT EXISTS url_watch_alerts (
     id INTEGER PRIMARY KEY, watch_id TEXT NOT NULL REFERENCES url_watches(id), generation INTEGER NOT NULL,
     review_id INTEGER NOT NULL REFERENCES url_reviews(sequence), kind TEXT NOT NULL, changes TEXT NOT NULL,
@@ -57,6 +61,15 @@ def owned(conn, owner, key):
     return row
 
 
+def reconcile_fetches(db, key, generation, stamp):
+    expires_before = stamp - FETCH_LEASE
+    db.execute(
+        """UPDATE url_watch_wakes SET state=CASE WHEN stamp<=? THEN 'INTERRUPTED' ELSE 'SUPERSEDED' END
+           WHERE watch_id=? AND state='FETCHING' AND (stamp<=? OR generation!=?)""",
+        (expires_before, key, expires_before, generation),
+    )
+
+
 def subscribe(store, owner, digest):
     with closing(store.connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
@@ -72,6 +85,7 @@ def subscribe(store, owner, digest):
                generation=generation+(enabled=0 OR approval!=excluded.approval) RETURNING id,generation""",
             (str(uuid.uuid4()), owner, target, digest),
         ).fetchone()
+        reconcile_fetches(db, row["id"], row["generation"], int(rookies.now().timestamp()))
         return {"watch_id": row["id"], "revision": digest, "generation": row["generation"], "enabled": True}
 
 
@@ -79,7 +93,10 @@ def pause(store, owner, key):
     with closing(store.connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         owned(db, owner, key)
-        db.execute("UPDATE url_watches SET generation=generation+enabled,enabled=0 WHERE id=?", (key,))
+        generation = db.execute(
+            "UPDATE url_watches SET generation=generation+enabled,enabled=0 WHERE id=? RETURNING generation", (key,),
+        ).fetchone()[0]
+        reconcile_fetches(db, key, generation, int(rookies.now().timestamp()))
         return {"watch_id": key, "enabled": False}
 
 
@@ -91,8 +108,10 @@ def status(store, owner, key, *, review_only=False):
             current = review.head(db, owner, target["target"])
             return {"review_id": current["sequence"], "revision": current["digest"], "plan": json.loads(current["plan"])}
         wakes = db.execute(
-            """SELECT nonce AS event_id,stamp,state,source_sha256,review_id FROM url_watch_wakes
-               WHERE watch_id=? ORDER BY rowid DESC LIMIT 30""", (key,),
+            """SELECT w.nonce AS event_id,w.stamp,w.source_sha256,w.review_id,r.original_nonce AS retry_of,
+                      CASE WHEN w.state='FETCHING' AND w.stamp<=? THEN 'INTERRUPTED' ELSE w.state END AS state
+               FROM url_watch_wakes w LEFT JOIN url_watch_retries r ON w.nonce=r.retry_nonce
+               WHERE w.watch_id=? ORDER BY w.rowid DESC LIMIT 30""", (int(rookies.now().timestamp()) - FETCH_LEASE, key),
         )
         alerts = db.execute(
             """SELECT kind,review_id,changes,generation FROM url_watch_alerts WHERE watch_id=? ORDER BY id DESC LIMIT 30""",
@@ -126,13 +145,20 @@ def current(db, target):
                    json.loads(head["plan"]), json.loads(approval["policy"]))
 
 
+def describe_wake(key, body, row):
+    return {"watch_id": key, "kind": body.kind, "event_id": body.event_id, "state": row["state"],
+            "source_sha256": row["source_sha256"], "review_id": row["review_id"]}
+
+
 def receipt(db, key, body, state, source_sha256=None, review_id=None):
-    db.execute(
-        "UPDATE url_watch_wakes SET state=?,source_sha256=?,review_id=? WHERE nonce=?",
-        (state, source_sha256, review_id, body.event_id),
-    )
-    return {"watch_id": key, "kind": body.kind, "event_id": body.event_id, "state": state,
-            "source_sha256": source_sha256, "review_id": review_id}
+    row = db.execute(
+        """UPDATE url_watch_wakes SET state=?,source_sha256=?,review_id=?
+           WHERE watch_id=? AND nonce=? AND state IN ('RECEIVED','FETCHING') RETURNING state,source_sha256,review_id""",
+        (state, source_sha256, review_id, key, body.event_id),
+    ).fetchone()
+    if row is None:
+        raise watch.WatchConflict("URL Watch reservation is no longer active")
+    return describe_wake(key, body, row)
 
 
 def reserve(store, key, body, signature):
@@ -158,22 +184,24 @@ def reserve(store, key, body, signature):
             "INSERT INTO url_watch_wakes(nonce,watch_id,generation,stamp,state) VALUES (?,?,?,?,?)",
             (body.event_id, key, target["generation"], stamp, "RECEIVED"),
         )
-        db.execute(
-            "UPDATE url_watch_wakes SET state='INTERRUPTED' WHERE watch_id=? AND state='FETCHING' AND stamp<=?",
-            (key, stamp - FETCH_LEASE),
-        )
+        reconcile_fetches(db, key, target["generation"], stamp)
         if not target["enabled"]:
             return receipt(db, key, body, "PAUSED")
         refresh = current(db, target)
         if refresh is None:
             head = review.head(db, target["owner"], target["target"])
             return receipt(db, key, body, "AWAITING_APPROVAL", review_id=head["sequence"])
-        recent = db.execute(
-            "SELECT 1 FROM url_watch_wakes WHERE watch_id=? AND generation=? AND attempted=1 AND stamp>?",
-            (key, target["generation"], stamp - MIN_FETCH_INTERVAL),
+        previous = db.execute(
+            """SELECT w.nonce,w.state,w.stamp,r.original_nonce AS retry_of FROM url_watch_wakes w
+               LEFT JOIN url_watch_retries r ON r.retry_nonce=w.nonce WHERE w.watch_id=? AND w.generation=?
+               AND w.attempted=1 ORDER BY w.rowid DESC LIMIT 1""", (key, target["generation"]),
         ).fetchone()
-        if recent:
-            return receipt(db, key, body, "COALESCED")
+        retry_of = None
+        if previous and previous["state"] == "INTERRUPTED" and previous["retry_of"] is None:
+            retry_of = previous["nonce"]
+        elif previous and previous["stamp"] > stamp - MIN_FETCH_INTERVAL:
+            state = "DEFERRED" if previous["state"] == "INTERRUPTED" else "COALESCED"
+            return receipt(db, key, body, state)
         midnight = now.astimezone(rookies.WAT).replace(hour=0, minute=0, second=0, microsecond=0)
         daily = db.execute(
             "SELECT count(*) FROM url_watch_wakes WHERE watch_id=? AND attempted=1 AND stamp>=?",
@@ -185,6 +213,8 @@ def reserve(store, key, body, signature):
         ).fetchone()[0]
         if daily >= DAILY_FETCHES or hourly >= OWNER_HOURLY_FETCHES:
             return receipt(db, key, body, "DEFERRED")
+        if retry_of:
+            db.execute("INSERT INTO url_watch_retries(original_nonce,retry_nonce) VALUES (?,?)", (retry_of, body.event_id))
         db.execute("UPDATE url_watch_wakes SET attempted=1,state='FETCHING' WHERE nonce=?", (body.event_id,))
         return refresh
 
@@ -193,8 +223,15 @@ def finish(store, key, body, refresh, snapshot, plan, redirect_blocked):
     with closing(store.connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         target = owned(db, refresh.owner, key)
-        request = db.execute("SELECT state,stamp FROM url_watch_wakes WHERE nonce=?", (body.event_id,)).fetchone()
-        if request["state"] != "FETCHING" or int(rookies.now().timestamp()) - request["stamp"] >= FETCH_LEASE:
+        request = db.execute(
+            """SELECT state,stamp,source_sha256,review_id FROM url_watch_wakes
+               WHERE watch_id=? AND generation=? AND nonce=?""", (key, refresh.generation, body.event_id),
+        ).fetchone()
+        if request is None:
+            raise watch.WatchConflict("Unknown URL Watch reservation")
+        if request["state"] != "FETCHING":
+            return describe_wake(key, body, request)
+        if int(rookies.now().timestamp()) - request["stamp"] >= FETCH_LEASE:
             return receipt(db, key, body, "INTERRUPTED")
         if not target["enabled"] or target["generation"] != refresh.generation:
             return receipt(db, key, body, "SUPERSEDED")

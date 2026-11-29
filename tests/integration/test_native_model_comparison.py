@@ -54,7 +54,7 @@ def test_reads_two_separately_reserved_patches_and_keeps_abstention(pair, monkey
 @pytest.mark.parametrize("change,expected", [
     ("same", "same model twice"), ("limits", "Different connector"), ("context", "Different connector"),
     ("legacy", "digest is absent"), ("integrity", "digest is absent"), ("served", "identity or response"),
-    ("timeout", "No accepted typed"), ("confounded", "conditions or outcome"), ("owner", "same owner"),
+    ("timeout", "No accepted typed"), ("failed_http", "No accepted typed"), ("confounded", "conditions or outcome"), ("owner", "same owner"),
 ])
 def test_refuses_unqualified_or_confounded_pairs(pair, change, expected):
     with closing(pair.connect()) as db, db:
@@ -71,6 +71,8 @@ def test_refuses_unqualified_or_confounded_pairs(pair, change, expected):
             del call["served_model"]
         elif change == "timeout":
             call["outcome"] = "timeout"
+        elif change == "failed_http":
+            call["http_status"] = 503
         elif change == "confounded":
             proof["verdict"] = "CONDITIONAL_REPAIR"
         elif change == "owner":
@@ -98,3 +100,56 @@ def test_missing_or_fixture_mode_is_preserved_as_excluded(pair, tmp_path):
     result = subprocess.run([sys.executable, "-m", "app.verifier.model_comparison", "--db", str(path),
                              "--small-request", "small", "--large-request", "large"], capture_output=True)
     assert result.returncode == 2 and not path.exists()
+
+
+@pytest.mark.parametrize("damage", ["invalid_json", "null_connector", "partial_arm", "missing_verified_arm",
+                                    "empty_decision", "malformed_worker", "unfinished_reservation"])
+def test_partial_receipt_excludes_only_its_slot(pair, damage):
+    with closing(pair.connect()) as db, db:
+        proof = json.loads(db.execute("SELECT receipt FROM fixture_experiments WHERE request_id='large'").fetchone()[0])
+        if damage == "null_connector":
+            proof["connector"] = None
+        elif damage == "partial_arm":
+            del proof["arms"]["B"]["arm_id"]
+        elif damage == "missing_verified_arm":
+            del proof["arms"]["B"]
+        elif damage == "empty_decision":
+            proof["connector"]["decision"] = {}
+        elif damage == "malformed_worker":
+            proof["rookie"]["worker"] = ["dayone-rookie"]
+        elif damage == "unfinished_reservation":
+            db.execute("UPDATE rookie_reservations SET ended=NULL WHERE request_key='large' AND phase='experiment'")
+        proof.pop("native_receipt_sha256")
+        proof["native_receipt_sha256"] = revision({"request_id": "large", "receipt": proof})
+        raw = "{" if damage == "invalid_json" else json.dumps(proof)
+        db.execute("UPDATE fixture_experiments SET receipt=? WHERE request_id='large'", (raw,))
+    report = model_comparison.compare(pair.path, "small", "large")
+    assert report["status"] == "EXCLUDED" and report["recorded_pairs"] == 0
+    assert report["slots"]["small"]["outcome"] == "ABSTAINED" and not report["slots"]["small"]["exclusions"]
+    assert report["slots"]["large"]["exclusions"]
+
+
+def test_pending_dispatch_keeps_owner_scope_and_other_completed_arm(pair):
+    with closing(pair.connect()) as db, db:
+        db.execute("DELETE FROM fixture_experiments WHERE request_id='large'")
+    result = model_comparison.compare(pair.path, "small", "large")
+    assert result["slots"]["large"]["outcome"] == "DISPATCH_WITHOUT_RECEIPT"
+    assert result["slots"]["small"]["outcome"] == "ABSTAINED" and result["recorded_pairs"] == 0
+    pair.create_owner("another")
+    with closing(pair.connect()) as db, db:
+        db.execute("UPDATE owner_requests SET owner='another' WHERE request_id='large'")
+    with pytest.raises(ValueError, match="same owner"):
+        model_comparison.compare(pair.path, "small", "large")
+
+
+def test_readonly_report_does_not_upgrade_pre_reservation_history(pair):
+    with closing(pair.connect()) as db, db:
+        db.execute("DROP TABLE rookie_reservations")
+        db.execute("DROP TABLE connector_dispatches")
+    report = model_comparison.compare(pair.path, "rule", "small")
+    assert report["status"] == "EXCLUDED"
+    assert report["slots"]["small"]["outcome"] == "FIXTURE_RULE"
+    assert report["slots"]["large"]["outcome"] == "ABSTAINED"
+    assert "Native reservation does not match the receipt" in report["slots"]["large"]["exclusions"]
+    with closing(pair.connect()) as db:
+        assert not db.execute("SELECT 1 FROM sqlite_schema WHERE name='rookie_reservations'").fetchone()

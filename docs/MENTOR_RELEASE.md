@@ -36,4 +36,8 @@ exec .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 From another shell on Mentor, `curl --fail --silent http://127.0.0.1:8000/health` returns `{"status":"ok"}`. Keep release files and the verification stamp writable only by the trusted operator. Repair packets in an extracted bundle verify that stamp and the deployed file digests before reporting the release commit. The SQLite state directory survives replacement of the release directory.
 
-The local extraction check starts an isolated service from the archive in a fresh locked environment, checks health, OpenAPI, the home page and stylesheet, signs in an isolated test owner, opens the private partner board, and stops the service. [Release tests](../tests/integration/test_mentor_bundle.py)
+## Restart qualification
+
+Run `uv run --locked pytest -q tests/integration/test_mentor_bundle.py` from the checkout. The test installs the archive in two fresh production-only environments using the local dependency cache. It checks health, OpenAPI, the stylesheet, owner sign-in and the private partner board on loopback.
+
+The first Mentor approves and queues the shipped calculator guide. The test kills that service immediately after it acknowledges the request. A Mentor in the second installation reopens the same SQLite state, accepts the original owner session, recovers the frozen plan and reuses the request ID on duplicate submission. It executes the fixture once and records the expected answer of 42. A third service process returns the same ordered receipt on retry and can create a new request from the saved approval. The database stays outside both release directories throughout. [Release tests](../tests/integration/test_mentor_bundle.py)

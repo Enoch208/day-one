@@ -1,4 +1,6 @@
 import asyncio
+import subprocess
+import sys
 import uuid
 from contextlib import closing
 from datetime import datetime, timedelta
@@ -239,3 +241,140 @@ async def test_hourly_owner_network_budget_and_per_watch_nonce_budget(enrolled, 
     now[0] += timedelta(hours=1, seconds=1)
     assert (await wake(store, second, now[0]))["state"] == "UNCHANGED"
     assert calls == [SOURCE, other.url]
+
+
+@pytest.mark.anyio
+async def test_controller_exit_and_concurrent_signed_recovery_create_one_review(enrolled, monkeypatch):
+    store, key, now, _, _ = enrolled
+    child = """
+import asyncio, os, sys
+from datetime import datetime
+import httpx
+from app import url_watch, watch
+from app.docs_ingestion import fetch
+from app.main import app
+from app.orchestrator import rookies
+os.environ['DAY_ONE_DB'] = sys.argv[1]
+key, stamp = sys.argv[2], datetime.fromisoformat(sys.argv[3])
+rookies.now = lambda: stamp
+async def stop_controller(url, redirects):
+    os._exit(43)
+fetch.fetch = stop_controller
+wake = url_watch.SourceWake(kind='source_change', event_id='original', timestamp=int(stamp.timestamp()))
+async def check():
+    async with app.router.lifespan_context(app), httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url='https://dayone.test'
+    ) as client:
+        response = await client.post('/api/url-watch/' + key + '/wake', json=wake.model_dump(),
+                                     headers={'X-Day-One-Signature': watch.signature_for(key, wake, 'url-watch')})
+        response.raise_for_status()
+asyncio.run(check())
+"""
+    result = subprocess.run([sys.executable, "-c", child, str(store.path), key, now[0].isoformat()], timeout=10)
+    assert result.returncode == 43
+    restarted = OwnerStore(store.path)
+    entered, release = asyncio.Event(), asyncio.Event()
+    calls = []
+
+    async def download(url, redirects):
+        calls.append((url, redirects))
+        entered.set()
+        await release.wait()
+        return fetch.Snapshot((url,), "text/markdown", CHANGED)
+
+    monkeypatch.setattr(fetch, "fetch", download)
+    now[0] += timedelta(seconds=url_watch.FETCH_LEASE - 1)
+    assert url_watch.status(restarted, "builder", key)["wakes"][0]["state"] == "FETCHING"
+    assert (await wake(restarted, key, now[0]))["state"] == "COALESCED"
+    now[0] += timedelta(seconds=1)
+    before = url_watch.status(restarted, "builder", key)
+    assert next(w for w in before["wakes"] if w["event_id"] == "original")["state"] == "INTERRUPTED"
+    with pytest.raises(watch.WatchConflict, match="consumed"):
+        await url_watch.wake(restarted, key, *signed(key, now[0], "original"))
+    monkeypatch.setenv("DAY_ONE_DB", str(store.path))
+    async with app.router.lifespan_context(app), httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url=ORIGIN,
+    ) as client:
+        async def signed_post():
+            body, signature = signed(key, now[0])
+            response = await client.post(f"/api/url-watch/{key}/wake", json=body.model_dump(),
+                                         headers={"X-Day-One-Signature": signature})
+            assert response.status_code == 200
+            return response.json()
+
+        checks = [asyncio.create_task(signed_post()) for _ in range(4)]
+        try:
+            await asyncio.wait_for(entered.wait(), 5)
+            assert calls == [(SOURCE, REDIRECTS)]
+        finally:
+            release.set()
+        outcomes = await asyncio.gather(*checks)
+    assert all(r["state"] in {"COALESCED", "AWAITING_APPROVAL"} for r in outcomes)
+    assert calls == [(SOURCE, REDIRECTS)]
+    after = url_watch.status(OwnerStore(store.path), "builder", key)
+    recovery, = [w for w in after["wakes"] if w["retry_of"]]
+    assert recovery["retry_of"] == "original" and recovery["state"] == "AWAITING_APPROVAL"
+    assert len(after["alerts"]) == 1 and after["alerts"][0]["review_id"] == recovery["review_id"]
+    with closing(store.connect()) as db:
+        assert db.execute("SELECT sum(attempted) FROM url_watch_wakes").fetchone()[0] == 2
+        assert db.execute("SELECT count(*) FROM url_reviews").fetchone()[0] == 2
+        assert db.execute("SELECT count(*) FROM requests").fetchone()[0] == 0
+
+
+@pytest.mark.anyio
+async def test_late_fetch_and_repeated_finalization_preserve_committed_receipt(enrolled, monkeypatch):
+    store, key, now, _, _ = enrolled
+    entered, release = asyncio.Event(), asyncio.Event()
+    calls = 0
+
+    async def download(url, redirects):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            entered.set()
+            await release.wait()
+            return fetch.Snapshot((url,), "text/plain", b"obsolete response")
+        return fetch.Snapshot((url,), "text/markdown", CHANGED)
+
+    monkeypatch.setattr(fetch, "fetch", download)
+    old = asyncio.create_task(wake(store, key, now[0]))
+    try:
+        await asyncio.wait_for(entered.wait(), 5)
+        restarted = OwnerStore(store.path)
+        now[0] += timedelta(seconds=url_watch.FETCH_LEASE)
+        with closing(store.connect()) as db:
+            refresh = url_watch.current(db, url_watch.owned(db, "builder", key))
+        body, signature = signed(key, now[0])
+        winning = await url_watch.wake(restarted, key, body, signature)
+        assert winning["state"] == "AWAITING_APPROVAL"
+        again = url_watch.finish(restarted, key, body, refresh, None, None, False)
+        assert again == winning
+    finally:
+        release.set()
+    assert (await old)["state"] == "INTERRUPTED"
+    output = url_watch.status(store, "builder", key)
+    assert len(output["alerts"]) == 1
+    assert url_watch.status(store, "builder", key, review_only=True)["plan"]["source_sha256"] == winning["source_sha256"]
+    with closing(store.connect()) as db:
+        assert db.execute("SELECT count(*) FROM url_reviews WHERE source=?", (b"obsolete response",)).fetchone()[0] == 0
+
+
+@pytest.mark.anyio
+async def test_interrupted_retry_waits_for_regular_slot_and_honors_network_quota(enrolled, monkeypatch):
+    store, key, now, _, _ = enrolled
+    async def download(url, redirects):
+        return fetch.Snapshot((url,), "text/markdown", ORIGINAL)
+
+    monkeypatch.setattr(fetch, "fetch", download)
+    assert isinstance(url_watch.reserve(store, key, *signed(key, now[0])), url_watch.Refresh)
+    now[0] += timedelta(seconds=url_watch.FETCH_LEASE)
+    with monkeypatch.context() as limits:
+        limits.setattr(url_watch, "DAILY_FETCHES", 1)
+        assert (await wake(store, key, now[0]))["state"] == "DEFERRED"
+    assert isinstance(url_watch.reserve(store, key, *signed(key, now[0])), url_watch.Refresh)
+    now[0] += timedelta(seconds=url_watch.FETCH_LEASE)
+    assert (await wake(OwnerStore(store.path), key, now[0]))["state"] == "DEFERRED"
+    now[0] += timedelta(seconds=url_watch.MIN_FETCH_INTERVAL - url_watch.FETCH_LEASE)
+    assert (await wake(store, key, now[0]))["state"] == "UNCHANGED"
+    wakes = url_watch.status(store, "builder", key)["wakes"]
+    assert len([r for r in wakes if r["retry_of"]]) == 1

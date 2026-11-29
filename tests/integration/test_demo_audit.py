@@ -132,3 +132,75 @@ def test_studio_requires_intact_modern_packet_and_preserves_historic_repairs(tmp
             studio.prepare(store, key)
         with closing(store.connect()) as db:
             assert db.execute("SELECT count(*) FROM studio_builds").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("state,expected", [
+    ("BUILDING", "studio_build_unfinished"), ("INTERRUPTED", "studio_build_interrupted"), ("FAILED", "studio_build_failed"),
+])
+def test_audit_distinguishes_unfinished_studio_from_no_handoff(tmp_path, state, expected):
+    store, key, _ = measured_request(tmp_path)
+    with closing(store.connect()) as db, db:
+        db.execute("INSERT INTO studio_builds(generation,request_id,state) VALUES (1,?,?)", (key, state))
+    before = tables(store.path)
+    result = audit.audit(store.path, key)
+    assert result["candidate"] == "INCOMPLETE" and result["reason"] == expected
+    assert result["checks"]["fresh_arms"]["B"] == "PASS" and tables(store.path) == before
+
+
+def test_audit_distinguishes_missing_native_result_from_no_experiment(tmp_path):
+    store, key, _ = measured_request(tmp_path)
+    with closing(store.connect()) as db, db:
+        db.execute("DELETE FROM fixture_experiments WHERE request_id=?", (key,))
+        db.execute("INSERT INTO connector_dispatches VALUES (?, CURRENT_TIMESTAMP)", (key,))
+    assert audit.audit(store.path, key)["reason"] == "connector_dispatch_without_receipt"
+
+
+def test_audit_requires_completed_baseline_attempt_with_its_own_fence(tmp_path):
+    store, key, _ = measured_request(tmp_path)
+    ready = studio.prepare(store, key)
+    studio.transition(store, key, ready["generation"], "OWNED")
+    with closing(store.connect()) as db, db:
+        db.execute("UPDATE rookie_reservations SET state='INTERRUPTED' WHERE request_key=? AND phase='baseline'", (key,))
+    result = audit.audit(store.path, key)
+    assert result["candidate"] == "INCOMPLETE" and result["reason"] == "baseline_reservation_unproven"
+
+
+def test_audit_keeps_replayed_packet_checks_on_pre_build_journal(tmp_path):
+    store, key, _ = measured_request(tmp_path)
+    with closing(store.connect()) as db, db:
+        db.execute("DROP TABLE studio_builds")
+    result = audit.audit(store.path, key)
+    assert result["candidate"] == "INCOMPLETE" and result["reason"] == "studio_build_evidence_unavailable"
+    assert result["checks"]["fresh_arms"]["B"] == "PASS"
+    with closing(store.connect()) as db:
+        assert not db.execute("SELECT 1 FROM sqlite_schema WHERE name='studio_builds'").fetchone()
+
+
+@pytest.mark.parametrize("gap", ["dispatch", "native_digest"])
+def test_native_origin_requires_a_recorded_dispatch_and_intact_receipt(tmp_path, monkeypatch, gap):
+    import httpx
+
+    store, key, _ = measured_request(tmp_path)
+    with closing(store.connect()) as db, db:
+        db.execute("DELETE FROM fixture_experiments WHERE request_id=?", (key,))
+    monkeypatch.setenv("DAY_ONE_OLLAMA_CONNECTION_ID", "test-connection")
+    monkeypatch.setenv("DAY_ONE_OLLAMA_MODEL", "test-model")
+
+    def reply(transport, request):
+        decision = {"action": "insert_before", "anchor": "calculate", "step": "install-sdk"}
+        return httpx.Response(200, json={"model": "test-snapshot", "choices": [
+            {"finish_reason": "stop", "message": {"content": json.dumps(decision)}}]})
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", reply)
+    proof = experiment.run_experiment(store, key, "fly-ollama")
+    assert proof["verdict"] == "VERIFIED_REPAIR"
+    assert audit.audit(store.path, key)["recorded_repair_source"] == "fly-ollama"
+    with closing(store.connect()) as db, db:
+        if gap == "dispatch":
+            db.execute("DELETE FROM connector_dispatches WHERE request_id=?", (key,))
+        else:
+            del proof["native_receipt_sha256"]
+            db.execute("UPDATE fixture_experiments SET receipt=? WHERE request_id=?", (fixture.encode(proof), key))
+    result = audit.audit(store.path, key)
+    reason = "native_dispatch_unproven" if gap == "dispatch" else "native_receipt_checksum_mismatch"
+    assert result["candidate"] == "INCOMPLETE" and result["reason"] == reason

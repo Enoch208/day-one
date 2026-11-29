@@ -3,12 +3,14 @@ import io
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
 import tarfile
 import time
 import tomllib
+from contextlib import contextmanager
 from pathlib import Path
 
 import httpx
@@ -83,59 +85,108 @@ def test_release_only_reads_allowlisted_regular_commit_blobs(tmp_path):
         mentor_bundle.archive(repo)
 
 
-def test_extracted_release_boots_in_its_own_locked_environment(tmp_path):
-    receipt = mentor_bundle.save(ROOT, tmp_path / "mentor.tar")
-    release = tmp_path / "release"
-    with tarfile.open(receipt["path"]) as bundle:
+def install_release(archive, release, env):
+    with tarfile.open(archive) as bundle:
         bundle.extractall(release, filter="data")
-    env = {k: os.environ[k] for k in ["PATH", "HOME", "UV_CACHE_DIR", "XDG_CACHE_HOME", "TMPDIR"] if k in os.environ}
     sync = subprocess.run(["uv", "sync", "--locked", "--offline", "--no-dev", "--python", sys.executable],
                           cwd=release, env=env, capture_output=True, text=True, timeout=60)
     assert sync.returncode == 0, sync.stderr
     python = release / ".venv" / "bin" / "python"
     check_code = "import app.main, importlib.util\nprint(app.main.__file__)\nassert importlib.util.find_spec('pytest') is None"
-    check = subprocess.run([python, "-c", check_code],
-                           cwd=release, env=env, check=True, text=True, capture_output=True, timeout=10)
+    check = subprocess.run([python, "-c", check_code], cwd=release, env=env, check=True,
+                           text=True, capture_output=True, timeout=10)
     assert Path(check.stdout.strip()).resolve() == release / "app/main.py"
+    return python
+
+
+@contextmanager
+def serve_release(python, release, env, port):
+    with subprocess.Popen([python, "-m", "uvicorn", "app.main:app", "--fd", str(port.fileno())],
+                          cwd=release, env=env, pass_fds=(port.fileno(),),
+                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True) as service:
+        try:
+            origin = env["DAY_ONE_ORIGIN"]
+            with httpx.Client(base_url=origin, trust_env=False, timeout=5, headers={"Origin": origin}) as client:
+                deadline = time.monotonic() + 10
+                while time.monotonic() < deadline:
+                    if service.poll() is not None:
+                        pytest.fail(service.stderr.read())
+                    try:
+                        assert client.get("/health", timeout=.5).json() == {"status": "ok"}
+                        break
+                    except httpx.TransportError:
+                        time.sleep(.05)
+                else:
+                    pytest.fail("Extracted Mentor did not become healthy")
+                yield client, service
+        finally:
+            if service.poll() is None:
+                service.terminate()
+                service.wait(timeout=5)
+
+
+def test_extracted_release_preserves_approval_request_and_receipt_across_restart(tmp_path):
+    receipt = mentor_bundle.save(ROOT, tmp_path / "mentor.tar")
+    env = {k: os.environ[k] for k in ["PATH", "HOME", "UV_CACHE_DIR", "XDG_CACHE_HOME", "TMPDIR"] if k in os.environ}
+    release = tmp_path / "release"
+    replacement = tmp_path / "replacement"
+    python = install_release(receipt["path"], release, env)
+    replacement_python = install_release(receipt["path"], replacement, env)
+    state = tmp_path / "state" / "mentor.db"
     with socket.socket() as port:
         port.bind(("127.0.0.1", 0))
         port.listen()
-        origin = f"http://127.0.0.1:{port.getsockname()[1]}"
-        env.update(DAY_ONE_DB=str(tmp_path / "state" / "mentor.db"), DAY_ONE_ORIGIN=origin)
-        with subprocess.Popen([python, "-m", "uvicorn", "app.main:app", "--fd", str(port.fileno())],
-                              cwd=release, env=env, pass_fds=(port.fileno(),),
-                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True) as service:
-            try:
-                with httpx.Client(base_url=origin, trust_env=False, timeout=2, headers={"Origin": origin}) as client:
-                    deadline = time.monotonic() + 10
-                    while time.monotonic() < deadline:
-                        if service.poll() is not None:
-                            pytest.fail(service.stderr.read())
-                        try:
-                            assert client.get("/health", timeout=.5).json() == {"status": "ok"}
-                            break
-                        except httpx.TransportError:
-                            time.sleep(.05)
-                    else:
-                        pytest.fail("Extracted Mentor did not become healthy")
-                    assert "Day One" in client.get("/").raise_for_status().text
-                    assert client.get("/static/site.css").status_code == 200
-                    schema = client.get("/openapi.json").raise_for_status().json()
-                    assert "/api/session" in schema["paths"]
-                    if (release / "app/api/url_watch.py").is_file():
-                        assert "post" in schema["paths"]["/api/url-watch"]
-                        assert "post" in schema["paths"]["/api/url-watch/{watch_id}/wake"]
-                    assert "Owner sign-in" in client.get("/app").raise_for_status().text
-                    owner = subprocess.run([python, "-m", "app.auth", "release-check"], cwd=release, env=env,
-                                           check=True, text=True, capture_output=True, timeout=10)
-                    login = client.post("/api/session", headers={"Authorization": "Bearer " + owner.stdout.strip()})
-                    assert login.status_code == 204
-                    client.headers["Cookie"] = login.headers["set-cookie"].split(";", 1)[0]
-                    assert "Preparation queue" in client.get("/app").raise_for_status().text
-                    assert "Pinecone" in client.get("/app/targets").raise_for_status().text
-            finally:
-                service.terminate()
-                service.wait(timeout=5)
+        env.update(DAY_ONE_DB=str(state), DAY_ONE_ORIGIN=f"http://127.0.0.1:{port.getsockname()[1]}")
+        with serve_release(python, release, env, port) as (client, service):
+            assert "Day One" in client.get("/").raise_for_status().text
+            assert client.get("/static/site.css").status_code == 200
+            schema = client.get("/openapi.json").raise_for_status().json()
+            assert "/api/session" in schema["paths"]
+            if (release / "app/api/url_watch.py").is_file():
+                assert "post" in schema["paths"]["/api/url-watch"]
+                assert "post" in schema["paths"]["/api/url-watch/{watch_id}/wake"]
+            assert "Owner sign-in" in client.get("/app").raise_for_status().text
+            owner = subprocess.run([python, "-m", "app.auth", "release-check"], cwd=release, env=env,
+                                   check=True, text=True, capture_output=True, timeout=10)
+            login = client.post("/api/session", headers={"Authorization": "Bearer " + owner.stdout.strip()})
+            assert login.status_code == 204
+            cookie = login.headers["set-cookie"].split(";", 1)[0]
+            client.headers["Cookie"] = cookie
+            assert "Preparation queue" in client.get("/app").raise_for_status().text
+            assert "Pinecone" in client.get("/app/targets").raise_for_status().text
+            preview = client.post("/api/preflight", json={"guide": "complete"}).raise_for_status().json()
+            approval = {"guide": "complete", "revision": preview["revision"]}
+            assert client.post("/api/approvals", json=approval).raise_for_status().json() == {"revision": preview["revision"]}
+            submission = {"revision": preview["revision"], "idempotency_key": "restart-proof"}
+            key = client.post("/api/requests", json=submission).raise_for_status().json()["request_id"]
+            route = f"/api/requests/{key}"
+            queued = client.get(route).raise_for_status().json()
+            assert queued["state"] == "QUEUED" and queued["attempt"] == 0
+            assert queued["plan"] == preview["plan"] and [e["kind"] for e in queued["events"]] == ["approved"]
+            service.kill()
+            assert service.wait(timeout=5) == -signal.SIGKILL
+
+        assert state.is_file()
+        with serve_release(replacement_python, replacement, env, port) as (client, _):
+            assert client.get(route).status_code == 401
+            client.headers["Cookie"] = cookie
+            assert client.get(route).raise_for_status().json() == queued
+            assert client.post("/api/requests", json=submission).raise_for_status().json() == {"request_id": key}
+            finished = client.post(route + "/run").raise_for_status().json()
+            assert finished["state"] == "PASSED" and finished["attempt"] == 1
+            assert finished["revision"] == preview["revision"]
+            events = finished["events"]
+            assert [e["kind"] for e in events] == ["approved", "started", "step", "step", "finished"]
+            assert events[-2]["payload"]["stdout"] == "42\n"
+            assert events[-1]["payload"]["matched"] is True
+
+        with serve_release(replacement_python, replacement, env, port) as (client, _):
+            client.headers["Cookie"] = cookie
+            assert client.get(route).raise_for_status().json() == finished
+            assert client.post(route + "/run").raise_for_status().json() == finished
+            later = client.post("/api/requests", json={**submission, "idempotency_key": "reuse-approval"})
+            assert later.status_code == 202 and later.json()["request_id"] != key
+    assert not (release / "private").exists() and not (replacement / "private").exists()
 
 
 def test_packet_provenance_uses_verified_release_instead_of_enclosing_repo(tmp_path, monkeypatch):

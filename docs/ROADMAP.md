@@ -1,6 +1,6 @@
 # Day One build plan
 
-The owner dashboard drives the approved local request, independent repair check, Studio handoff and publication review. Its visual design is still open for owner quality review. Fly qualification runs alongside local work once the organization and spend ceiling are confirmed. Ticket IDs below refer to [Appendix A.1](PRD_TRD.md#a1-suggested-implementation-tickets-in-dependency-order).
+The owner dashboard drives the approved local request, independent repair check, Studio handoff and publication review. Its visual design is still open for owner quality review. Live qualification needs a Sprites organization token and an owner-approved spend ceiling. Ticket IDs below refer to [Appendix A.1](PRD_TRD.md#a1-suggested-implementation-tickets-in-dependency-order).
 
 ## Progress map
 
@@ -11,7 +11,7 @@ The owner dashboard drives the approved local request, independent repair check,
 | T05 · Frozen plan and independent result check | 1/1 | The owned calculator fixture freezes the guide and expected result, passes on 42 and rejects 21 even with exit code zero. The scope is local. |
 | T03 · URL preflight and owner approval | 1/1 | Six official quickstarts retrieved and hashed. Tests cover public destination checks, redirect limits, immutable approval, narrowing of hosts/effects, expiring credential scope, stale revisions and owner isolation. [Evidence and API guide](URL_PREFLIGHT.md) |
 | T02 · Durable owner requests and Rookie scheduling | 1/1 | On one local controller, competing processes claim each request once. A reserved Rookie holds the complete experiment across a window change. Tests cover WAT cutoffs, stale generations, bounded crash recovery, owner isolation, Studio ownership and gated second-worker registration. [Queue and restart tests](../tests/integration/test_rookie_queue.py) |
-| T01, T04 · Fly platform and runner | 0/2 | The local runner limits time and output, clears process groups, checks fresh workspaces and records the profile. The personal Sprites CLI has no authenticated organization. Actual Sprite reset, isolation, recovery and connector qualification await access. |
+| T01, T04 · Fly platform and runner | 0/2 | Two clean local Mentor installs recovered the same approved request across a forced exit and returned one execution receipt after a second restart. Fly sign-in succeeded, but exhausted trial credit blocked organization token issuance. Live Sprite reset, isolation, recovery and connector checks are pending. [Restart qualification](MENTOR_RELEASE.md#restart-qualification) |
 | T07 · Reproducible repair packet | 1/1 | A and A′ reproduced the missing SDK, X and B passed, and a separate process replayed the patch from its checksum-bound private packet. [Packet tests](../tests/integration/test_repair_packet.py) |
 | T09 · Owner dashboard and reviewed replay | 1/1 | Browser-tested sign-in, plan approval, baseline execution, repair, Studio claim, publication preview, approval and revocation on a disposable local server. Separate tests verify isolation across owners, cancellation and a public projection that excludes private evidence. [Workspace tests](../tests/integration/test_workspace.py) and [publication tests](../tests/integration/test_publications.py) |
 | T06, T08 · Native repair and Studio handoff | 0/2 | Native Ollama and typed Jev responses have transport tests. The owned fixture shows independent local Studio smoke, claim, crash recovery, trace-derived setup counts and a portable starter. Live model responses and the dedicated Studio Sprite are pending. |
@@ -19,6 +19,8 @@ The owner dashboard drives the approved local request, independent repair check,
 | T12–T14 · Comparisons, evaluation and submission | 0/3 | The development suite regenerated one clean pass, one independently replayed repair and two local Studio smoke passes. A read-only audit verified the claimed Studio and exported starter. Local model-receipt comparison, dated cards and badges are available. Live model/profile comparisons, held-out evaluation, provider evidence and submission remain open. |
 
 Evidence for T05 is in the [fixture integration tests](../tests/integration/test_fixture_requests.py) and the [passing CI run](https://github.com/Enoch208/day-one/actions/runs/46198275437). Update the count when an acceptance check passes.
+
+In the latest local checks, four simultaneous signed wakes after a controller crash produced one recovery fetch and one review alert. The audit now rejects interrupted baseline reservations, and model comparison excludes verified-repair claims that lack a final independent run. These checks strengthen T10 and T12. Their live acceptance checks remain open. [Watch recovery](URL_WATCH.md) · [Demo audit](DEMO_AUDIT.md) · [Model comparisons](MODEL_RECEIPTS.md)
 
 | Order | Work | Acceptance |
 | --- | --- | --- |
@@ -51,4 +53,4 @@ For the competition demo, prefer a verified third-party repair. The fallback fro
 
 ## Owner input
 
-Local logic development can proceed with the v3.1 specification. The CLI check targeted the organization slug `personal`. On 29 November it reported no configured organization and no signed-in Fly account. The associated email, available quota and spend ceiling remain unverified. Sign in to the intended organization and confirm the maximum total USD spend before live qualification. The Free plan automatically moves to Pay As You Go when the monthly allowance is exhausted. See the [Fly Free plan billing rules](https://docs.fly.io/about/free-plan#when-the-5-runs-out). A preferred demo SDK is optional. The default candidate should support a credential-free first operation with a deterministic check.
+On 29 November the owner signed in to Fly and the Sprites CLI reached organization selection. Fly reported that the selected organization had used its trial credit and required a payment method to issue a Sprites token. The CLI subsequently listed zero authenticated organizations. To run live qualification, the owner must enable billing for the chosen organization and authorize a maximum total USD spend. No Sprite was provisioned during this check.
