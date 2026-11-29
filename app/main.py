@@ -56,6 +56,7 @@ app.include_router(proof.router)
 app.include_router(run_control.router)
 app.include_router(guest.router)
 app.include_router(visitor.router)
+app.include_router(visitor.watch_router)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 templates = Jinja2Templates(directory=ROOT / "templates")
 

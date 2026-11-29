@@ -10,6 +10,8 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.owner import DB, trusted_origin
+from app import visitor_catalog, watch
+from app.api.watch import watch_errors
 from app.docs_ingestion.fetch import ReviewError, fetch
 from app.visitor_plan import allowed_url, inspect, parse_block, suggested_blocks
 from app.visitor_queue import sha
@@ -56,9 +58,9 @@ def peer(request):
 
 
 @router.get("")
-def page(request: Request):
+def page(request: Request, db: DB):
     service(request)
-    response=views.TemplateResponse(request,"visitor.html",{},headers=HEADERS)
+    response=views.TemplateResponse(request,"visitor.html",{"examples":visitor_catalog.entries(db)},headers=HEADERS)
     if not re.fullmatch(r"[A-Za-z0-9_-]{43}",request.cookies.get(COOKIE,"")):
         response.set_cookie(COOKIE,secrets.token_urlsafe(32),secure=True,httponly=True,samesite="strict")
     return response
@@ -112,3 +114,12 @@ def download(token:str,request:Request,visitor:Visitor):
     if archive is None:
         raise HTTPException(404,"Starter unavailable or expired")
     return Response(archive,media_type="application/zip",headers={"Content-Disposition":'attachment; filename="quickstart.zip"'})
+
+watch_router=APIRouter(include_in_schema=False)
+
+
+@watch_router.post("/api/visitor-watch/catalog/wake")
+async def check_catalog(body:watch.Wake,request:Request,db:DB):
+    service(request)
+    with watch_errors():
+        return await visitor_catalog.nightly(db,body,request.headers.get("X-Day-One-Signature",""))

@@ -219,3 +219,33 @@ def test_project_setup_uses_official_metadata_and_extra_is_one_repair(monkeypatc
     amended=plan.patch(ex,{"action":"install","package":"gymnasium[box2d]"})
     assert amended.packages==("gymnasium","gymnasium[box2d]")
     assert amended.steps==ex.steps
+
+
+def test_signed_catalog_check_does_not_run_or_persist_visitor_inputs(tmp_path,monkeypatch):
+    import asyncio
+    from app import visitor_catalog, watch
+    store=OwnerStore(tmp_path/"state.db")
+    snap=Snapshot(("https://docs.python.org/q",),"text/html",b"<pre>&gt;&gt;&gt; 1 + 1\n2</pre>")
+    _,digest=plan.inspect(snap)
+    catalog=tmp_path/"examples.json"
+    catalog.write_text(json.dumps([{"key":"example","source":snap.urls[0],"snapshot":digest}]))
+    monkeypatch.setattr(visitor_catalog,"CATALOG",catalog)
+    monkeypatch.setenv("DAY_ONE_WATCH_SECRET","x"*32)
+    calls=[]
+    async def read(url,hosts):
+        calls.append(url)
+        return snap
+    monkeypatch.setattr(visitor_catalog.fetch,"fetch",read)
+    wake=watch.Wake(kind="nightly",event_id="night-1",timestamp=int(time.time()))
+    signature=watch.signature_for("catalog",wake,"visitor-watch")
+    with pytest.raises(watch.InvalidSignature):
+        asyncio.run(visitor_catalog.nightly(store,wake,"wrong"))
+    assert asyncio.run(visitor_catalog.nightly(store,wake,signature))["checks"][0]["state"]=="Source unchanged"
+    assert asyncio.run(visitor_catalog.nightly(store,wake,signature))["checks"]==[]
+    assert len(calls)==1
+    assert visitor_catalog.entries(store)[0]["watch"]["at"]
+
+
+def test_typed_provider_attribution_never_changes_the_oracle():
+    from app.visitor_catalog import classify
+    assert classify({"attempts":[{"label":"PASS"}]},None,"id","mentor") is None

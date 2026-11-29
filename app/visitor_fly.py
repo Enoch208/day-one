@@ -114,7 +114,7 @@ def arm(rookie, example, until, available, update):
 
 
 @contextmanager
-def grant(rookie, connection, mentor, until):
+def grant(rookie, connection, mentor, until, endpoint="/v1/chat/completions"):
     path = "/oauth/connections/" + connection
     api = ["api", "-o", rookie.org, path, "--", "--silent", "--fail", "--max-time", "6", "-X", "PATCH",
            "-H", "Content-Type: application/json", "--data-binary", "@-"]
@@ -123,15 +123,15 @@ def grant(rookie, connection, mentor, until):
     if mentor == rookie.name or "visitor-model-" + mentor not in meta.get("labels", []):
         raise ReviewError("The scoped model controller is unavailable")
     policy = {"sprite_name_prefix": mentor, "sprite_labels": ["visitor-model-" + mentor],
-              "allowed_endpoints": ["/v1/chat/completions"]}
+              "allowed_endpoints": [endpoint]}
     def current():
         return rookie.read(path)["connection"]["access_policy"]
     if current() != {}:
-        raise ReviewError("Ollama is in use")
+        raise ReviewError("The model connection is already in use")
     try:
         call(rookie, api, until, json.dumps({"access_policy": policy}))
         if current() != policy:
-            raise ReviewError("Ollama grant was not confirmed")
+            raise ReviewError("Model grant was not confirmed")
         yield
     finally:
         # Revocation is mandatory even if the run timed out during the model call.
@@ -146,7 +146,7 @@ def clear_grant(current, policy, api):
     if current() == policy:
         fly_rookie.command(api, body='{"access_policy":{}}', timeout=10)
     if current() != {}:
-        raise ReviewError("Ollama grant cleanup needs operator attention")
+        raise ReviewError("Model grant cleanup needs operator attention")
 
 
 def wheel_candidate(name, until):

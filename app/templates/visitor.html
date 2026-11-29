@@ -9,6 +9,12 @@
   <form id="inspect" class="form panel"><label for="url">Documentation URL</label>
     <input id="url" name="url" type="url" required maxlength="2048" placeholder="https://…" autocomplete="off">
     <button class="button" type="submit">Inspect page</button>
+    {% if examples %}<details><summary>Try a previously checked page</summary>
+    {% for item in examples %}<p><button type="button" class="text-button" data-example="{{ item.source }}" data-blocks="{{ item.blocks|join(',') }}" data-snapshot="{{ item.snapshot }}">{{ item.title }}</button>
+      · {{ item.label }} · last run <time datetime="{{ item.checked_at }}">{{ item.checked_at[:16]|replace('T',' ') }} UTC</time>
+      {% if item.watch %} · {{ item.watch.state }} · source checked {{ item.watch.at[:16]|replace('T',' ') }} UTC{% endif %}
+      {% if item.jev %} · Jev assessment: {{ item.jev.category }}{% endif %}</p>{% endfor %}
+    </details>{% endif %}
   </form>
   <form id="blocks" class="form panel" hidden><h2>Choose the example</h2>
     <p>Include the documented install and import blocks your example uses. Day One runs the selected blocks in page order. Each run has 90 seconds.</p>

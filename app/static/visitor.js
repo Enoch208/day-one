@@ -1,6 +1,12 @@
 const byId = id => document.getElementById(id);
 const message = text => { byId('status').textContent = text; };
 let snapshot;
+let picked;
+document.querySelectorAll('[data-example]').forEach(button => button.onclick = () => {
+  byId('url').value = button.dataset.example;
+  picked = {url: button.dataset.example, digest: button.dataset.snapshot, blocks: button.dataset.blocks.split(',').map(Number)};
+  byId('inspect').requestSubmit();
+});
 async function request(path, body) {
   const response = await fetch('/quickstart/' + path, body === undefined ? {} : {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
@@ -32,7 +38,7 @@ byId('inspect').onsubmit = async event => {
       const check = document.createElement('input');
       check.type = 'checkbox';
       check.value = block.id;
-      check.checked = data.suggested.includes(block.id);
+      check.checked = (picked?.url === data.source && picked.digest === snapshot ? picked.blocks : data.suggested).includes(block.id);
       check.disabled = Boolean(block.reason);
       label.append(check, ' Block ' + block.id + (block.install ? ' · install' : block.expected ? ' · documented output' : ''));
       const summary = document.createElement('summary');

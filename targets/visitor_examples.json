@@ -1,0 +1,114 @@
+[
+  {
+    "key": "pyyaml",
+    "title": "PyYAML tutorial",
+    "source": "https://pyyaml.org/wiki/PyYAMLDocumentation",
+    "snapshot": "073e624f52d66cc94c984c40dc1b1cce315882f444b5216630e4c2f9082a16bb",
+    "blocks": [
+      1,
+      8,
+      9
+    ],
+    "checked_at": "2026-11-29T12:12:09.463650+00:00",
+    "label": "FIXED"
+  },
+  {
+    "key": "xgboost",
+    "title": "XGBoost classification",
+    "source": "https://xgboost.readthedocs.io/en/stable/get_started.html",
+    "snapshot": "2593b96f583bf5e75d77e9e3d1d725064fe3601321a87894996d33189e70211d",
+    "blocks": [
+      1
+    ],
+    "checked_at": "2026-11-29T12:20:05.759603+00:00",
+    "label": "ran without errors, no documented output to compare"
+  },
+  {
+    "key": "lunar",
+    "title": "Gymnasium LunarLander",
+    "source": "https://gymnasium.farama.org/environments/box2d/lunar_lander/",
+    "snapshot": "503de798680e96c5f08a708bf46f342fe553c7614926eed0edcec6141de9d930",
+    "blocks": [
+      2
+    ],
+    "checked_at": "2026-11-29T12:18:40.378610+00:00",
+    "label": "FIXED"
+  },
+  {
+    "key": "decimal",
+    "title": "Decimal arithmetic",
+    "source": "https://docs.python.org/3/library/decimal.html",
+    "snapshot": "f4b752314af46595af475cc612a1ff37ccf04e7aa34985e04685f879e86829ec",
+    "blocks": [
+      1
+    ],
+    "checked_at": "2026-11-29T12:14:18.122144+00:00",
+    "label": "PASS"
+  },
+  {
+    "key": "fractions",
+    "title": "Rational approximations",
+    "source": "https://docs.python.org/3/library/fractions.html",
+    "snapshot": "7d1677827f9f4049e0b5c4ec62a8febaa5da5bd860e8c0dcbc884faf068b3608",
+    "blocks": [
+      3
+    ],
+    "checked_at": "2026-11-29T12:13:59.589099+00:00",
+    "label": "PASS"
+  },
+  {
+    "key": "colorsys",
+    "title": "Color conversion",
+    "source": "https://docs.python.org/3/library/colorsys.html",
+    "snapshot": "5c9dd0dcd60151548372ec08aaebf58e896e2df9cd299d1070a568b71a087974",
+    "blocks": [
+      1
+    ],
+    "checked_at": "2026-11-29T12:15:02.455173+00:00",
+    "label": "PASS"
+  },
+  {
+    "key": "json",
+    "title": "JSON encoding",
+    "source": "https://docs.python.org/3/library/json.html",
+    "snapshot": "9c48ac216aeeb0a6385da1e5f16d81323e3d9b32786b162c8f299850bab17a74",
+    "blocks": [
+      1
+    ],
+    "checked_at": "2026-11-29T12:15:21.955592+00:00",
+    "label": "PASS"
+  },
+  {
+    "key": "base64",
+    "title": "Base64 encoding",
+    "source": "https://docs.python.org/3/library/base64.html",
+    "snapshot": "e74328fbf0a8b49bb1dbc26afed464b149b9f5d18a2c83682d22f1cd158f0caf",
+    "blocks": [
+      1
+    ],
+    "checked_at": "2026-11-29T12:14:43.476886+00:00",
+    "label": "PASS"
+  },
+  {
+    "key": "calendar",
+    "title": "Calendar dates",
+    "source": "https://docs.python.org/3/library/calendar.html",
+    "snapshot": "9e979984a83bce2c3223084a10927de91f4f6c07d3d636d457b30bd0806e9472",
+    "blocks": [
+      6
+    ],
+    "checked_at": "2026-11-29T12:16:00.370704+00:00",
+    "label": "PASS"
+  },
+  {
+    "key": "enum",
+    "title": "Enumerations",
+    "source": "https://docs.python.org/3/library/enum.html",
+    "snapshot": "7413fa5c07233de263ffaf7dc9580361ddd027f0d58bee6ace8df21936a7b719",
+    "blocks": [
+      43
+    ],
+    "checked_at": "2026-11-29T12:15:41.374584+00:00",
+    "label": "PASS"
+  }
+]
