@@ -39,9 +39,9 @@ A synthetic owner approved the reviewed calculator projection through the normal
 | --- | --- | --- |
 | Apify | Signed Fly Watch read a restricted Apify dataset and recorded one new review and one alert for a synthetic source change. | A signed source-only wake fetched the approved public Ollama quickstart through the built-in fetcher and matched its preflight digest. [Live Apify Watch](URL_WATCH.md#live-fly-qualification) |
 | Pinecone | The SDK wrote two synthetic records through Fly and returned the one verified source match at score 1.0. The unrelated digest and empty namespace returned zero matches. | The T12 memory run used an exact-source match against a verified repair. [T12 memory result](MODEL_RECEIPTS.md#live-two-model-comparison-on-fly) · [Live Pinecone qualification](PARTNER_BOARD.md#pinecone-sandbox-qualification) |
-| Box | An approved disposable folder and scoped access to archive a sanitized evidence file | The local archive matched every source receipt byte for byte. [Box token downscoping](https://developer.box.com/guides/authentication/tokens/downscope) |
+| Box | The SDK read approved folder metadata on Fly. Separate scoped upload and download requests matched the frozen synthetic evidence file byte for byte. | The local archive matched every source receipt byte for byte. [Live Box qualification](PARTNER_BOARD.md#box-sandbox-qualification) |
 
-T13 remains open for the Box sandbox receipt.
+T13 passed with the sealed holdout recount, dated badge and share card, and live Fly receipts for Apify, Pinecone and Box.
 
 ## Recount the sealed run
 

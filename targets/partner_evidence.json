@@ -26,9 +26,26 @@
     "box": {
       "goal_sha256": "5fe5976d2cdbd91c85889b0f86f24ac07ec59b7842928d7aa8a8e8337d62bcf2",
       "source_sha256": "ba95059c85beaa4a74ac24a1c3044724843dea41c70aca8fae218ed84e77d3c3",
-      "state": "BLOCKED",
-      "summary": "An approved sandbox folder and a folder-scoped read credential are required.",
-      "revocation": null
+      "state": "PASS",
+      "summary": "The Box Python SDK read the metadata of the approved sandbox folder, and the synthetic evidence file matched byte for byte after download.",
+      "revocation": {
+        "kind": "connector_grant",
+        "http_status": 403
+      },
+      "checks": {
+        "python_client_version": "1.17.0",
+        "folder_metadata_matched": true,
+        "upload_http_status": 201,
+        "upload_sha1_matched": true,
+        "archived_bytes": 75,
+        "readback_matched": true,
+        "archive_sha256": "43a35f1fe2edfdfbe59f06d8bd2fac89973e84ea04a739172a61dd73d6198aa7",
+        "before_grant_http_status": 403,
+        "unapproved_gateway_path_http_status": 403,
+        "upload_after_withdrawal_http_status": 403,
+        "download_after_withdrawal_http_status": 403,
+        "developer_token_after_revocation_http_status": 401
+      }
     },
     "fly": {
       "goal_sha256": "789eaa671b2257b04f748660001afecc2cdaa81149dfd6a616cb9abef878da04",

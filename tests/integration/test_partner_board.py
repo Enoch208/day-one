@@ -123,14 +123,14 @@ def test_live_qualification_is_bound_to_the_registered_goal(tmp_path, monkeypatc
     store = OwnerStore(tmp_path / "board.db")
     store.create_owner("owner")
     report = board.board(store, "owner")
-    assert report["live_qualification"] == {"measured_on": "2026-11-29", "passed": 5}
+    assert report["live_qualification"] == {"measured_on": "2026-11-29", "passed": 6}
     assert report["summary"]["executed_goals"] == 0
     evidence = {row["id"]: row["live_qualification"] for row in report["targets"]}
     assert {target for target, row in evidence.items() if row["state"] == "PASS"} == {
-        "apify", "fly", "ollama", "pinecone", "typesafe",
+        "apify", "box", "fly", "ollama", "pinecone", "typesafe",
     }
     assert evidence["fly"]["revocation"] == {"kind": "test_key", "http_status": 401}
-    for target in ("apify", "ollama", "pinecone", "typesafe"):
+    for target in ("apify", "box", "ollama", "pinecone", "typesafe"):
         assert evidence[target]["revocation"] == {"kind": "connector_grant", "http_status": 403}
     apify = evidence["apify"]["checks"]
     assert apify["item_count"] == 1 and apify["dataset_read_http_status"] == 200
@@ -140,9 +140,14 @@ def test_live_qualification_is_bound_to_the_registered_goal(tmp_path, monkeypatc
     assert (pinecone["upserted"], pinecone["exact_source_matches"], pinecone["matched_score"]) == (2, 1, 1.0)
     assert pinecone["unrelated_source_matches"] == pinecone["empty_namespace_matches"] == 0
     assert pinecone["before_grant_http_status"] == pinecone["unapproved_gateway_path_http_status"] == 403
-    assert evidence["box"]["state"] == "BLOCKED" and evidence["box"]["revocation"] is None
+    box = evidence["box"]["checks"]
+    assert box["folder_metadata_matched"] and box["readback_matched"] and box["upload_sha1_matched"]
+    assert box["upload_http_status"] == 201 and box["archived_bytes"] == 75
+    assert box["before_grant_http_status"] == box["unapproved_gateway_path_http_status"] == 403
+    assert box["upload_after_withdrawal_http_status"] == box["download_after_withdrawal_http_status"] == 403
+    assert box["developer_token_after_revocation_http_status"] == 401
 
     monkeypatch.setitem(review.SEEDS, "fly", {**review.SEEDS["fly"], "goal": "Run a different check."})
     changed = board.board(store, "owner")
-    assert changed["live_qualification"]["passed"] == 4
+    assert changed["live_qualification"]["passed"] == 5
     assert next(row for row in changed["targets"] if row["id"] == "fly")["live_qualification"] is None
