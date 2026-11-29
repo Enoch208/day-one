@@ -3,6 +3,7 @@ import ast
 import doctest
 import io
 import re
+import shlex
 import zipfile
 from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
@@ -185,7 +186,10 @@ def parse_block(block):
     text = text.strip("\n")
     install = re.fullmatch(r"(?:\$ )?(?:python(?:3)? -m )?pip(?:3)? install ([^\n]+)", text.strip())
     if install:
-        names = install[1].split()
+        try:
+            names = shlex.split(install[1])
+        except ValueError as error:
+            raise ReviewError("Invalid quoting in the documented install command") from error
         if not names or len(names) > 8 or not all(PACKAGE.fullmatch(n) for n in names):
             raise ReviewError("Only named PyPI wheel requirements are supported")
         return (), tuple(names)

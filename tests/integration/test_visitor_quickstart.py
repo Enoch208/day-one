@@ -224,6 +224,13 @@ def test_project_setup_uses_official_metadata_and_extra_is_one_repair(monkeypatc
     monkeypatch.setattr(visitor_project,"metadata",data)
     setup=visitor_project.baseline("https://gymnasium.farama.org/example",["import gymnasium as gym"])
     assert setup["packages"]==["gymnasium"] and setup["extras"]==["box2d"]
+    documented = visitor_project.baseline("https://gymnasium.farama.org/example", [
+        'pip install "gymnasium[box2d]"', "import gymnasium as gym",
+    ])
+    assert documented["packages"] == ["gymnasium[box2d]"]
+    assert documented["source"] == "Install command on the reviewed page"
+    with pytest.raises(ReviewError, match="quoting"):
+        plan.parse_block('pip install "gymnasium[box2d]')
     with pytest.raises(ReviewError):
         visitor_project.baseline("https://github.com/someone/gymnasium",["import gymnasium as gym"])
     ex=plan.select(["pip install gymnasium",">>> import gymnasium as gym\n>>> gym.__name__\n'gymnasium'"],[1,2],"e"*64)
