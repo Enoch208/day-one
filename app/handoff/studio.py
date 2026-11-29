@@ -185,15 +185,83 @@ def starter(store: RequestStore, request_id: str) -> bytes:
 
 def starter_archive(plan, receipt) -> bytes:
     plan = {**plan, "steps": receipt.get("steps", plan["steps"])}
-    files = {"day_one_calc.py": plan["sdk"], "example.py": plan["example"]}
-    hashes = {key: hashlib.sha256(value.encode()).hexdigest() for key, value in files.items()}
-    if revision(plan) != receipt["revision"] or hashes != receipt["sha256"]:
+    manifest = packet.original_manifest(plan)
+    if (manifest["revision"] != receipt["revision"] or manifest["files_sha256"] != receipt["sha256"]
+            or manifest["oracle"] != receipt["oracle"]):
         raise StudioConflict("Starter files do not match the verified receipt")
-    files["manifest.json"] = json.dumps({
-        "environment": plan["profile"], "python": plan["python"], "revision": receipt["revision"],
-        "oracle": receipt["oracle"], "sha256": hashes,
+    return pack_starter(plan, manifest)
+
+
+def verify_baseline_events(db, request_id, attempt, plan):
+    events = db.execute(
+        "SELECT kind,payload FROM events WHERE request_key=? AND attempt=? ORDER BY seq",
+        (request_id, attempt),
+    ).fetchall()
+    expected = ["started"] + ["step"] * len(plan["steps"]) + ["finished"]
+    if [event["kind"] for event in events] != expected:
+        raise StudioConflict("A completed baseline receipt is required")
+    steps = [json.loads(event["payload"]) for event in events[1:-1]]
+    if ([step["step"] for step in steps] != plan["steps"] or not check_result(plan, steps)
+            or json.loads(events[-1]["payload"]) != {"oracle": plan["oracle"], "matched": True}):
+        raise StudioConflict("The recorded baseline does not establish a passing run")
+    start = json.loads(events[0]["payload"])
+    if start.get("profile") != plan["profile"]:
+        raise StudioConflict("The baseline profile differs from the approved plan")
+    reservation = db.execute(
+        """SELECT worker,fence,state,ended FROM rookie_reservations WHERE request_key=? AND phase='baseline'
+           ORDER BY fence DESC LIMIT 1""", (request_id,),
+    ).fetchone()
+    if reservation is None:
+        if "worker" in start or "fence" in start:
+            raise StudioConflict("The recorded baseline reservation is missing")
+    elif (start.get("worker") != reservation["worker"] or start.get("fence") != reservation["fence"]
+          or reservation["state"] != "CLOSED" or not reservation["ended"]):
+        raise StudioConflict("The baseline reservation was not completed")
+
+
+def request_starter(store: RequestStore, request_id: str) -> bytes:
+    with closing(store.connect()) as db:
+        db.execute("BEGIN")
+        approved = db.execute(
+            """SELECT r.plan,r.attempt FROM requests r JOIN owner_requests o ON o.request_id=r.request_key
+               JOIN approvals a ON a.owner=o.owner AND a.revision=r.revision AND a.plan=r.plan
+               WHERE r.request_key=? AND r.guide IN ('complete','incomplete')""", (request_id,),
+        ).fetchone()
+        if approved is None:
+            raise StudioConflict("An approved calculator request is required")
+        try:
+            plan, proof = verified_plan(db, request_id)
+            if proof is None:
+                verify_baseline_events(db, request_id, approved["attempt"], plan)
+                evidence = {"source": "baseline", "attempt": approved["attempt"]}
+            else:
+                original = json.loads(approved["plan"])
+                arms = proof["arms"]
+                if ("operation" in proof["proposal"]
+                        and packet.patched_plan(original, proof["proposal"]["operation"]) != plan):
+                    raise StudioConflict("The repair operation differs from the final plan")
+                if (plan["steps"] != ["install-sdk", "calculate"] or set(arms) != {"A", "A-prime", "X", "B"}
+                        or not packet.reproduced_failure(original, arms)
+                        or packet.repaired_verdict(original, plan, arms) != "VERIFIED_REPAIR"):
+                    raise StudioConflict("The recorded repair lacks a verified final run")
+                evidence = {"source": "repair-arm-B", "arm_id": arms["B"]["arm_id"]}
+            return pack_starter(plan, packet.original_manifest(plan), evidence)
+        except StudioConflict:
+            raise
+        except (AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
+            raise StudioConflict("The saved run evidence is incomplete") from error
+
+
+def pack_starter(plan, manifest, evidence=None) -> bytes:
+    files = {"day_one_calc.py": plan["sdk"], "example.py": plan["example"]}
+    details = {
+        "environment": plan["profile"], "python": plan["python"], "revision": manifest["revision"],
+        "oracle": plan["oracle"], "sha256": manifest["files_sha256"],
         "run": ["python3", "-E", "-s", "-S", "-B", "example.py"],
-    }, indent=2) + "\n"
+    }
+    if evidence:
+        details["verification"] = evidence
+    files["manifest.json"] = json.dumps(details, indent=2) + "\n"
     output = io.BytesIO()
     with zipfile.ZipFile(output, "w") as archive:
         for name, data in sorted(files.items()):

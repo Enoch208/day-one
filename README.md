@@ -60,7 +60,8 @@ Open [the API explorer](http://127.0.0.1:8000/docs), choose **Authorize**, enter
 | Run a controlled repair experiment | POST /api/requests/{request_id}/experiment | After the baseline, send `{"allow_fixture_install":true}`. The incomplete guide runs twice from scratch, then a fixture-specific rule proposes the missing install. A fresh patched run checks the original expected answer. Each arm has its own recorded ID and timing. |
 | Prepare the local Studio | POST /api/requests/{request_id}/handoff | Independently replays a passing fixture or a verified local repair in a fresh persistent directory. Returns its generation and verification receipt. |
 | Claim the local Studio | POST /api/handoffs/{request_id}/claim | Send the returned generation to obtain the verified workspace path on the server host. |
-| Download the starter | GET /api/handoffs/{request_id}/starter | Returns the verified original fixture and a manifest containing the command, expected output, Python version and SHA-256 hashes. |
+| Download a starter from a verified run | GET /api/requests/{request_id}/starter | Packages the approved calculator files from a passing baseline or verified repair. The manifest identifies the source of verification. Available while another owner holds Studio. |
+| Download the Studio starter | GET /api/handoffs/{request_id}/starter | Returns the fixture checked in Studio and a manifest containing the command, expected output, Python version and SHA-256 hashes. |
 | Release the local Studio | POST /api/handoffs/{request_id}/release | Send the generation and `"confirm_release": true`. The next build gets a new directory. Existing owner files stay on disk. |
 | End the session | DELETE /api/session | Revokes the session immediately. |
 

@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import distribution
 from pathlib import Path
 
@@ -114,3 +115,135 @@ def test_cli_checks_exact_private_studio_before_wheel_collection_and_remote_exec
             assert len(queried) == 2 and collected
         else:
             assert len(queried) == 1 and not collected
+
+
+@pytest.fixture(scope="module")
+def guest_smoke(tmp_path_factory):
+    home = tmp_path_factory.mktemp("studio")
+    files = installed_fixture_files()
+    setup = subprocess.run([sys.executable, "-I", "-S", "-"], input=smoke.payload(files), text=True, cwd=home,
+                           env={"HOME": str(home), "PATH": os.environ["PATH"]}, capture_output=True, timeout=10, check=True)
+    return files, json.loads(setup.stdout)
+
+
+def stub_export_command(monkeypatch, destination, files, receipt, identities=("studio-id",) * 3):
+    replies = iter(identities)
+    monkeypatch.setattr(smoke, "private_studio", lambda org, name: next(replies))
+    monkeypatch.setattr(smoke, "collect", lambda wheelhouse: ("fixture-commit", files))
+
+    def guest_response(argv, **options):
+        assert argv[:2] == ["sprite", "exec"] and options["input"] == smoke.payload(files)
+        return subprocess.CompletedProcess(argv, 0, json.dumps(receipt), "")
+
+    monkeypatch.setattr(smoke.subprocess, "run", guest_response)
+    monkeypatch.setattr(sys, "argv", ["smoke", "--org", "sandbox", "--studio", "dayone-q-example-studio",
+                                     "--export-starter", str(destination)])
+
+
+def test_exported_starter_replays_offline_and_reuses_identical_destination(guest_smoke, monkeypatch, tmp_path, capsys):
+    files, receipt = guest_smoke
+    destination = tmp_path / "starter.zip"
+    file_stats = []
+    for _ in range(2):
+        with monkeypatch.context() as context:
+            stub_export_command(context, destination, files, receipt)
+            smoke.main()
+        report = json.loads(capsys.readouterr().out)
+        assert report["portable_starter"] == {
+            "source": "controller-built-from-studio-verified-files", "path": str(destination),
+            "bytes": destination.stat().st_size, "sha256": smoke.digest(destination.read_bytes()),
+        }
+        assert report["sprite_id"] == "studio-id" and report["source_commit"] == "fixture-commit"
+        file_stats.append((destination.stat().st_ino, destination.stat().st_mtime_ns))
+    assert file_stats[0] == file_stats[1]
+
+    extracted = tmp_path / "replay"
+    with zipfile.ZipFile(destination) as starter:
+        assert sorted(starter.namelist()) == sorted([*files, "run.py", "pins.json"])
+        assert {name: smoke.digest(starter.read(name)) for name in starter.namelist()} == receipt["starter_manifest"]
+        starter.extractall(extracted)
+    env = {"HOME": str(tmp_path), "PATH": os.environ["PATH"]}
+    offline = """import runpy, sys
+def block_network(event, args):
+    if event.startswith("socket."):
+        raise RuntimeError("Offline replay attempted network access")
+sys.addaudithook(block_network)
+runpy.run_path(sys.argv[1], run_name="__main__")
+"""
+    replay = subprocess.run([sys.executable, "-I", "-S", "-c", offline, str(extracted / "run.py")],
+                            cwd=tmp_path, env=env, capture_output=True, text=True, check=True, timeout=10)
+    result = json.loads(replay.stdout)
+    assert result["status"] == "PASS" and result["actual_html"] == receipt["quickstart"]["actual_html"]
+
+
+@pytest.mark.parametrize("mutation", ["run.py", "pins.json", "markdown_quickstart.py", "wheel", "pins",
+                                      "actual_html", "missing_manifest", "replaced_studio"])
+def test_failed_verification_creates_no_export(guest_smoke, mutation, monkeypatch, tmp_path, capsys):
+    files, original = guest_smoke
+    receipt = json.loads(json.dumps(original))
+    identities = ["initial"] * 3
+    if mutation == "actual_html":
+        receipt["quickstart"]["actual_html"] = "incorrect"
+    elif mutation == "missing_manifest":
+        del receipt["starter_manifest"]
+    elif mutation == "replaced_studio":
+        identities[-1] = "replacement"
+    elif mutation == "pins":
+        receipt["pins"] = {}
+    else:
+        name = next(name for name in files if name.endswith(".whl")) if mutation == "wheel" else mutation
+        receipt["starter_manifest"][name] = "altered"
+    stub_export_command(monkeypatch, tmp_path / "starter.zip", files, receipt, identities)
+    with pytest.raises(SystemExit) as stopped:
+        smoke.main()
+    assert stopped.value.code == 1 and not capsys.readouterr().out and not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("existing", ["file", "symlink"])
+def test_export_preserves_existing_destination(guest_smoke, existing, tmp_path):
+    files, _ = guest_smoke
+    destination = tmp_path / "starter.zip"
+    if existing == "symlink":
+        target = tmp_path / "other"
+        target.write_bytes(b"keep")
+        destination.symlink_to(target)
+    else:
+        destination.write_bytes(b"keep")
+    prior = set(tmp_path.iterdir())
+    with pytest.raises((OSError, ValueError)):
+        smoke.export_starter(destination, files)
+    assert destination.read_bytes() == b"keep" and set(tmp_path.iterdir()) == prior
+    assert destination.is_symlink() == (existing == "symlink")
+
+
+def test_committed_mutation_is_rejected_even_with_matching_lock(guest_smoke, monkeypatch, tmp_path):
+    files, _ = guest_smoke
+    lock = ""
+    for package, version in smoke.VERSIONS.items():
+        name = f"{package.replace('-', '_')}-{version}-py3-none-any.whl"
+        raw = files[name]
+        (tmp_path / name).write_bytes(raw)
+        lock += (f'[[package]]\nname = "{package}"\nversion = "{version}"\n'
+                 f'wheels = [{{url = "https://files.pythonhosted.org/{name}", size = {len(raw)}, '
+                 f'hash = "sha256:{smoke.digest(raw)}"}}]\n')
+    committed = {"HEAD^{commit}": b"fixture", "fixture:uv.lock": lock.encode(),
+                 "fixture:app/markdown_quickstart.py": files["markdown_quickstart.py"]}
+    monkeypatch.setattr(smoke, "git", lambda *args: committed[args[-1]])
+    monkeypatch.setattr(smoke, "QUALIFIED_STARTER_SHA256", smoke.checksums(smoke.starter_files(files)))
+    assert smoke.collect(tmp_path) == ("fixture", files)
+    committed["fixture:app/markdown_quickstart.py"] += b"\n"
+    with pytest.raises(ValueError, match="qualified Markdown release"):
+        smoke.collect(tmp_path)
+
+
+def test_concurrent_exports_cannot_replace_each_other(guest_smoke, tmp_path):
+    files, _ = guest_smoke
+    destination = tmp_path / "starter.zip"
+    other = {**files, "markdown_quickstart.py": b"alternative bytes"}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        contenders = [pool.submit(smoke.export_starter, destination, inputs) for inputs in (files, other)]
+    assert sum(task.exception() is None for task in contenders) == 1
+    winner = next(task.result() for task in contenders if task.exception() is None)
+    assert winner["sha256"] == smoke.digest(destination.read_bytes())
+    assert isinstance(next(task.exception() for task in contenders if task.exception()), ValueError)
+    assert list(tmp_path.iterdir()) == [destination]

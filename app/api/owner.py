@@ -194,10 +194,19 @@ def release_handoff(body: Release, key: OwnedRequest, db: DB):
     return studio.transition(db, key, body.generation, "RELEASED")
 
 
+def calculator_download(data: bytes):
+    return Response(data, media_type="application/zip",
+                    headers={"Content-Disposition": 'attachment; filename="day-one-calculator.zip"'})
+
+
 @router.get("/handoffs/{request_id}/starter")
 def download_starter(key: OwnedRequest, db: DB):
-    return Response(studio.starter(db, key), media_type="application/zip",
-                    headers={"Content-Disposition": 'attachment; filename="day-one-calculator.zip"'})
+    return calculator_download(studio.starter(db, key))
+
+
+@router.get("/requests/{request_id}/starter")
+def download_run_starter(key: OwnedRequest, db: DB):
+    return calculator_download(studio.request_starter(db, key))
 
 
 class ExperimentConsent(BaseModel):

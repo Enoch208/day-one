@@ -23,10 +23,21 @@ Use an exclusively held, newly created private Rookie with name `dayone-q-RUN-ro
 ```sh
 uv run --locked python scripts/rookie_checkpoint.py --org "$ORG" --run-id "$RUN" \
   --sprite "dayone-q-$RUN-rookie" --expected-id "$ROOKIE_ID" --rounds 10
-uv run --locked python scripts/studio_markdown_smoke.py --org "$ORG" --studio "$STUDIO"
+uv run --locked python scripts/studio_markdown_smoke.py --org "$ORG" --studio "$STUDIO" \
+  --export-starter ./markdown-starter.zip
 ```
 
-The Studio command loads the committed quickstart, checks both wheel digests against the lockfile and compares the guest's result with the controller’s expected HTML. The receipt gives a private directory. To repeat the operation there, run `python3 -I -S run.py`. A local copy of the complete starter directory supports the same command offline on Python 3.11 or later.
+The Studio command checks the exact organization, private URL setting and Sprite ID before transfer. It loads the committed quickstart, verifies the two wheels against the lockfile and checks all five starter files against the digests from the qualified Markdown starter. Use `--wheelhouse DIRECTORY` to supply the two locked wheels from disk. The guest runs the starter in a new private directory and hashes each file after execution. The controller compares those hashes and the returned HTML with its frozen expectations.
+
+With `--export-starter`, the controller rechecks the private Sprite ID after the smoke and builds a local ZIP from the matching controller files. The JSON receipt includes the source commit, Studio ID and directory, file hashes, archive path, size, SHA-256 and assembly source. The destination directory must already exist. Repeating the export reuses a byte-identical file and preserves any conflicting destination. Without the export option the smoke returns the Studio receipt only.
+
+To replay the exported starter offline with Python 3.11 or later, extract it into a fresh directory and run the included launcher. The same launcher runs inside the private directory named in the remote receipt.
+
+```sh
+mkdir markdown-starter-replay
+python3 -m zipfile -e ./markdown-starter.zip ./markdown-starter-replay
+python3 -I -S ./markdown-starter-replay/run.py
+```
 
 ## Open gates
 

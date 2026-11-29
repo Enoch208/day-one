@@ -56,6 +56,168 @@ async def approve(http, guide):
     return body["revision"]
 
 
+async def run_approved_calculator(http, guide):
+    revision = await approve(http, guide)
+    submitted = await http.post("/api/requests", json={"revision": revision, "idempotency_key": guide})
+    assert submitted.status_code == 202
+    path = "/api/requests/" + submitted.json()["request_id"]
+    assert (await http.get(path + "/starter")).status_code == 409
+    run = await http.post(path + "/run")
+    assert run.status_code == 200
+    assert run.json()["state"] == {"complete": "PASSED", "incomplete": "FAILED"}[guide]
+    return path, run.json()
+
+
+def saved_state(service):
+    with closing(service.connect()) as db:
+        return list(db.iterdump())
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("guide", ["complete", "incomplete"])
+async def test_request_starter_while_another_owner_holds_studio(service, tmp_path, guide):
+    async with client() as holder, client() as owner, client() as anonymous:
+        await login(holder, service, "studio-owner")
+        await login(owner, service, "request-owner")
+        held_path, held_run = await run_approved_calculator(holder, "complete")
+        ready = (await holder.post(held_path + "/handoff")).json()
+        claim_path = f"/api/handoffs/{held_run['request_key']}/claim"
+        generation = {"generation": ready["generation"]}
+        held = (await holder.post(claim_path, json=generation)).json()
+        assert held["state"] == "OWNED"
+        directory = Path(held["workspace"])
+        (directory / "notes.txt").write_text("private notes")
+        (directory / "example.py").write_text("unfinished owner changes")
+        held_files = {p.name: p.read_bytes() for p in directory.iterdir()}
+
+        path, run = await run_approved_calculator(owner, guide)
+        assert (await owner.post(path + "/handoff")).status_code == 409
+        if guide == "incomplete":
+            assert (await owner.get(path + "/starter")).status_code == 409
+            proof = (await owner.post(path + "/experiment", json={"allow_fixture_install": True})).json()
+            assert proof["verdict"] == "VERIFIED_REPAIR"
+            final_arm = proof["arms"]["B"]
+            evidence = {"source": "repair-arm-B", "arm_id": final_arm["arm_id"]}
+            expected_revision = final_arm["revision"]
+        else:
+            evidence = {"source": "baseline", "attempt": run["attempt"]}
+            expected_revision = run["revision"]
+
+        url = path + "/starter"
+        before = saved_state(service)
+        assert (await anonymous.get(url)).status_code == 401
+        assert (await holder.get(url)).status_code == 404
+        responses = await asyncio.gather(*(owner.get(url) for _ in range(8)))
+        assert all(r.status_code == 200 for r in responses)
+        assert len({r.content for r in responses}) == 1
+        assert saved_state(service) == before
+        assert (await holder.post(claim_path, json=generation)).json() == held
+        assert {p.name: p.read_bytes() for p in directory.iterdir()} == held_files
+
+        response = responses[0]
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["content-type"] == "application/zip"
+        assert response.headers["content-disposition"] == 'attachment; filename="day-one-calculator.zip"'
+        with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+            assert sorted(archive.namelist()) == ["day_one_calc.py", "example.py", "manifest.json"]
+            manifest = json.loads(archive.read("manifest.json"))
+            assert manifest["verification"] == evidence and manifest["revision"] == expected_revision
+            assert manifest["sha256"] == {
+                name: hashlib.sha256(archive.read(name)).hexdigest() for name in ("day_one_calc.py", "example.py")
+            }
+            checkout = tmp_path / "download"
+            archive.extractall(checkout)
+        assert manifest["run"] == ["python3", "-E", "-s", "-S", "-B", "example.py"]
+        replay = subprocess.run([sys.executable, *manifest["run"][1:]], cwd=checkout, env={},
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5)
+        assert replay.returncode == manifest["oracle"]["exit_code"] == 0
+        assert replay.stdout == manifest["oracle"]["stdout"] == "42\n"
+        assert replay.stderr == ""
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("change", ["missing_finish", "wrong_oracle", "wrong_output", "interrupted_reservation",
+                                    "wrong_start_profile", "stripped_fence"])
+async def test_request_starter_rejects_broken_baseline_evidence(service, change):
+    async with client() as owner:
+        await login(owner, service, "owner")
+        path, run = await run_approved_calculator(owner, "complete")
+        assert (await owner.get(path + "/starter")).status_code == 200
+        key = run["request_key"]
+        with closing(service.connect()) as db, db:
+            if change == "missing_finish":
+                db.execute("DELETE FROM events WHERE request_key=? AND kind='finished'", (key,))
+            elif change in {"interrupted_reservation", "stripped_fence"}:
+                db.execute("UPDATE rookie_reservations SET state='INTERRUPTED' WHERE request_key=?", (key,))
+                if change == "stripped_fence":
+                    db.execute("UPDATE events SET payload=? WHERE request_key=? AND kind='started'",
+                               (json.dumps({"profile": run["plan"]["profile"]}), key))
+            elif change == "wrong_start_profile":
+                start = next(e for e in run["events"] if e["kind"] == "started")
+                db.execute("UPDATE events SET payload=? WHERE seq=?",
+                           (json.dumps({**start["payload"], "profile": "different-profile"}), start["seq"]))
+            else:
+                event = run["events"][-1 if change == "wrong_oracle" else -2]
+                payload = event["payload"]
+                if change == "wrong_oracle":
+                    payload["oracle"]["stdout"] = "21\n"
+                else:
+                    payload["stdout"] = "21\n"
+                db.execute("UPDATE events SET payload=? WHERE seq=?", (json.dumps(payload), event["seq"]))
+        before = saved_state(service)
+        denied = await owner.get(path + "/starter")
+        assert denied.status_code == 409 and "content-disposition" not in denied.headers
+        assert saved_state(service) == before
+
+
+@pytest.mark.anyio
+async def test_request_starter_reads_pre_reservation_baseline(service):
+    async with client() as owner:
+        await login(owner, service, "owner")
+        path, run = await run_approved_calculator(owner, "complete")
+        key = run["request_key"]
+        with closing(service.connect()) as db, db:
+            db.execute("DELETE FROM rookie_reservations WHERE request_key=?", (key,))
+            db.execute("UPDATE events SET payload=? WHERE request_key=? AND kind='started'",
+                       (json.dumps({"profile": run["plan"]["profile"]}), key))
+        download = await owner.get(path + "/starter")
+        assert download.status_code == 200
+        with zipfile.ZipFile(io.BytesIO(download.content)) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+        assert manifest["verification"] == {"source": "baseline", "attempt": run["attempt"]}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("change", ["missing_receipt", "missing_checksum", "wrong_checksum", "wrong_final_output"])
+async def test_request_starter_rejects_broken_repair_evidence(service, change):
+    from app.orchestrator.fixture import revision
+    from app.verifier import packet
+
+    async with client() as owner:
+        await login(owner, service, "owner")
+        path, run = await run_approved_calculator(owner, "incomplete")
+        proof = (await owner.post(path + "/experiment", json={"allow_fixture_install": True})).json()
+        assert proof["verdict"] == "VERIFIED_REPAIR"
+        assert (await owner.get(path + "/starter")).status_code == 200
+        key = run["request_key"]
+        with closing(service.connect()) as db, db:
+            if change == "missing_receipt":
+                db.execute("DELETE FROM fixture_experiments WHERE request_id=?", (key,))
+            else:
+                if change == "missing_checksum":
+                    del proof["packet_sha256"]
+                elif change == "wrong_checksum":
+                    proof["packet_sha256"] = "0" * 64
+                else:
+                    proof["arms"]["B"]["steps"][-1]["stdout"] = "21\n"
+                    proof["packet_sha256"] = revision(packet.content(key, run["plan"], proof))
+                db.execute("UPDATE fixture_experiments SET receipt=? WHERE request_id=?", (json.dumps(proof), key))
+        before = saved_state(service)
+        denied = await owner.get(path + "/starter")
+        assert denied.status_code == 409 and "content-disposition" not in denied.headers
+        assert saved_state(service) == before
+
+
 @pytest.mark.anyio
 async def test_owned_execution_and_isolation(service):
     async with client() as first, client() as second:
