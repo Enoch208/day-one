@@ -4,18 +4,18 @@
 {% block body_class %}observatory-page{% endblock %}
 {% block body %}
 <section class="sheet hero" aria-labelledby="hero-title">
-  <h1 id="hero-title"><span>Your first SDK run</span> <span>starts on Day One</span></h1>
+  <h1 id="hero-title"><span>Documentation makes promises.</span> <span>Day One tests them.</span></h1>
   <div class="hero-grid">
     <div class="scene hero-scene" role="group" aria-label="Explore the machine illustration">
       <canvas data-scene="overview" aria-hidden="true"></canvas>
       <span class="scene-tooltip" aria-hidden="true" hidden></span>
     </div>
     <div class="hero-intro">
-      {% if visitor_mode %}<p>Paste a Python quickstart. Day One runs the example on a clean Fly Sprite, tests a repair if it fails, and packages the working code for you.</p>
+      {% if visitor_mode %}<p>Get a working Python starter from the docs. Day One tests the repair on a fresh Sprite and tracks changes to the guides it watches.</p>
       {% else %}<p>Day One tests your SDK quickstart on a clean machine and rebuilds the verified setup in a workspace you can take over.</p>{% endif %}
       <div class="cta-pair">
-        {% if visitor_mode %}{{ raised_link("/quickstart", "Try your quickstart", "button") }}{% endif %}
-        {% if hero %}{{ raised_link("/proof/quickstarts/pyyaml", "See the PyYAML repair", "button secondary" if visitor_mode else "button") }}{% endif %}
+        {% if visitor_mode %}{{ raised_link("/quickstart?guide=pyyaml", "Run PyYAML live", "button") }}{% endif %}
+        {% if hero %}{{ raised_link("/proof/quickstarts/pyyaml", "Recorded PyYAML repair", "button secondary" if visitor_mode else "button") }}{% endif %}
         {% if not visitor_mode %}
           {% if trial %}<form method="post" action="/try" class="inline-form"><button type="submit" class="button{% if hero %} secondary{% endif %} raised-link"><span class="raised-face"><span>Try the calculator</span><span class="moving-chevron" aria-hidden="true"></span></span></button></form>
           {% else %}{{ raised_link("/app/requests/new", "Start a first run", "button secondary" if hero else "button") }}{% endif %}

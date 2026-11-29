@@ -2,6 +2,7 @@ name: Check published quickstart sources
 on:
   schedule:
     - cron: '15 1 * * *'
+    - cron: '37 14 29 11 *'
   workflow_dispatch:
 permissions: {}
 concurrency:
@@ -17,10 +18,14 @@ jobs:
         env:
           ORIGIN: ${{ vars.DAY_ONE_VISITOR_ORIGIN }}
           SIGNING_SECRET: ${{ secrets.DAY_ONE_VISITOR_WATCH_SECRET }}
+          WATCH_UNTIL: ${{ vars.DAY_ONE_VISITOR_WATCH_UNTIL }}
         shell: python
         run: |
           import hashlib, hmac, json, os, time, urllib.request, uuid
           from urllib.parse import urlsplit
+          if int(time.time()) >= int(os.environ["WATCH_UNTIL"]):
+              print("Judging window closed")
+              raise SystemExit(0)
           origin = os.environ["ORIGIN"].rstrip("/")
           if urlsplit(origin).scheme != "https" or len(os.environ["SIGNING_SECRET"]) < 32:
               raise SystemExit("Configure the release origin and scheduler signing secret")

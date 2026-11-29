@@ -129,7 +129,7 @@ def test_browser_session_bound_flow_and_disabled_entrance(monkeypatch,tmp_path):
     monkeypatch.delenv("DAY_ONE_VISITOR_MODE",raising=False)
     with TestClient(app,base_url="https://testserver") as c:
         assert c.get("/quickstart").status_code==404
-        assert "Try your quickstart" not in c.get("/").text
+        assert "Run PyYAML live" not in c.get("/").text
         store=app.state.owners
         app.state.visitor=VisitorQueue(store,lambda example,status:({"label":"PASS"},b"starter"))
         async def get(url,redirects):
@@ -276,3 +276,158 @@ def test_signed_catalog_check_does_not_run_or_persist_visitor_inputs(tmp_path,mo
 def test_typed_provider_attribution_never_changes_the_oracle():
     from app.visitor_catalog import classify
     assert classify({"attempts":[{"label":"PASS"}]},None,"id","mentor") is None
+
+
+@pytest.mark.parametrize(("code", "reason"), [
+    ("import openai", "credentials"),
+    ("import tkinter", "GUI"),
+    ("import httpx", "service"),
+    ("quit()", "exit before"),
+])
+def test_whole_page_preflight_explains_block_without_reserving_a_run(code, reason):
+    snap = Snapshot(("https://github.com/example/guide",), "text/markdown",
+                    f"```sh\npip install example\n```\n```python\n{code}\n```".encode())
+    result = visitor.describe(None, "private", snap, ())
+    assert result["label"] == "BLOCKED" and reason in result["reason"]
+
+
+def test_explicit_shell_and_pycon_with_separate_documented_output():
+    snap = Snapshot(("https://docs.python.org/q",), "text/markdown",
+                    b"```bash\nresult=42\n```\n```pycon\n>>> print(12)\n```\n```output\n12\n```")
+    blocks, digest = plan.inspect(snap)
+    with pytest.raises(ReviewError, match="shell block"):
+        plan.select(blocks, [1], digest)
+    ex = plan.select(blocks, [2], digest)
+    assert ex.verdict(0, "12\n") == "PASS"
+    assert ex.verdict(0, "11\n") == "OUTPUT MISMATCH"
+
+
+def test_worker_contention_counts_as_queue_time(tmp_path):
+    store = OwnerStore(tmp_path / "site.db")
+    entered = threading.Event()
+
+    def execute(example, update):
+        entered.set()
+        return {"label": plan.NO_OUTPUT}, None
+
+    queue = VisitorQueue(store, execute)
+    try:
+        with store.lock_worker():
+            queue.preview("session", ["value = 42"], "a"*64)
+            token = queue.submit("session", "peer", "a"*64, [1])
+            assert not entered.wait(.1)
+            assert queue.receipt(token, "session") == {"label":"Queued", "position":1}
+        assert entered.wait(2)
+    finally:
+        queue.close()
+
+
+def test_campaign_meter_covers_previous_wat_day_and_refuses_missing_usage(monkeypatch):
+    from datetime import UTC, datetime, timedelta
+    from urllib.parse import parse_qs, urlsplit
+
+    beginning = int((datetime.now(UTC) - timedelta(days=2)).timestamp())
+    monkeypatch.setenv("DAY_ONE_VISITOR_BUDGET_START", str(beginning))
+    row = dict(cpu_time_sec=3600, reserved_memory_byte_sec=0, hot_storage_byte_sec=0, storage_byte_sec=0)
+    rows = [row]
+
+    class Meter:
+        def read(self, route):
+            start = parse_qs(urlsplit(route).query)["start"][0]
+            assert datetime.fromisoformat(start).timestamp() == beginning
+            return {"partial":False, "start":start, "end":datetime.now(UTC).isoformat(), "usage":rows}
+
+    assert fly.spend(Meter()) == pytest.approx(.0385)
+    del row["hot_storage_byte_sec"]
+    with pytest.raises(ReviewError, match="Incomplete Fly usage"):
+        fly.spend(Meter())
+    rows.clear()
+    with pytest.raises(ReviewError, match="unavailable"):
+        fly.spend(Meter())
+
+
+def test_expired_visitor_quota_identifiers_are_removed_while_idle(tmp_path):
+    store = OwnerStore(tmp_path / "site.db")
+    queue = VisitorQueue(store)
+    try:
+        with queue.lock:
+            with closing(store.connect()) as db, db:
+                db.execute("INSERT INTO visitor_receipts VALUES (?,?,?,?,?)",
+                           ("token", "owner", "expired-peer", int(time.time())-3601, '{"label":"PASS"}'))
+                db.execute("INSERT INTO rate_limits VALUES ('visitor-fetch:expired-peer',1,0)")
+            queue.next_quota_cleanup = 0
+            queue.prune()
+            with closing(store.connect()) as db:
+                assert db.execute("SELECT peer FROM visitor_receipts").fetchone()[0] == ""
+                assert not db.execute("SELECT 1 FROM rate_limits WHERE bucket='visitor-fetch:expired-peer'").fetchone()
+        assert queue.receipt("token", "owner")["label"] == "PASS"
+    finally:
+        queue.close()
+
+
+@pytest.mark.parametrize(("error", "reason"), [
+    ("library.AuthenticationError", "Needs credentials"),
+    ("ConnectionRefusedError", "required service"),
+])
+def test_observed_service_error_returns_blocked_without_a_model_call(monkeypatch, error, reason):
+    ex = plan.select(["result = 42"], [1], "a"*64)
+    monkeypatch.setattr(fly, "spend", lambda _: 0)
+    monkeypatch.setattr(fly, "arm", lambda *args: dict(exit=1, stdout="", matched=False, bytes=0,
+                                                       requirements="", error=error, missing=""))
+    receipt, archive = fly.execute(ex, lambda _: None, rookie=type("R", (), {"checkpoint":"v2"})())
+    assert receipt["label"] == "BLOCKED" and reason in receipt["reason"]
+    assert len(receipt["attempts"]) == 1 and archive is None
+
+
+def test_saved_run_receives_source_update_only_in_its_own_session(tmp_path, monkeypatch):
+    from app import visitor_catalog
+    from app.visitor_queue import sha
+
+    monkeypatch.setenv("DAY_ONE_DB", str(tmp_path / "site.db"))
+    row = json.loads(visitor_catalog.CATALOG.read_text())[0]
+    with TestClient(app, base_url="https://testserver") as browser:
+        store = app.state.owners
+        app.state.visitor = VisitorQueue(store)
+        try:
+            browser.get("/quickstart").raise_for_status()
+            session = sha(browser.cookies[visitor.COOKIE])
+            original = {"label":"FIXED", "snapshot":row["snapshot"], "blocks":row["blocks"], "guide_key":row["key"]}
+            with closing(store.connect()) as db, db:
+                db.execute("INSERT INTO visitor_receipts VALUES (?,?,?,?,?)",
+                           ("mine", session, "", 10, json.dumps(original)))
+                db.execute("INSERT INTO visitor_source_checks VALUES (?,?,?,?)",
+                           (1, row["key"], 20, "Source changed · needs review"))
+            response = browser.get("/quickstart/run/mine")
+            assert response.json()["source_watch"]["state"] == "Source changed · needs review"
+            assert response.json()["label"] == "FIXED" and "no-store" in response.headers["cache-control"]
+            assert 'data-receipt="mine"' in browser.get("/quickstart").text
+            browser.cookies.clear()
+            assert 'data-receipt="mine"' not in browser.get("/quickstart").text
+            assert browser.get("/quickstart/run/mine").status_code == 404
+            assert browser.get("/quickstart/run/mine/starter.zip").status_code == 404
+        finally:
+            app.state.visitor.close()
+            app.state.visitor = None
+
+
+def test_judge_invitation_is_bound_to_the_visitor_session(tmp_path, monkeypatch):
+    import secrets
+    key = secrets.token_urlsafe(36)
+    monkeypatch.setenv("DAY_ONE_VISITOR_JUDGE_INVITE", key)
+    monkeypatch.setenv("DAY_ONE_DB", str(tmp_path/"site.db"))
+    monkeypatch.setenv("DAY_ONE_ORIGIN","https://testserver")
+    with TestClient(app, base_url="https://testserver", headers={"Origin":"https://testserver"}) as browser:
+        app.state.visitor = VisitorQueue(app.state.owners)
+        try:
+            browser.get("/quickstart")
+            token = browser.cookies[visitor.COOKIE]
+            assert browser.post("/quickstart/invitation", json={"code":"x"*48}).status_code == 403
+            assert browser.post("/quickstart/invitation", json={"code":key}).status_code == 204
+            marker = browser.cookies["__Host-dayone-judge"]
+            assert marker == visitor.invitation_cookie(visitor.sha(token))
+            browser.cookies.clear()
+            browser.get("/quickstart")
+            assert marker != visitor.invitation_cookie(visitor.sha(browser.cookies[visitor.COOKIE]))
+        finally:
+            app.state.visitor.close()
+            app.state.visitor = None

@@ -34,6 +34,7 @@ class RunRequest(BaseModel):
     plan: str = Field(pattern=r"^[a-f0-9]{64}$")
     blocks: list[int] = Field(min_length=1, max_length=12)
     expires: int
+    judge_invite: bool = False
 
 
 @contextmanager
@@ -59,13 +60,18 @@ def reservation(path, job):
                 raise ReviewError("The private controller is busy")
             if total >= limit or today >= DAILY:
                 raise ReviewError("The controller run budget has been used")
+            reserve = int(os.getenv("DAY_ONE_VISITOR_JUDGE_RESERVE") or 0)
+            if not 0 <= reserve <= limit:
+                raise ReviewError("Judging capacity configuration is unavailable")
+            if not job.judge_invite and total >= limit - reserve:
+                raise ReviewError("Public run capacity is full. The recorded repair is available.")
             try:
                 # Leave time for mandatory connector cleanup if the controller restarts.
                 db.execute("INSERT INTO admissions VALUES (?, ?, ?)", (job.request_id, now, job.expires + 20))
             except sqlite3.IntegrityError as error:
                 raise ReviewError("This run request was already accepted") from error
         try:
-            yield (today + 1) * .05
+            yield (total + 1) * .05
         finally:
             with db:
                 db.execute("UPDATE admissions SET lease=0 WHERE id=?", (job.request_id,))

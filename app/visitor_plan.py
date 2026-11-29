@@ -87,9 +87,19 @@ def checked_python(source):
         raise ReviewError("This block is not a supported Python 3 example") from error
     if not nodes or len(nodes) > 2000:
         raise ReviewError("Example is too complex")
+    credential_markers = {"api_key", "token", "password", "access_token"}
+    if any(isinstance(node, ast.keyword) and node.arg in credential_markers or
+           isinstance(node, ast.Constant) and isinstance(node.value, str) and
+           re.fullmatch(r"(?:[A-Z][A-Z0-9]*_)*(?:API_KEY|ACCESS_TOKEN|PASSWORD)", node.value)
+           for node in nodes):
+        raise ReviewError("This example requires credentials")
     # Early explanations for common unsupported guides. Isolation is enforced on the Rookie.
-    blocked = {"os", "sys", "subprocess", "socket", "requests", "httpx", "urllib", "ctypes", "multiprocessing",
-               "tkinter", "pygame", "selenium", "boto3", "openai", "anthropic", "webbrowser"}
+    restricted = (
+        ({"openai", "anthropic", "boto3"}, "This service client requires external access or credentials"),
+        ({"socket", "requests", "httpx", "urllib"}, "This example requests network access to an external service"),
+        ({"tkinter", "pygame", "selenium", "webbrowser"}, "This example uses an unsupported GUI or browser library"),
+        ({"os", "sys", "subprocess", "ctypes", "multiprocessing"}, "This example requests restricted system or process access"),
+    )
     for node in nodes:
         if isinstance(node, ast.While) and isinstance(node.test, ast.Constant) and node.test.value:
             raise ReviewError("This example contains an unbounded loop")
@@ -100,10 +110,12 @@ def checked_python(source):
                 raise ReviewError("This example exceeds the output limit")
         imports = ([a.name for a in node.names] if isinstance(node, ast.Import)
                    else [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
-        if any(i.split(".")[0] in blocked for i in imports):
-            raise ReviewError("This example requires a system, network, service or display capability")
-        if isinstance(node, ast.keyword) and node.arg in {"api_key", "token", "password"}:
-            raise ReviewError("This example requires credentials")
+        modules = {name.split(".")[0] for name in imports}
+        for restricted_modules, reason in restricted:
+            if modules & restricted_modules:
+                raise ReviewError(reason)
+        if isinstance(node, ast.Name) and node.id in {"SystemExit", "exit", "quit"}:
+            raise ReviewError("This example can exit before the selected steps finish")
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in {"input", "exec", "eval", "__import__"}:
             raise ReviewError("This example requires interactive input or dynamic code")
     return nodes
@@ -114,6 +126,7 @@ class DocumentBlock:
     text: str
     expected: str | None = None
     reason: str = ""
+    shell: bool = False
 
 
 class BlockContext(HTMLParser):
@@ -175,8 +188,9 @@ def with_context(snapshot, texts):
             if not previous.reason and previous.expected is None:
                 blocks[-1]=replace(previous,expected=texts[i].rstrip("\n")+"\n")
             block=replace(block,reason="Documented output for the preceding block")
-        elif lang and lang not in {"python","python3","py","pycon","ipython3","default","none","text",
-                                    "sh","shell","bash","console","plaintext"}:
+        elif lang in {"sh", "shell", "bash", "console"}:
+            block = replace(block, shell=True)
+        elif lang and lang not in {"python","python3","py","pycon","ipython3","default","none","text","plaintext"}:
             block=replace(block,reason="This block is not Python")
         blocks.append(block)
     return blocks
@@ -200,6 +214,8 @@ def parse_block(block):
         if not names or len(names) > 8 or not all(PACKAGE.fullmatch(n) for n in names):
             raise ReviewError("Only named PyPI wheel requirements are supported")
         return (), tuple(names)
+    if isinstance(block, DocumentBlock) and block.shell:
+        raise ReviewError("Only a documented pip install is supported in a shell block")
     if text.lstrip().startswith(">>> "):
         try:
             # Some tutorials separate the last prompt and its printed value by a blank line.
@@ -219,6 +235,10 @@ def parse_block(block):
             steps.append(Step(item.source, True, item.want or None))
         if not steps:
             raise ReviewError("Empty transcript")
+        if expected is not None:
+            if any(step.expected is not None for step in steps):
+                raise ReviewError("This transcript has two sources of documented output")
+            steps[-1] = replace(steps[-1], expected=expected)
         return tuple(steps), ()
     nodes = checked_python(text)
     if all(isinstance(n, (ast.Module, ast.Expr, ast.Constant, ast.Load, ast.Name)) for n in nodes):

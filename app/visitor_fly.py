@@ -1,5 +1,6 @@
 """Control-plane operations for the dedicated, identity-pinned visitor Rookie."""
 import base64
+import ast
 import hashlib
 import json
 import math
@@ -36,19 +37,28 @@ def configured():
 
 
 def spend(rookie):
-    # The organization usage endpoint includes deleted Sprites. Use WAT midnight.
+    # Include the whole judging campaign across WAT midnights. Organization
+    # usage also includes deleted Sprites and other activity in this window.
     now = datetime.now(UTC)
     start = datetime.fromtimestamp((int(now.timestamp())+3600)//86400*86400-3600, UTC)
+    if campaign := os.getenv("DAY_ONE_VISITOR_BUDGET_START"):
+        start = min(start, datetime.fromtimestamp(int(campaign), UTC))
     result = rookie.read("/usage?" + urlencode({"start": start.isoformat()}))
-    if result.get("partial") is not False or not isinstance(result.get("usage"), list):
+    if result.get("partial") is not False or not isinstance(result.get("usage"), list) or not result["usage"]:
         raise ReviewError("Fly usage is unavailable")
-    if abs((datetime.fromisoformat(result["end"])-now).total_seconds()) > 120 or datetime.fromisoformat(result["start"]) != start:
+    try:
+        end_time = datetime.fromisoformat(result["end"])
+        window_matches = (datetime.fromisoformat(result["start"]) == start
+                          and abs((end_time - now).total_seconds()) <= 120)
+    except (KeyError, TypeError, ValueError):
+        window_matches = False
+    if not window_matches:
         raise ReviewError("Fly usage window is stale")
     total = 0
     for row in result["usage"]:
         for key, rate, divisor in (("cpu_time_sec", .0385, 1), ("reserved_memory_byte_sec", .021875, 1e9),
                                    ("hot_storage_byte_sec", .000683, 1e9), ("storage_byte_sec", .000027, 1e9)):
-            value = row[key]
+            value = row.get(key) if isinstance(row, dict) else None
             if type(value) not in (float, int) or not math.isfinite(value) or value < 0:
                 raise ReviewError("Incomplete Fly usage")
             total += value * rate / (divisor * 3600)
@@ -313,6 +323,12 @@ def execute_arms(rookie, example, update, until, reserved_dollars):
                                     "output_sha256": hashlib.sha256(result["stdout"].encode()).hexdigest(),
                                     "error": result["error"], "missing_import": result["missing"],
                                     "program_sha256": hashlib.sha256(current.script().encode()).hexdigest()})
+        error_class = result["error"].rsplit(".", 1)[-1]
+        if result["exit"] and error_class in {"ConnectionRefusedError", "ConnectionError",
+                                               "AuthenticationError", "NoCredentialsError"}:
+            reason = ("Needs credentials" if error_class in {"AuthenticationError", "NoCredentialsError"}
+                      else "Could not connect to the required service")
+            return {**receipt, "label":"BLOCKED", "reason":f"{reason} ({error_class})"}, None
         if label in {"FIXED", "PASS", NO_OUTPUT}:
             if label in {"PASS","FIXED"}:
                 # Only a literal already present in the reviewed public page can
@@ -326,13 +342,23 @@ def execute_arms(rookie, example, update, until, reserved_dollars):
         choice = propose(rookie, current, result, until)
         if choice.get("action") == "stop":
             break
+        previous = current
         try:
-            current = patch(current, choice)
+            current = patch(previous, choice)
         except ReviewError:
             receipt["reason"] = "The proposed repair could not be applied to the reviewed example"
             break
         receipt["attempts"][-1]["repair"] = (f'Install {choice["package"]}' if choice["action"]=="install"
                                             else f'Change line {choice["line"]} of step {choice["step"]}')
+        if choice["action"] == "replace_line":
+            index = choice["step"] - 1
+            def methods(step):
+                return [node.func.attr for node in ast.walk(ast.parse(step.source))
+                        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)]
+            differences = [(a, b) for a, b in zip(methods(previous.steps[index]), methods(current.steps[index])) if a != b]
+            if len(differences) == 1:
+                before, after = differences[0]
+                receipt["attempts"][-1]["repair"] += f" · .{before}() → .{after}()"
     if label=="FAILED" and len(receipt["attempts"])==3 and result["missing"]:
         label = "BLOCKED"
         receipt["reason"] = f'{result["missing"]} is still required after two repair attempts'

@@ -14,6 +14,13 @@ from app.verifier import judgment_jev as jev
 from app.visitor_plan import allowed_url, inspect
 
 CATALOG = Path(__file__).resolve().parents[1]/"targets"/"visitor_examples.json"
+
+
+def receipt_guide(entries, receipt):
+    return next((entry for entry in entries if entry["key"] == receipt.get("guide_key")
+                 and entry["snapshot"] == receipt.get("snapshot")
+                 and entry["blocks"] == receipt.get("blocks")), None)
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS visitor_source_checks(
  day INTEGER NOT NULL, key TEXT NOT NULL, stamp INTEGER NOT NULL, state TEXT NOT NULL,

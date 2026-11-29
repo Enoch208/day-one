@@ -11,7 +11,7 @@ from playwright.sync_api import expect, sync_playwright
 
 def check(page, url):
     page.goto(url)
-    page.get_by_role("link", name="See the PyYAML repair").click()
+    page.get_by_role("link", name="Recorded PyYAML repair").click()
     for sdk, example in [("pyyaml", "One\nTwo"), ("markdown", "My **next** command")]:
         page.get_by_role("link", name="Replay the example", exact=True).click()
         expect(page.get_by_role("status")).to_contain_text("passed")

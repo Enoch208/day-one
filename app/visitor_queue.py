@@ -12,6 +12,7 @@ from app.auth import TooManyRequests
 from app.docs_ingestion.fetch import ReviewError
 from app.visitor_transport import failure_reason
 from app import visitor_fly
+from app import visitor_catalog
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS visitor_receipts(
@@ -34,6 +35,8 @@ def sha(value):
 class VisitorQueue:
     def __init__(self, store, execute=None):
         self.store = store
+        self.guide_keys = {(row["source"], row["snapshot"], tuple(row["blocks"])):row["key"]
+                           for row in json.loads(visitor_catalog.CATALOG.read_text())}
         self.execute = execute
         self.lock = threading.Condition()
         self.pending = deque()
@@ -43,6 +46,7 @@ class VisitorQueue:
         self.stage = ""
         self.events = []
         self.started = 0.0
+        self.next_quota_cleanup = 0.0
         self.closing = False
         self.guard = store.path.with_suffix(".visitor-service.lock").open("a")
         try:
@@ -59,6 +63,12 @@ class VisitorQueue:
 
     def prune(self):
         now = time.monotonic()
+        if now >= self.next_quota_cleanup:
+            wall_time = int(time.time())
+            with closing(self.store.connect()) as db, db:
+                db.execute("UPDATE visitor_receipts SET peer='' WHERE started<=? AND peer!=''", (wall_time-3600,))
+                db.execute("DELETE FROM rate_limits WHERE bucket LIKE 'visitor-fetch:%' AND until<=?", (wall_time,))
+            self.next_quota_cleanup = now + 60
         for items in (self.previews, self.downloads):
             for key in list(items):
                 if items[key][0] < now:
@@ -71,7 +81,7 @@ class VisitorQueue:
                 raise TooManyRequests()
             self.previews[session] = (time.monotonic()+TTL, blocks, digest, setup, source_url)
 
-    def submit(self, session, peer, digest, anchors):
+    def submit(self, session, peer, digest, anchors, *, judge_invite=False):
         from app.visitor_plan import select
         now = int(time.time())
         midnight = (now + 3600)//86400*86400-3600
@@ -95,7 +105,7 @@ class VisitorQueue:
                 if total >= CAMPAIGN:
                     raise ReviewError("The visitor run budget has been used")
                 db.execute("INSERT INTO visitor_receipts VALUES(?,?,?,?,NULL)", (token,session,peer,now))
-            self.pending.append((token,session,example))
+            self.pending.append((token,session,example,judge_invite))
             del self.previews[session]
             self.lock.notify_all()
             return token
@@ -113,6 +123,14 @@ class VisitorQueue:
                 return {"label":self.stage,"position":0,"events":self.events.copy()}
             position = next((i for i,(key,*_) in enumerate(self.pending,1) if key==token), None)
             return {"label":"Queued","position":position}
+
+    def history(self, session):
+        with closing(self.store.connect()) as db:
+            rows = db.execute(
+                "SELECT id, started, receipt FROM visitor_receipts WHERE session=? AND receipt IS NOT NULL "
+                "ORDER BY started DESC, rowid DESC LIMIT 5", (session,),
+            ).fetchall()
+        return [(token, started, json.loads(receipt)) for token, started, receipt in rows]
 
     def download(self, token, session):
         with self.lock:
@@ -134,19 +152,27 @@ class VisitorQueue:
                 if not self.pending:
                     self.lock.wait(15)
                     continue
-                token,session,example = self.pending.popleft()
-                self.active, self.stage = token, "Waiting for the Rookie"
-                self.events=[]
-                self.started=time.monotonic()
+                token,session,example,judge_invite = self.pending[0]
             archive = None
             try:
-                self.status("Acquiring the site worker")
+                # A different site workflow can hold the worker. Keep the visitor
+                # in the FIFO until dispatch so lock contention is queue time.
                 with self.store.lock_worker():
+                    with self.lock:
+                        if self.closing:
+                            return
+                        self.pending.popleft()
+                        self.active = token
+                        self.events = []
+                        self.started = time.monotonic()
+                        self.status("Acquired the site worker")
                     if self.execute is None:
                         midnight = (int(time.time())+3600)//86400*86400-3600
                         with closing(self.store.connect()) as db:
                             today = db.execute("SELECT count(*) FROM visitor_receipts WHERE started>=?",(midnight,)).fetchone()[0]
                         result,archive = visitor_fly.execute(example,self.status,reserved_dollars=today*.05)
+                    elif judge_invite:
+                        result,archive = self.execute(example,self.status,judge_invite=True)
                     else:
                         result,archive = self.execute(example,self.status)
             except ReviewError as error:
@@ -154,12 +180,19 @@ class VisitorQueue:
             except Exception as error:
                 result = {"label":"INCONCLUSIVE","reason":failure_reason("The visitor run could not be confirmed", error)}
             with self.lock:
-                result["events"]=self.events.copy()
+                guide_key = self.guide_keys.get((example.source_url, example.snapshot, example.anchors))
+                if guide_key and result.get("snapshot") == example.snapshot:
+                    result["guide_key"] = guide_key
+                if self.pending and self.pending[0][0] == token:
+                    # Lock acquisition failed before the run started.
+                    self.pending.popleft()
+                    result["events"] = []
+                else:
+                    result["events"] = self.events.copy()
                 if archive:
                     self.downloads[(session,token)] = (time.monotonic()+TTL,archive)
                 with closing(self.store.connect()) as db,db:
                     db.execute("UPDATE visitor_receipts SET receipt=? WHERE id=?", (json.dumps(result),token))
-                    db.execute("UPDATE visitor_receipts SET peer='' WHERE started<? AND peer!=''", (int(time.time())-3600,))
                 self.active = None
             del example,archive,result
 

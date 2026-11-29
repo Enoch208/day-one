@@ -1,4 +1,5 @@
 import os
+import hmac
 import re
 import secrets
 from pathlib import Path
@@ -53,15 +54,43 @@ class Selection(BaseModel):
     blocks: list[int] = Field(min_length=1,max_length=12)
 
 
+class Invitation(BaseModel):
+    code: str = Field(min_length=43, max_length=96, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+def invitation_cookie(visitor):
+    key = os.getenv("DAY_ONE_VISITOR_JUDGE_INVITE", "")
+    return hmac.digest(key.encode(), visitor.encode(), "sha256").hex() if len(key) >= 43 else None
+
+
+@router.post("/invitation", dependencies=[Depends(trusted_origin)])
+def invitation(body: Invitation, visitor: Visitor):
+    marker = invitation_cookie(visitor)
+    if not marker or not secrets.compare_digest(body.code, os.environ["DAY_ONE_VISITOR_JUDGE_INVITE"]):
+        raise HTTPException(403, "Invitation unavailable")
+    response = Response(status_code=204)
+    response.set_cookie("__Host-dayone-judge", marker, secure=True, httponly=True, samesite="strict")
+    return response
+
+
 def peer(request):
     return request.client.host if request.client else "local"
 
 
 @router.get("")
 def page(request: Request, db: DB):
-    service(request)
-    response=views.TemplateResponse(request,"visitor.html",{"examples":visitor_catalog.entries(db)},headers=HEADERS)
-    if not re.fullmatch(r"[A-Za-z0-9_-]{43}",request.cookies.get(COOKIE,"")):
+    queue = service(request)
+    examples = visitor_catalog.entries(db)
+    token = request.cookies.get(COOKIE, "")
+    known = bool(re.fullmatch(r"[A-Za-z0-9_-]{43}", token))
+    recent = []
+    if known:
+        for run_id, _, receipt in queue.history(sha(token)):
+            guide = visitor_catalog.receipt_guide(examples, receipt)
+            recent.append({"id":run_id, "title":guide["title"] if guide else "Python quickstart",
+                           "label":receipt["label"], "watch":guide.get("watch") if guide else None})
+    response=views.TemplateResponse(request,"visitor.html",{"examples":examples,"recent":recent},headers=HEADERS)
+    if not known:
         response.set_cookie(COOKIE,secrets.token_urlsafe(32),secure=True,httponly=True,samesite="strict")
     return response
 
@@ -88,23 +117,35 @@ def describe(queue,visitor,snapshot,hosts):
             steps,packages=(),()
         rows.append({"id":i,"text":text.text,"reason":reason,"expected":any(s.expected is not None for s in steps),
                      "install":bool(packages)})
+    suggested = suggested_blocks(blocks)
+    if not any(not row["reason"] and not row["install"] for row in rows):
+        reasons = list(dict.fromkeys(row["reason"] for row in rows if row["reason"]))
+        return {"snapshot":digest,"source":snapshot.urls[-1],"blocks":rows,"suggested":[],
+                "label":"BLOCKED","reason":" · ".join(reasons) or "No executable Python example on this page"}
     setup=baseline(snapshot.urls[-1],blocks)
     queue.preview(visitor,blocks,digest,setup,snapshot.urls[0])
-    return {"snapshot":digest,"setup":setup,"source":snapshot.urls[-1],"blocks":rows,"suggested":suggested_blocks(blocks)}
+    return {"snapshot":digest,"setup":setup,"source":snapshot.urls[-1],"blocks":rows,"suggested":suggested}
 
 
 @router.post("/run", status_code=202, dependencies=[Depends(trusted_origin)])
 def submit(selection: Selection, request: Request, visitor: Visitor):
     queue=service(request)
-    token=queue.submit(visitor,sha(peer(request)),selection.snapshot,selection.blocks)
+    marker = invitation_cookie(visitor)
+    supplied = request.cookies.get("__Host-dayone-judge","")
+    invited = bool(marker and secrets.compare_digest(marker.encode(), supplied.encode()))
+    token=queue.submit(visitor,sha(peer(request)),selection.snapshot,selection.blocks,judge_invite=invited)
     return {"id":token,**queue.receipt(token,visitor)}
 
 
 @router.get("/run/{token}")
-def status(token:str, request:Request, visitor:Visitor):
+def status(token:str, request:Request, visitor:Visitor, db:DB):
     receipt=service(request).receipt(token,visitor)
     if receipt is None:
         raise HTTPException(404,"Run unavailable")
+    if receipt.get("snapshot"):
+        guide = visitor_catalog.receipt_guide(visitor_catalog.entries(db), receipt)
+        if guide:
+            receipt["source_watch"] = {"title":guide["title"], "source":guide["source"], **(guide.get("watch") or {})}
     return receipt
 
 

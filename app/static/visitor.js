@@ -20,6 +20,8 @@ async function request(path, body) {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
   });
   const data = await response.json();
+  if (response.status === 429 && path === 'inspect') throw new Error('Too many source reviews. Try again later or open the recorded repair.');
+  if (response.status === 429) throw new Error('Capacity reached. Each visitor gets three runs per hour and the site gets forty per day. Your earlier receipts and the recorded repair are still available.');
   if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Request could not be completed.');
   return data;
 }
@@ -30,11 +32,16 @@ byId('inspect').onsubmit = async event => {
   setInspectBusy(true);
   byId('blocks').hidden = true;
   byId('download').hidden = true;
+  byId('source-watch').hidden = true;
   byId('receipt').replaceChildren();
   byId('timeline').replaceChildren();
   message('Fetching the documentation…');
   try {
     const data = await request('inspect', {url: byId('url').value});
+    if (data.label === 'BLOCKED') {
+      message('BLOCKED · ' + data.reason);
+      return;
+    }
     snapshot = data.snapshot;
     byId('setup').textContent = 'Baseline setup · ' + (data.setup.packages.join(', ') || 'Python standard library') +
       (data.setup.packages.length ? ' · ' + data.setup.source : '');
@@ -103,6 +110,20 @@ async function follow(id) {
     byId('download').href = '/quickstart/run/' + id + '/starter.zip';
     byId('download').hidden = false;
   }
+  if (row.source_watch) {
+    const watch = row.source_watch;
+    byId('watch-state').textContent = watch.at
+      ? watch.title + ' · ' + watch.state + ' · ' + new Date(watch.at).toLocaleString() +
+        '. ' + (watch.state === 'Source changed · needs review' ? 'Review the new source before relying on this starter.' :
+          'This check compares the source with your run’s snapshot. Your saved result records the original run.')
+      : watch.title + ' is on the watch list. Its first production source check is pending.';
+    byId('review-again').onclick = () => {
+      byId('url').value = watch.source;
+      picked = null;
+      byId('inspect').requestSubmit();
+    };
+    byId('source-watch').hidden = false;
+  }
 }
 
 byId('blocks').onsubmit = async event => {
@@ -121,8 +142,28 @@ byId('blocks').onsubmit = async event => {
   } catch (error) { message(error.message); }
   finally { button.disabled = false; setInspectBusy(false); }
 };
-const last = sessionStorage.getItem('quickstart-receipt');
-if (last) {
+function reopen(id) {
+  byId('receipt').replaceChildren();
+  byId('download').hidden = true;
+  byId('source-watch').hidden = true;
   setInspectBusy(true);
-  follow(last).catch(error => message(error.message)).finally(() => setInspectBusy(false));
+  return follow(id).catch(error => message(error.message)).finally(() => setInspectBusy(false));
 }
+document.querySelectorAll('[data-receipt]').forEach(button => button.onclick = () => {
+  if (byId('url').disabled) return;
+  sessionStorage.setItem('quickstart-receipt', button.dataset.receipt);
+  reopen(button.dataset.receipt);
+});
+const guide = new URLSearchParams(location.search).get('guide');
+const invitation = new URLSearchParams(location.hash.slice(1)).get('invite');
+if (invitation) {
+  history.replaceState(null, '', location.pathname + location.search);
+  const admission = await fetch('/quickstart/invitation', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code: invitation})
+  }).catch(() => null);
+  if (!admission?.ok) message('The judging invitation could not be confirmed. Public runs remain available while capacity lasts.');
+}
+const selected = [...document.querySelectorAll('[data-guide]')].find(button => button.dataset.guide === guide);
+const last = sessionStorage.getItem('quickstart-receipt');
+if (selected) selected.click();
+else if (last) reopen(last);

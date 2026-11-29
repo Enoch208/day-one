@@ -65,19 +65,21 @@ class ControllerClient:
                 return cls(origin.rstrip("/"), None, access_key())
         raise ValueError("Configure one private controller socket or HTTPS origin")
 
-    def run(self, example, update):
+    def run(self, example, update, *, judge_invite=False):
         try:
-            return asyncio.run(self.receive(example, update))
+            return asyncio.run(self.receive(example, update, judge_invite=judge_invite))
         except TimeoutError as error:
             return {"label": "INCONCLUSIVE", "reason": failure_reason("The run reached its 90-second deadline", error)}, None
 
-    async def receive(self, example, update):
+    async def receive(self, example, update, *, judge_invite=False):
         request = {
             "request_id": secrets.token_hex(16),
             "url": example.source_url, "snapshot": example.snapshot,
             "blocks": list(example.anchors), "plan": plan_digest(example),
             "expires": int(time.time()) + RUN_SECONDS,
         }
+        if judge_invite:
+            request["judge_invite"] = True
         transport = httpx.AsyncHTTPTransport(uds=self.socket) if self.socket else None
         # The private Fly URL uses Authorization at the edge. Keep the application's
         # independent credential in a different header when using the gateway.

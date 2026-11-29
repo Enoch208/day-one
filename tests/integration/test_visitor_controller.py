@@ -256,3 +256,27 @@ def test_hosted_lost_ack_checks_durable_admission_before_retry(monkeypatch, alre
         assert asyncio.run(cfg.receive(example, lambda _: None))[0]["label"] == "PASS"
         assert operations.count("POST") == 2
     assert len(set(ids)) == 1
+
+
+def test_last_four_admissions_remain_reserved_and_stay_under_total_cap(tmp_path, monkeypatch):
+    import secrets
+    from app.docs_ingestion.fetch import ReviewError
+
+    path = tmp_path / "judging.db"
+    monkeypatch.setenv("DAY_ONE_VISITOR_CAMPAIGN_LIMIT", "5")
+    monkeypatch.setenv("DAY_ONE_VISITOR_JUDGE_RESERVE", "4")
+    def job(invited):
+        return controller.RunRequest(url="https://docs.python.org/q", snapshot="a"*64, plan="b"*64,
+                                     blocks=[1], request_id=secrets.token_hex(16), expires=int(time.time())+90,
+                                     judge_invite=invited)
+    with controller.reservation(path, job(False)):
+        pass
+    with pytest.raises(ReviewError, match="Public run capacity"):
+        with controller.reservation(path, job(False)):
+            pass
+    for i in range(4):
+        with controller.reservation(path, job(True)):
+            pass
+    with pytest.raises(ReviewError, match="budget"):
+        with controller.reservation(path, job(True)):
+            pass

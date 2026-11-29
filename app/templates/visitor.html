@@ -12,7 +12,7 @@
     <button class="button" type="submit">Inspect page</button>
     {% if examples %}<div class="guide-shortcuts" role="group" aria-label="Try a previously checked guide">
       <span>Try a guide</span>
-      {% for item in examples if item.key in ('pyyaml', 'lunar') %}<button type="button" data-example="{{ item.source }}" data-blocks="{{ item.blocks|join(',') }}" data-snapshot="{{ item.snapshot }}">{{ item.title }}</button>{% endfor %}
+      {% for item in examples if item.key in ('pyyaml', 'lunar') %}<button type="button" data-guide="{{ item.key }}" data-example="{{ item.source }}" data-blocks="{{ item.blocks|join(',') }}" data-snapshot="{{ item.snapshot }}">{{ item.title }}</button>{% endfor %}
     </div><details><summary>See all {{ examples|length }} guides and previous results</summary>
     {% for item in examples %}<p><button type="button" class="text-button" data-example="{{ item.source }}" data-blocks="{{ item.blocks|join(',') }}" data-snapshot="{{ item.snapshot }}">{{ item.title }}</button>
       · {{ item.label }} · last run <time datetime="{{ item.checked_at }}">{{ item.checked_at[:16]|replace('T',' ') }} UTC</time>
@@ -27,6 +27,16 @@
   <p id="status" role="status" aria-live="polite"></p>
   <ol id="timeline" aria-label="Run progress"></ol>
   <div id="receipt"></div><a id="download" hidden class="button">Download starter zip</a>
+  <section id="source-watch" class="panel" hidden aria-labelledby="watch-label">
+    <h2 id="watch-label">What Day One is watching</h2><p id="watch-state"></p>
+    <button type="button" id="review-again" class="text-button">Review the current guide</button>
+  </section>
+  {% if recent %}<details class="panel"><summary>Your recent runs in this browser session</summary>
+    {% for item in recent %}<p><button type="button" class="text-button" data-receipt="{{ item.id }}">{{ item.title }} · {{ item.label }}</button>
+      {% if item.watch %} · {{ item.watch.state }}{% endif %}</p>{% endfor %}
+  </details>{% endif %}
+  <p><a href="/proof/quickstarts/pyyaml">Watch the recorded PyYAML repair</a> ·
+     <a href="/proof/quickstarts/pyyaml#watch">See what happened when the guide changed</a></p>
 </div>
 <script type="module" src="/static/visitor.js"></script>
 {% endblock %}
