@@ -7,7 +7,6 @@ import threading
 import time
 from collections import deque
 from contextlib import closing
-from pathlib import Path
 
 from app.auth import TooManyRequests
 from app.docs_ingestion.fetch import ReviewError
@@ -22,9 +21,9 @@ CREATE INDEX IF NOT EXISTS visitor_receipts_time ON visitor_receipts(started);
 TTL = 900
 DAILY = 40
 HOURLY = 3
-# 50 cents reserved for staging and cleanup. The remaining $4.50 funds up to
-# 90 visitor runs at five cents reserved per run across the entire campaign.
-CAMPAIGN = 90
+# Reserve $1.50 of the authorized $5 for qualification and cleanup. Count every
+# admitted run, including interruptions, conservatively at its five-cent ceiling.
+CAMPAIGN = 70
 
 
 def sha(value):
@@ -32,7 +31,7 @@ def sha(value):
 
 
 class VisitorQueue:
-    def __init__(self, store, execute=visitor_fly.execute):
+    def __init__(self, store, execute=None):
         self.store = store
         self.execute = execute
         self.lock = threading.Condition()
@@ -134,10 +133,16 @@ class VisitorQueue:
             archive = None
             try:
                 with self.store.lock_worker():
-                    result,archive = self.execute(example,self.status)
+                    if self.execute is None:
+                        midnight = (int(time.time())+3600)//86400*86400-3600
+                        with closing(self.store.connect()) as db:
+                            today = db.execute("SELECT count(*) FROM visitor_receipts WHERE started>=?",(midnight,)).fetchone()[0]
+                        result,archive = visitor_fly.execute(example,self.status,reserved_dollars=today*.05)
+                    else:
+                        result,archive = self.execute(example,self.status)
             except ReviewError as error:
                 result = {"label":"BLOCKED","reason":str(error)}
-            except (TimeoutError, OSError, ValueError, KeyError, TypeError) as error:
+            except Exception:
                 result = {"label":"INCONCLUSIVE","reason":"Run deadline or worker qualification could not be confirmed"}
             with self.lock:
                 if archive:

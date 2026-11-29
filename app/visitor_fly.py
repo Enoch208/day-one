@@ -9,7 +9,6 @@ import secrets
 import time
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from pathlib import Path
 from urllib.parse import urlencode
 
 from app.docs_ingestion.fetch import ReviewError
@@ -121,10 +120,19 @@ def grant(rookie, connection, mentor, until):
             raise ReviewError("Ollama grant was not confirmed")
         yield
     finally:
-        if current() == policy:
-            fly_rookie.command(api, body='{"access_policy":{}}', timeout=10)
-        if current() != {}:
-            raise ReviewError("Ollama grant cleanup needs operator attention")
+        # Revocation is mandatory even if the run timed out during the model call.
+        saved = fly_rookie.CONTROL_DEADLINE.set(time.monotonic()+12)
+        try:
+            clear_grant(current, policy, api)
+        finally:
+            fly_rookie.CONTROL_DEADLINE.reset(saved)
+
+
+def clear_grant(current, policy, api):
+    if current() == policy:
+        fly_rookie.command(api, body='{"access_policy":{}}', timeout=10)
+    if current() != {}:
+        raise ReviewError("Ollama grant cleanup needs operator attention")
 
 
 def propose(rookie, example, observed, until):
@@ -138,7 +146,8 @@ def propose(rookie, example, observed, until):
               'Return only JSON. Options are {"action":"install","package":"distribution"}, '
               '{"action":"replace_line","step":1,"line":1,"text":"new line"} or {"action":"stop"}. '
               'Number steps and lines from 1. Preserve literal placeholders exactly. '
-              'Only change a method name on the failing call, or add a missing PyPI wheel.')
+              'Only change a method name on the failing call, or add a missing PyPI wheel. The runner is CPU-only, '
+              'headless, CPython 3.12 on x86-64 Linux. Prefer a CPU wheel when the project publishes one.')
     # Mask literal contents before sending the shape of each call to the connector.
     import io
     import tokenize
@@ -185,16 +194,24 @@ def propose(rookie, example, observed, until):
     return choice
 
 
-def execute(example, update, *, rookie=None, deadline=None):
+def execute(example, update, *, rookie=None, deadline=None, reserved_dollars=0):
     rookie = rookie or configured()
-    until = deadline or time.time()+90
+    until = min(time.time()+90, deadline if deadline is not None else float("inf"))
+    token = fly_rookie.CONTROL_DEADLINE.set(time.monotonic()+max(0,until-time.time()))
+    try:
+        return execute_arms(rookie, example, update, until, reserved_dollars)
+    finally:
+        fly_rookie.CONTROL_DEADLINE.reset(token)
+
+
+def execute_arms(rookie, example, update, until, reserved_dollars):
     available = LIMIT
     current = example
     receipt = {"snapshot": example.snapshot, "blocks": list(example.anchors), "attempts": [],
                "runtime": "CPython 3.12.13 on x86-64 Linux"}
     archive = None
     for attempt in range(3):
-        if spend(rookie) >= 4.95:
+        if spend(rookie) + reserved_dollars >= 4.95:
             raise ReviewError("Fly daily budget reached")
         update("Restoring the clean Rookie" if not attempt else "Restoring the Rookie to test the repair")
         result = arm(rookie, current, until, available)
@@ -209,7 +226,7 @@ def execute(example, update, *, rookie=None, deadline=None):
         if label in {"FIXED", "PASS", NO_OUTPUT}:
             archive = starter(current, result["requirements"], label)
             break
-        if attempt == 2:
+        if attempt == 2 or not result["error"] and label != "OUTPUT MISMATCH":
             break
         update("Checking a proposed repair")
         choice = propose(rookie, current, result, until)

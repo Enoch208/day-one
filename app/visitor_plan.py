@@ -79,6 +79,13 @@ def checked_python(source):
     blocked = {"os", "sys", "subprocess", "socket", "requests", "httpx", "urllib", "ctypes", "multiprocessing",
                "tkinter", "pygame", "selenium", "boto3", "openai", "anthropic", "webbrowser"}
     for node in nodes:
+        if isinstance(node, ast.While) and isinstance(node.test, ast.Constant) and node.test.value:
+            raise ReviewError("This example contains an unbounded loop")
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult):
+            a, b = (getattr(part, "value", None) for part in (node.left, node.right))
+            if (isinstance(a, (str, bytes)) and type(b) is int and len(a)*b > 512*1024 or
+                    isinstance(b, (str, bytes)) and type(a) is int and len(b)*a > 512*1024):
+                raise ReviewError("This example exceeds the output limit")
         imports = ([a.name for a in node.names] if isinstance(node, ast.Import)
                    else [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
         if any(i.split(".")[0] in blocked for i in imports):
@@ -190,7 +197,7 @@ def starter(example, requirements, label):
         bundle.writestr("requirements.txt", requirements)
         bundle.writestr("README.md", f"# Your quickstart\n\n{label}\n\nSource snapshot SHA-256: {example.snapshot}\n"
                         f"\nSelected documentation blocks: {', '.join(map(str, example.anchors))}\n\n"
-                        "Use the same Python version and platform as the receipt. In a new virtual environment run:\n\n"
+                        "Use CPython 3.12 on x86-64 Linux. The hashes pin wheels for this platform. In a new virtual environment run:\n\n"
                         "```sh\npython -m pip install --only-binary :all: --require-hashes -r requirements.txt\n"
                         "python example.py\n```\n")
     return buffer.getvalue()

@@ -1,0 +1,181 @@
+import io
+import json
+import threading
+import time
+import zipfile
+from contextlib import closing
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import visitor_fly as fly, visitor_plan as plan
+from app.api import visitor
+from app.auth import OwnerStore, TooManyRequests
+from app.docs_ingestion.fetch import ReviewError, Snapshot
+from app.main import app
+from app.visitor_queue import VisitorQueue
+
+
+def test_official_hosts_and_redirect_boundaries():
+    for url in ("https://evilreadthedocs.io/", "https://github.com.example.org/",
+                "https://docs.random.example/", "https://127.0.0.1/", "https://github.com:99/a",
+                "https://github.com@evil.com/"):
+        with pytest.raises(ReviewError):
+            plan.allowed_url(url)
+    assert plan.allowed_url("https://project.readthedocs.io/example")
+    assert plan.allowed_url("https://docs.example.org/a", ["docs.example.org"])
+    snapshot = Snapshot(("https://github.com/a", "https://127.0.0.1/"), "text/html", b"<pre>print(1)</pre>")
+    with pytest.raises(ReviewError):
+        plan.inspect(snapshot)
+
+
+def test_transcripts_do_not_widen_what_was_verified():
+    blocks = ["pip install pyyaml", ">>> import yaml", '>>> yaml.load("x")\n\n\'x\'']
+    example = plan.select(blocks,[1,2,3],"f"*64)
+    assert example.packages == ("pyyaml",)
+    assert example.verdict(1,"'x'\n") == "FAILED"
+    assert example.verdict(0,"'x'") == "OUTPUT MISMATCH"
+    assert example.verdict(0,"'x'\n") == "PASS"
+    amended = plan.patch(example,{"action":"replace_line","step":2,"line":1,"text":'yaml.safe_load("x")'})
+    assert amended.steps[-1].expected == example.steps[-1].expected
+    assert amended.verdict(0,"'x'\n",True) == "FIXED"
+    with pytest.raises(ReviewError):
+        plan.patch(example,{"action":"replace_line","step":2,"line":1,"text":"print('x')"})
+    script = plan.select(["result = 42"],[1],"a"*64)
+    assert script.verdict(0,"",True) == plan.NO_OUTPUT
+    with zipfile.ZipFile(io.BytesIO(plan.starter(script,"",plan.NO_OUTPUT))) as z:
+        assert z.read("example.py").decode() == script.script()
+        assert z.namelist() == ["example.py","requirements.txt","README.md"]
+
+
+@pytest.mark.parametrize("text", ["import subprocess", "from multiprocessing import Process", "input()",
+                                  "pip install ./project", "pip install git+https://example.org/package",
+                                  "pip install --extra-index-url example.org", "launch(api_key='example')",
+                                  "gym.make('LunarLander-v3', render_mode='human')"])
+def test_refuse_unsupported_effects_before_dispatch(text):
+    with pytest.raises(ReviewError):
+        plan.parse_block(text)
+
+
+def test_fresh_restore_on_each_repair_and_starter_from_last_arm(monkeypatch):
+    observed=[]
+    example = plan.select(["result = 42"],[1],"f"*64)
+    rookie = type("Rookie",(),{"checkpoint":"v1"})()
+    monkeypatch.setattr(fly,"spend",lambda _:0)
+    monkeypatch.setattr(fly,"propose",lambda *a:{"action":"install","package":"some-wheel"})
+    def run(rookie,ex,deadline,limit):
+        observed.append((ex.packages,limit))
+        return dict(exit=0 if ex.packages else 1,stdout="",matched=True,bytes=12,requirements="",
+                    error="ModuleNotFoundError" if not ex.packages else "",missing="")
+    monkeypatch.setattr(fly,"arm",run)
+    result,zipdata=fly.execute(example,lambda _:None,rookie=rookie)
+    assert result["label"]==plan.NO_OUTPUT and zipdata
+    assert observed==[((),fly.LIMIT),(("some-wheel",),fly.LIMIT-12)]
+    monkeypatch.setattr(fly,"spend",lambda _:5)
+    with pytest.raises(ReviewError,match="budget"):
+        fly.execute(example,lambda _:None,rookie=rookie)
+
+
+def test_fifo_private_receipt_sliding_quota_and_campaign(tmp_path):
+    store=OwnerStore(tmp_path/"runs.db")
+    entered,finish=threading.Event(),threading.Event()
+    def run(example,status):
+        entered.set()
+        assert finish.wait(5)
+        return {"label":"PASS"},b"zip"
+    queue=VisitorQueue(store,run)
+    def submit(session,peer):
+        queue.preview(session,[">>> 2 + 2\n4"],"e"*64)
+        return queue.submit(session,peer,"e"*64,[1])
+    try:
+        first=submit("a","peer")
+        assert entered.wait(1)
+        second=submit("b","peer")
+        assert queue.receipt(second,"b")["position"]==1
+        assert queue.receipt(first,"b") is None and queue.download(first,"b") is None
+        submit("a","peer")
+        with pytest.raises(TooManyRequests):
+            submit("new-cookie","peer")
+        finish.set()
+        end=time.monotonic()+2
+        while not queue.download(first,"a") and time.monotonic()<end:
+            time.sleep(.01)
+        assert queue.download(first,"a")==b"zip"
+        with closing(store.connect()) as db,db:
+            now=int(time.time())
+            db.executemany("INSERT INTO visitor_receipts VALUES(?,?,?,?,?)",[(str(i),"other","other",now,"{}") for i in range(37)])
+        with pytest.raises(TooManyRequests):
+            submit("c","p2")
+    finally:
+        finish.set()
+        queue.close()
+
+
+def test_browser_session_bound_flow_and_disabled_entrance(monkeypatch,tmp_path):
+    monkeypatch.setenv("DAY_ONE_DB",str(tmp_path/"site.db"))
+    monkeypatch.setenv("DAY_ONE_ORIGIN","https://testserver")
+    monkeypatch.delenv("DAY_ONE_VISITOR_MODE",raising=False)
+    with TestClient(app,base_url="https://testserver") as c:
+        assert c.get("/quickstart").status_code==404
+        assert "Try your quickstart" not in c.get("/").text
+        store=app.state.owners
+        app.state.visitor=VisitorQueue(store,lambda example,status:({"label":"PASS"},b"starter"))
+        async def get(url,redirects):
+            assert redirects==[]
+            return Snapshot((url,),"text/html",b"<pre>&gt;&gt;&gt; 1 + 1\n2</pre>")
+        monkeypatch.setattr(visitor,"fetch",get)
+        response=c.get("/quickstart")
+        assert response.status_code==200 and response.headers["x-robots-tag"].startswith("noindex")
+        snap=c.post("/quickstart/inspect",json={"url":"https://docs.python.org/example"},headers={"Origin":"https://testserver"}).json()
+        assert snap["blocks"][0]["expected"]
+        submit=c.post("/quickstart/run",json={"snapshot":snap["snapshot"],"blocks":[1]},headers={"Origin":"https://testserver"})
+        assert submit.status_code==202
+        key=submit.json()["id"]
+        assert c.get("/quickstart/run/"+key).status_code==200
+        c.cookies.clear()
+        c.get("/quickstart")
+        assert c.get("/quickstart/run/"+key).status_code==404
+        assert c.get("/quickstart/run/"+key+"/starter.zip").status_code==404
+
+@pytest.mark.parametrize("program,reason", [
+    ("from os import system","system"),
+    ("from os import fork","system"),
+    ("while True:\n    pass","unbounded"),
+    ("print('a' * 600000)","output"),
+])
+def test_reject_resource_abuse_before_execution(program,reason):
+    with pytest.raises(ReviewError,match=reason):
+        plan.parse_block(program)
+
+
+def test_actual_limit_on_subprocess_output_and_time(tmp_path,monkeypatch):
+    import importlib.util
+    import subprocess
+    import sys
+    spec=importlib.util.spec_from_file_location("visitor_arm",Path("runner/visitor/arm.py"))
+    arm=importlib.util.module_from_spec(spec);spec.loader.exec_module(arm)
+    original=subprocess.Popen
+    commands=iter(([sys.executable,"-c","print('x' * 4096)"],[sys.executable,"-c","import time; time.sleep(2)"]))
+    def start(_command,**kwargs):
+        assert kwargs["stdin"] == subprocess.DEVNULL
+        return original(next(commands),**kwargs)
+    monkeypatch.setattr(arm.subprocess,"Popen",start)
+    with pytest.raises(ValueError,match="output limit"):
+        arm.invoke(tmp_path,["example"],time.time()+2,[1024])
+    with pytest.raises(TimeoutError,match="time limit"):
+        arm.invoke(tmp_path,["example"],time.time()+0.1,[1024])
+
+
+def test_repair_caps_and_unknown_billing_fail_closed(monkeypatch):
+    ex=plan.select(["a = 1"],[1],"a"*64)
+    dummy=type("R",(),{"checkpoint":"v1"})()
+    count=[]
+    def arm(r,ex,deadline,size):
+        count.append(ex)
+        return dict(exit=1,stdout="",bytes=1,error="TypeError",missing="",requirements="",matched=False)
+    monkeypatch.setattr(fly,"arm",arm)
+    monkeypatch.setattr(fly,"spend",lambda _:0)
+    monkeypatch.setattr(fly,"propose",lambda *a:{"action":"install","package":"package"+str(len(count))})
+    receipt,archive=fly.execute(ex,lambda msg:None,rookie=dummy)
+    assert len(count)==3 and len(receipt["attempts"])==3 and archive is None

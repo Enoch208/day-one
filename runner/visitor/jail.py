@@ -28,7 +28,7 @@ def confine(install):
         fsync fdatasync flock chmod fchmod umask utimensat getpriority poll ppoll select pselect6
     """.split()
     if install:
-        permitted += "connect getsockname getpeername setsockopt getsockopt recvfrom recvmsg sendto sendmsg shutdown socket".split()
+        permitted += "connect getsockname getpeername setsockopt getsockopt recvfrom recvmsg sendto sendmsg shutdown socket rmdir fchmodat link linkat symlink symlinkat sendfile copy_file_range utimes futimesat".split()
     for name in permitted:
         number = lib.seccomp_syscall_resolve_name(name.encode())
         if number >= 0 and lib.seccomp_rule_add_array(ctx, 0x7fff0000, number, 0, None):
@@ -46,7 +46,7 @@ if __name__ == "__main__":
     confine(install)
     if install:
         sys.argv = ["pip", "--isolated", "--disable-pip-version-check", "install", "--no-input", "--no-cache-dir",
-                    "--no-compile", "--only-binary", ":all:", "--index-url", "https://pypi.org/simple",
+                    "--progress-bar", "off", "--no-compile", "--only-binary", ":all:", "--index-url", "https://pypi.org/simple",
                     "--target", "/work/packages", "--report", "/work/report.json", *sys.argv[2:]]
         sys.path.append("/python/lib/python3.12/site-packages")
         runpy.run_module("pip", run_name="__main__")

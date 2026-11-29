@@ -2,6 +2,8 @@ import json
 import os
 import re
 import subprocess
+import time
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -15,11 +17,19 @@ FILES = ("day_one_calc.py", "example.py", "complete.json", "incomplete.json")
 SETTINGS = tuple(f"DAY_ONE_ROOKIE_{key}" for key in ("ORG", "NAME", "ID", "PYTHON", "CHECKPOINT", "BASELINE_SHA256"))
 
 
+CONTROL_DEADLINE = ContextVar("fly_control_deadline", default=None)
+
+
 class FlyRookieBoundaryError(OSError):
     pass
 
 
 def command(args, *, body=None, timeout=16):
+    deadline = CONTROL_DEADLINE.get()
+    if deadline is not None:
+        timeout = min(timeout, deadline - time.monotonic())
+        if timeout <= 0:
+            raise TimeoutError("Run time limit reached")
     try:
         return subprocess.run(["sprite", *args], input=body or "", text=True, check=True, capture_output=True,
                               timeout=timeout, env={**os.environ, "UPGRADE_CHECK": "false", "NO_COLOR": "1"}).stdout

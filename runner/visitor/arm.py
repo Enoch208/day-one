@@ -128,10 +128,13 @@ def arm(job):
                     break
             # Pass only a bounded exception class and missing import name to the model.
             last = err.decode(errors="replace").splitlines()[-1:] or [""]
-            error = re.match(r"([\w.]+(?:Error|Exception)):", last[0])
+            error = re.match(r"([\w.]+(?:Error|Exception|DependencyNotInstalled)):", last[0])
             missing = re.fullmatch(r"ModuleNotFoundError: No module named '([a-zA-Z0-9_.]+)'", last[0])
+            required = re.search(r": ([A-Za-z][A-Za-z0-9_-]{0,55}) is not installed", last[0])
+            if code and re.search(r"(no available video device|couldn.t open.*display|could not connect to display)",last[0],re.I):
+                return {"blocked":"The example requires a display","bytes":before-remaining[0]}
             return {"exit": code, "outputs": outputs, "requirements": lock,
-                    "error": error[1] if error else "", "missing": missing[1] if missing else "",
+                    "error": error[1] if error else "", "missing": missing[1] if missing else required[1] if required else "",
                     "bytes": before-remaining[0]}
         finally:
             subprocess.run(["umount", "--recursive", root], check=True)
