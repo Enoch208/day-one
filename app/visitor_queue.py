@@ -2,6 +2,7 @@
 import fcntl
 import hashlib
 import json
+import os
 import secrets
 import threading
 import time
@@ -35,6 +36,9 @@ def sha(value):
 class VisitorQueue:
     def __init__(self, store, execute=None):
         self.store = store
+        self.judge_reserve = int(os.getenv("DAY_ONE_VISITOR_JUDGE_RESERVE") or 0)
+        if not 0 <= self.judge_reserve <= min(DAILY, CAMPAIGN):
+            raise ValueError("Invalid judging reservation")
         self.guide_keys = {(row["source"], row["snapshot"], tuple(row["blocks"])):row["key"]
                            for row in json.loads(visitor_catalog.CATALOG.read_text())}
         self.execute = execute
@@ -100,9 +104,10 @@ class VisitorQueue:
                                     (now-3600,session,peer)).fetchone()[0]
                 today, total = db.execute("SELECT COUNT(CASE WHEN started>=? THEN 1 END),COUNT(*) FROM visitor_receipts",
                                           (midnight,)).fetchone()
-                if recent >= HOURLY or today >= DAILY:
+                reserve = 0 if judge_invite else self.judge_reserve
+                if recent >= HOURLY or today >= DAILY - reserve:
                     raise TooManyRequests()
-                if total >= CAMPAIGN:
+                if total >= CAMPAIGN - reserve:
                     raise ReviewError("The visitor run budget has been used")
                 db.execute("INSERT INTO visitor_receipts VALUES(?,?,?,?,NULL)", (token,session,peer,now))
             self.pending.append((token,session,example,judge_invite))

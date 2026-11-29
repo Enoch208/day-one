@@ -431,3 +431,24 @@ def test_judge_invitation_is_bound_to_the_visitor_session(tmp_path, monkeypatch)
         finally:
             app.state.visitor.close()
             app.state.visitor = None
+
+
+def test_daily_public_limit_preserves_judging_seats_without_relaxing_hourly_limit(tmp_path, monkeypatch):
+    monkeypatch.setenv("DAY_ONE_VISITOR_JUDGE_RESERVE", "4")
+    store = OwnerStore(tmp_path / "site.db")
+    queue = VisitorQueue(store, lambda ex, update, **kwargs: ({"label":plan.NO_OUTPUT}, None))
+    try:
+        with closing(store.connect()) as db, db:
+            db.executemany("INSERT INTO visitor_receipts VALUES (?,?,?,?,?)",
+                           [(str(i), "other", "other", int(time.time()), "{}") for i in range(36)])
+        for invited in (False, True, True, True, True):
+            queue.preview("session", ["value = 1"], "a"*64)
+            with closing(store.connect()) as db:
+                previous = db.execute("SELECT COUNT(*) FROM visitor_receipts WHERE session='session'").fetchone()[0]
+            if not invited or previous == 3:
+                with pytest.raises(TooManyRequests):
+                    queue.submit("session", "peer", "a"*64, [1], judge_invite=invited)
+            else:
+                queue.submit("session", "peer", "a"*64, [1], judge_invite=invited)
+    finally:
+        queue.close()
