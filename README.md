@@ -9,7 +9,7 @@
 [![Tests](https://github.com/Enoch208/day-one/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Enoch208/day-one/actions/workflows/ci.yml)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB)](pyproject.toml)
 
-[Open the Observatory](https://day-one-bvetf.sprites.app/) · [Try PyYAML live](https://day-one-bvetf.sprites.app/quickstart?guide=pyyaml) · [Replay the repair](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml) · [Run locally](#run-locally)
+**[Watch the demo on YouTube](https://youtu.be/LR4uYZD06v0)** · [Open the Observatory](https://day-one-bvetf.sprites.app/) · [Try PyYAML live](https://day-one-bvetf.sprites.app/quickstart?guide=pyyaml) · [Replay the repair](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml) · [Run locally](#run-locally)
 
 </div>
 
