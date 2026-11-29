@@ -7,6 +7,8 @@ import os
 import re
 import secrets
 import time
+
+import httpx
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from urllib.parse import urlencode
@@ -135,6 +137,39 @@ def clear_grant(current, policy, api):
         raise ReviewError("Ollama grant cleanup needs operator attention")
 
 
+def wheel_candidate(name, until):
+    """Read PyPI's per-release file list, without fetching or importing distribution code."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,90}",name):
+        return None
+    # The project's unversioned JSON can include its entire release history.
+    # Use the simple project's current-version header/JSON, then limit the response.
+    url="https://pypi.org/pypi/"+name+"/json"
+    try:
+        with httpx.Client(trust_env=False,timeout=max(.05,min(2,until-time.time()))) as client:
+            with client.stream("GET",url,headers={"Accept-Encoding":"identity"}) as response:
+                if response.status_code!=200:
+                    return None
+                body=bytearray()
+                for chunk in response.iter_bytes(16384):
+                    if len(body)+len(chunk)>4_000_000 or time.time()>=until:
+                        return None
+                    body.extend(chunk)
+        data=json.loads(body)
+        for row in data["urls"]:
+            if row.get("yanked") or row.get("packagetype")!="bdist_wheel":
+                continue
+            tags=row["filename"][:-4].rsplit("-",3)[1:]
+            if len(tags)!=3:
+                continue
+            py,abi,platform=tags
+            if ((platform=="any" or "manylinux" in platform and "x86_64" in platform)
+                    and (py=="cp312" or "py3" in py.split(".") or abi=="abi3" and re.fullmatch(r"cp3(?:[5-9]|1[0-2])",py))):
+                return name
+    except (ValueError,KeyError,TypeError,httpx.HTTPError):
+        return None
+    return None
+
+
 def propose(rookie, example, observed, until):
     conn = os.getenv("DAY_ONE_VISITOR_OLLAMA", "")
     mentor = os.getenv("DAY_ONE_VISITOR_MODEL_SPRITE", "")
@@ -166,11 +201,18 @@ def propose(rookie, example, observed, until):
         return ["".join(line) for line in chars]
     details = {"error": observed["error"], "missing_import": observed["missing"], "packages": example.packages,
                "steps": [masked(s.source) for s in example.steps]}
-    body = {"model": model, "temperature": 0, "max_tokens": 1024, "stream": False,
+    missing = observed["missing"].split(".")[0]
+    if missing:
+        details["available_wheels"] = [value for name in (missing+"-cpu",missing)
+                                        if (value:=wheel_candidate(name,until))]
+        system += " Use the listed compatible wheel when available. Prefer the CPU variant. If none is listed, identify the distribution that provides the missing import."
+    if observed.get("parameter"):
+        details["missing_call_parameter"]=observed["parameter"]
+    body = {"model": model, "reasoning_effort":"low", "response_format":{"type":"json_object"}, "temperature": 0, "max_tokens": 1024, "stream": False,
             "messages": [{"role":"system","content":system},{"role":"user","content":json.dumps(details)}]}
     with grant(rookie, conn, mentor, until):
         raw = call(rookie, ["exec", "-o", rookie.org, "-s", mentor, "--stdin", "--no-port-forward", "--",
-                            "curl", "--silent", "--fail", "--noproxy", "*", "--max-time", "18", "--max-filesize", "32768",
+                            "curl", "--silent", "--fail", "--noproxy", "*", "--max-time", str(max(1,min(30,int(until-time.time())-8))), "--max-filesize", "32768",
                             "-H", "Content-Type: application/json", "--data-binary", "@-",
                             "https://api.sprites.dev/v1/gateway/ollama/"+conn+"/v1/chat/completions"], until, json.dumps(body))
     response = json.loads(raw)["choices"][0]
@@ -191,6 +233,12 @@ def propose(rookie, example, observed, until):
             if change:
                 choice["text"] = original[:match.start()] + change[1] + original[match.end():]
                 break
+    if choice.get("action")=="install":
+        requirement = choice.get("package")
+        if not isinstance(requirement,str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,90}",requirement):
+            return {"action":"stop"}
+        if not wheel_candidate(requirement,until):
+            raise ReviewError("The proposed package has no confirmed compatible PyPI wheel")
     return choice
 
 

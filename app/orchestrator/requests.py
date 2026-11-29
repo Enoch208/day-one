@@ -3,7 +3,7 @@ import json
 import os
 import sqlite3
 import subprocess
-from contextlib import closing, contextmanager
+from contextlib import ExitStack, closing, contextmanager
 from pathlib import Path
 
 from app import watch
@@ -145,7 +145,11 @@ class RequestStore:
             ).fetchone():
                 raise rookies.ReservationConflict("Rookie is not enabled")
             suffix = ".worker.lock" if worker == rookies.PRIMARY else ".worker-2.lock"
-            with self.path.with_name(self.path.name + suffix).open("a") as handle:
+            with ExitStack() as locks:
+                if os.getenv("DAY_ONE_VISITOR_MODE") == "staging":
+                    site = locks.enter_context(self.path.with_name(self.path.name+".site-worker.lock").open("a"))
+                    fcntl.flock(site, fcntl.LOCK_EX)
+                handle = locks.enter_context(self.path.with_name(self.path.name + suffix).open("a"))
                 fcntl.flock(handle, fcntl.LOCK_EX)
 
                 def interrupt_unfinished():

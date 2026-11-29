@@ -22,12 +22,15 @@ byId('inspect').onsubmit = async event => {
     snapshot = data.snapshot;
     const choices = byId('choices');
     choices.replaceChildren();
+    const other = byId('other-choices');
+    other.replaceChildren();
     for (const block of data.blocks) {
       const details = document.createElement('details');
       const label = document.createElement('label');
       const check = document.createElement('input');
       check.type = 'checkbox';
       check.value = block.id;
+      check.checked = data.suggested.includes(block.id);
       check.disabled = Boolean(block.reason);
       label.append(check, ' Block ' + block.id + (block.install ? ' · install' : block.expected ? ' · documented output' : ''));
       const summary = document.createElement('summary');
@@ -36,8 +39,11 @@ byId('inspect').onsubmit = async event => {
       pre.textContent = block.text;
       details.append(summary, pre);
       if (block.reason) label.append(' · ' + block.reason);
-      choices.append(label, details);
+      details.open = check.checked;
+      (check.checked ? choices : other).append(label, details);
     }
+    byId('alternatives').hidden = !other.children.length;
+    byId('alternatives').open = !choices.children.length;
     byId('blocks').hidden = !data.blocks.some(block => !block.reason);
     message(byId('blocks').hidden ? 'BLOCKED · No supported Python blocks on this page.' : 'Snapshot ready to review.');
   } catch (error) { message(error.message); }
@@ -65,7 +71,7 @@ async function follow(id) {
 
 byId('blocks').onsubmit = async event => {
   event.preventDefault();
-  const blocks = [...byId('choices').querySelectorAll(':checked')].map(el => Number(el.value));
+  const blocks = [...byId('blocks').querySelectorAll(':checked')].map(el => Number(el.value)).sort((a, b) => a-b);
   if (!blocks.length) return message('Choose at least one Python example.');
   const button = byId('blocks').querySelector('button');
   button.disabled = true;

@@ -1,19 +1,21 @@
 {% extends "base.html" %}
 {% block title %}Try your quickstart{% endblock %}
 {% block body %}
-<section class="sheet">
+<section class="page-title">
   <h1>Try your Python quickstart</h1>
-  <p>Paste a public documentation URL and choose the example to run on a clean Sprite. Only this browser session can view the result.</p>
-  <form id="inspect"><label for="url">Documentation URL</label>
+  <p class="lede">Paste a public documentation URL and choose the example to run on a clean Sprite. Only this browser session can view the result.</p>
+</section>
+<div class="tool-content form-layout">
+  <form id="inspect" class="form panel"><label for="url">Documentation URL</label>
     <input id="url" name="url" type="url" required maxlength="2048" placeholder="https://…" autocomplete="off">
     <button class="button" type="submit">Inspect page</button>
   </form>
-  <form id="blocks" hidden><h2>Choose the example</h2>
+  <form id="blocks" class="form panel" hidden><h2>Choose the example</h2>
     <p>Include the documented install and import blocks your example uses. Day One runs the selected blocks in page order. Each run has 90 seconds.</p>
-    <div id="choices"></div><button type="submit" class="button">Run on a clean Sprite</button>
+    <div id="choices"></div><details id="alternatives"><summary>Other blocks on this page</summary><div id="other-choices"></div></details><button type="submit" class="button">Run on a clean Sprite</button>
   </form>
   <p id="status" role="status" aria-live="polite"></p>
   <div id="receipt"></div><a id="download" hidden class="button">Download starter zip</a>
-</section>
+</div>
 <script type="module" src="/static/visitor.js"></script>
 {% endblock %}

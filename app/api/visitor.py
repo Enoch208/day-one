@@ -6,11 +6,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.owner import DB, trusted_origin
 from app.docs_ingestion.fetch import ReviewError, fetch
-from app.visitor_plan import allowed_url, inspect, parse_block
+from app.visitor_plan import allowed_url, inspect, parse_block, suggested_blocks
 from app.visitor_queue import sha
 
 router = APIRouter(prefix="/quickstart", include_in_schema=False)
@@ -69,6 +70,10 @@ async def preview(body: URL, request: Request, visitor: Visitor, db: DB):
     hosts = tuple(filter(None,os.getenv("DAY_ONE_VISITOR_DOCS_HOSTS","").split(",")))
     url = allowed_url(body.url,hosts)
     snapshot = await fetch(url,[])  # same approved host throughout every redirect
+    return await run_in_threadpool(describe,service(request),visitor,snapshot,hosts)
+
+
+def describe(queue,visitor,snapshot,hosts):
     blocks,digest = inspect(snapshot,hosts)
     rows=[]
     for i,text in enumerate(blocks,1):
@@ -78,10 +83,10 @@ async def preview(body: URL, request: Request, visitor: Visitor, db: DB):
         except ReviewError as error:
             reason=str(error)
             steps,packages=(),()
-        rows.append({"id":i,"text":text,"reason":reason,"expected":any(s.expected is not None for s in steps),
+        rows.append({"id":i,"text":text.text,"reason":reason,"expected":any(s.expected is not None for s in steps),
                      "install":bool(packages)})
-    service(request).preview(visitor,blocks,digest)
-    return {"snapshot":digest,"source":snapshot.urls[-1],"blocks":rows}
+    queue.preview(visitor,blocks,digest)
+    return {"snapshot":digest,"source":snapshot.urls[-1],"blocks":rows,"suggested":suggested_blocks(blocks)}
 
 
 @router.post("/run", status_code=202, dependencies=[Depends(trusted_origin)])

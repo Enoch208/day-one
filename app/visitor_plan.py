@@ -6,6 +6,8 @@ import re
 import zipfile
 from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
+from html.parser import HTMLParser
+from markdown_it import MarkdownIt
 
 from app.docs_ingestion.fetch import ReviewError, canonical_url
 from app.docs_ingestion.review import Candidate, make_plan
@@ -99,7 +101,87 @@ def checked_python(source):
     return nodes
 
 
-def parse_block(text):
+@dataclass(frozen=True)
+class DocumentBlock:
+    text: str
+    expected: str | None = None
+    reason: str = ""
+
+
+class BlockContext(HTMLParser):
+    """Capture prose between code blocks and language hints from common docs renderers."""
+    def __init__(self):
+        super().__init__()
+        self.stack = []
+        self.between = []
+        self.contexts = []
+
+    def handle_starttag(self, tag, attrs):
+        if len(self.stack) > 128:
+            raise ReviewError("Documentation markup is too deeply nested")
+        attrs = dict(attrs)
+        classes = (attrs.get("class") or "").split()
+        langs = [m[1] for c in classes if (m := re.fullmatch(r"(?:language|highlight)-([a-z0-9+_-]+)", c))]
+        lang = next(iter(langs), self.stack[-1][1] if self.stack else "")
+        if tag not in {"br","hr","img","input","meta","link","source","wbr","area","base","embed","param","track","col"}:
+            self.stack.append((tag,lang))
+        if tag == "pre":
+            self.contexts.append((" ".join(self.between)[-500:],lang))
+            self.between.clear()
+        elif tag == "code" and lang and self.contexts and any(t=="pre" for t,_ in self.stack):
+            self.contexts[-1] = (self.contexts[-1][0],lang)
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack)-1,-1,-1):
+            if self.stack[i][0]==tag:
+                del self.stack[i:]
+                break
+
+    def handle_data(self, text):
+        if not any(t in {"pre","script","style","template","head"} for t,_ in self.stack):
+            self.between.append(text)
+
+
+def with_context(snapshot, texts):
+    source = snapshot.data.decode("utf-8-sig")
+    if snapshot.media in {"text/html","application/xhtml+xml"}:
+        parser=BlockContext()
+        parser.feed(source)
+        contexts=parser.contexts
+    else:
+        contexts=[]
+        gap=[]
+        for token in MarkdownIt("commonmark").parse(source):
+            if token.type in {"fence","code_block"}:
+                contexts.append((" ".join(gap)[-500:],token.info.strip().lower()))
+                gap.clear()
+            elif token.type=="inline":
+                gap.append(token.content)
+    if len(contexts)!=len(texts):
+        raise ReviewError("Could not identify the source context for every code block")
+    blocks=[]
+    for i,(gap,lang) in enumerate(contexts):
+        block=DocumentBlock(texts[i])
+        if i and (lang in {"output","stdout"} or re.search(r"(?:output|prints?|produces?|displays?|gives?)\s*[:.]?\s*$",gap,re.I)):
+            previous=blocks[-1]
+            if not previous.reason and previous.expected is None:
+                blocks[-1]=replace(previous,expected=texts[i].rstrip("\n")+"\n")
+            block=replace(block,reason="Documented output for the preceding block")
+        elif lang and lang not in {"python","python3","py","pycon","ipython3","default","none","text",
+                                    "sh","shell","bash","console","plaintext"}:
+            block=replace(block,reason="This block is not Python")
+        blocks.append(block)
+    return blocks
+
+
+def parse_block(block):
+    expected = None
+    if isinstance(block, DocumentBlock):
+        if block.reason:
+            raise ReviewError(block.reason)
+        text, expected = block.text, block.expected
+    else:
+        text = block
     text = text.strip("\n")
     install = re.fullmatch(r"(?:\$ )?(?:python(?:3)? -m )?pip(?:3)? install ([^\n]+)", text.strip())
     if install:
@@ -130,7 +212,9 @@ def parse_block(text):
     nodes = checked_python(text)
     if all(isinstance(n, (ast.Module, ast.Expr, ast.Constant, ast.Load, ast.Name)) for n in nodes):
         raise ReviewError("No executable Python example found")
-    return (Step(text, False, None),), ()
+    if re.search(r"(?im)^\s*#\s*(?:expected )?output\s*:",text):
+        raise ReviewError("Inline output annotations need an unambiguous transcript")
+    return (Step(text, False, expected),), ()
 
 
 def inspect(snapshot, docs_hosts=()):
@@ -138,7 +222,7 @@ def inspect(snapshot, docs_hosts=()):
         allowed_url(url, docs_hosts)
     plan = make_plan(Candidate(url=snapshot.urls[0], goal="Run the selected documented Python example"),
                      "Compare with documented output", snapshot)
-    return [block["text"] for block in plan["examples"]], plan["source_sha256"]
+    return with_context(snapshot, [block["text"] for block in plan["examples"]]), plan["source_sha256"]
 
 
 def select(blocks, anchors, digest):
@@ -201,3 +285,35 @@ def starter(example, requirements, label):
                         "```sh\npython -m pip install --only-binary :all: --require-hashes -r requirements.txt\n"
                         "python example.py\n```\n")
     return buffer.getvalue()
+
+
+def suggested_blocks(blocks):
+    """Suggest one reviewable example and its documented setup, in page order."""
+    imports = {}
+    first_install = None
+    candidates = []
+    import builtins
+    for i, block in enumerate(blocks, 1):
+        try:
+            steps, packages = parse_block(block)
+        except ReviewError:
+            continue
+        if packages:
+            if first_install is None:
+                first_install = i
+            continue
+        trees = [ast.parse(step.source) for step in steps]
+        statements = [stmt for tree in trees for stmt in tree.body]
+        aliases = {alias.asname or alias.name.split(".")[0] for tree in trees for node in ast.walk(tree)
+                   if isinstance(node, (ast.Import, ast.ImportFrom)) for alias in node.names}
+        if statements and all(isinstance(stmt, (ast.Import, ast.ImportFrom)) for stmt in statements):
+            imports.update({name:i for name in aliases})
+            continue
+        loaded = {n.id for tree in trees for n in ast.walk(tree) if isinstance(n,ast.Name) and isinstance(n.ctx,ast.Load)}
+        defined = {n.id for tree in trees for n in ast.walk(tree) if isinstance(n,ast.Name) and isinstance(n.ctx,ast.Store)}
+        needed = loaded - defined - aliases - set(vars(builtins))
+        setup = {imports[name] for name in needed if name in imports}
+        unresolved = needed-imports.keys()
+        ids = sorted({i, *setup, *([first_install] if first_install else [])})
+        candidates.append((bool(unresolved), not any(s.expected is not None for s in steps), i, ids))
+    return min(candidates)[-1] if candidates else []

@@ -179,3 +179,25 @@ def test_repair_caps_and_unknown_billing_fail_closed(monkeypatch):
     monkeypatch.setattr(fly,"propose",lambda *a:{"action":"install","package":"package"+str(len(count))})
     receipt,archive=fly.execute(ex,lambda msg:None,rookie=dummy)
     assert len(count)==3 and len(receipt["attempts"])==3 and archive is None
+
+
+def test_documented_output_in_separate_html_or_markdown_block():
+    for media,body in [
+        ("text/html",b"<pre>print(2)</pre><p>Expected output:</p><pre>2</pre>"),
+        ("text/markdown",b"```python\nprint(2)\n```\nOutput:\n\n```output\n2\n```"),
+    ]:
+        blocks,digest=plan.inspect(Snapshot(("https://docs.python.org/q",),media,body))
+        ex=plan.select(blocks,[1],digest)
+        assert ex.verdict(0,"2\n")=="PASS"
+        assert ex.verdict(0,"3\n")=="OUTPUT MISMATCH"
+        with pytest.raises(ReviewError):
+            plan.select(blocks,[1,2],digest)
+
+
+def test_non_python_fences_and_two_coordinate_checks():
+    blocks,digest=plan.inspect(Snapshot(("https://github.com/q",),"text/markdown",b"```javascript\nconsole.log(1)\n```"))
+    with pytest.raises(ReviewError):
+        plan.select(blocks,[1],digest)
+    ex=plan.select([">>> print(1)\n1\n>>> print(2)\n2"],[1],"a"*64)
+    assert ex.checks()==[1,2]
+    assert "print(2)" not in ex.script(1)
