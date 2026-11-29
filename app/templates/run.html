@@ -1,10 +1,12 @@
 {% extends "base.html" %}
-{% block title %}{{ report.guide }} · Request{% endblock %}
+{% set names = {"incomplete": "Calculator quickstart, missing a setup step", "complete": "Calculator quickstart, complete guide"} %}
+{% set title = names.get(report.guide, report.guide) %}
+{% block title %}{{ title }} · Request{% endblock %}
 {% block body %}
-<section class="page-title compact"><a href="/app">← Workspace</a><h1>{{ report.guide }}</h1><p class="status">{{ "Cancellation requested" if report.cancel_requested and report.state == "RUNNING" else report.state }}</p></section>
+<section class="page-title compact"><a href="/app">← Workspace</a><h1>{{ title }}</h1><p class="status">{{ "Cancellation requested" if report.cancel_requested and report.state == "RUNNING" else report.state }}</p></section>
 <div id="request" data-key="{{ report.request_key }}" data-revision="{{ report.revision }}" data-state="{{ report.state }}" data-cursor="{{ report.events[-1].seq if report.events else 0 }}" data-watch-base="{{ watch_base }}">
 <section class="panel"><h2>Run history</h2><ol id="history">{% for event in report.events %}<li><strong>{{ event.kind }}</strong>
-{% if event.payload.step %} · {{ event.payload.step }}{% endif %}{% if event.payload.reason %} · {{ event.payload.reason }}{% endif %} <time>{{ event.occurred_at }}</time></li>{% endfor %}</ol>
+{% if event.payload.step %} · {{ event.payload.step }}{% endif %}{% if event.payload.reason %} · {{ event.payload.reason }}{% endif %}{% if event.payload.diagnostic %} · <code>{{ event.payload.diagnostic }}</code>{% elif event.payload.stdout %} · printed <code>{{ event.payload.stdout|trim }}</code>{% endif %}{% if event.kind == 'finished' and event.payload.oracle %} · {{ "matched" if event.payload.matched else "did not match" }} the expected output <code>{{ event.payload.oracle.stdout|trim }}</code>{% endif %} <time>{{ event.occurred_at }}</time></li>{% endfor %}</ol>
 <a class="plain" href="/api/requests/{{ report.request_key }}">Open private evidence</a>
 {% if fixture and report.state in ['QUEUED', 'RUNNING'] %}<button class="button" data-action="run">Run approved fixture</button> <button class="text-button" data-action="cancel" {% if report.cancel_requested %}disabled{% endif %}>Cancel baseline</button>{% endif %}
 </section>
@@ -18,7 +20,13 @@
 {% endif %}
 {% if fixture and report.state in ['PASSED','FAILED'] %}
 <section class="panel"><h2>Verification</h2>
-{% if proof %}<p>{{ proof.verdict }}</p><ul>{% for name in ["A","A-prime","X","B"] if name in proof.arms %}<li>{{ name }} · {{ proof.arms[name].status }}</li>{% endfor %}</ul>
+{% if proof %}{% set labels = {"A": "Original guide on a clean start", "A-prime": "Same guide on a second clean start",
+"X": "Proposed fix: " ~ (proof.proposal.change if proof.proposal else "patched guide"), "B": "Fixed guide on a fresh start, checked independently"} %}
+<p class="verdict"><strong>{{ "Fix verified" if proof.verdict == "VERIFIED_REPAIR" else proof.verdict|replace("_", " ")|capitalize }}</strong> <span class="code">{{ proof.verdict }}</span></p>
+<ol class="arms">{% for name in ["A","A-prime","X","B"] if name in proof.arms %}{% set arm = proof.arms[name] %}{% set last = arm.steps[-1] if arm.steps else {} %}
+<li><span class="arm">{{ "A′" if name == "A-prime" else name }}</span> <span>{{ labels[name] }}</span> <strong class="status">{{ arm.status }}</strong>{% if last.diagnostic %} <code>{{ last.diagnostic }}</code>{% elif last.stdout %} printed <code>{{ last.stdout|trim }}</code>{% endif %}</li>{% endfor %}</ol>
+{% if proof.proposal and proof.proposal.diff %}<pre class="diff">{{ proof.proposal.diff }}</pre>{% endif %}
+{% if guest %}<p class="trial-note">In this trial an owned rule proposes the fix. In the recorded Fly run, Ollama proposed the same step and a fresh Sprite returned 42.</p>{% endif %}
 {% if proof.verdict == 'VERIFIED_REPAIR' %}<a href="/api/requests/{{ report.request_key }}/repair-packet">Private repair packet</a>{% endif %} <a href="/api/requests/{{ report.request_key }}/judgment">Private assessment</a>
 {% else %}<button class="button" data-action="experiment">Verify with the owned fixture rule</button>{% endif %}
 </section>

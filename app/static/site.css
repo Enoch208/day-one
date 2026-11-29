@@ -126,3 +126,10 @@ time { color: var(--muted); font-size: .85em }
 .inline-form { margin: 0; display: inline }
 .trial-note { border: 1px solid var(--line); border-radius: 7px; padding: 14px 18px; color: var(--muted); max-width: 72ch; margin-block: 0 24px }
 .trial-note a { color: var(--green) }
+.verdict .code { font-family: var(--mono); font-size: .8rem; color: var(--muted); margin-left: 8px }
+.arms { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 8px }
+.arms li { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; border-top: 1px solid var(--line); padding-top: 8px }
+.arms .arm { font-family: var(--mono); min-width: 2.5ch; font-weight: 600 }
+.arms .status { font-family: var(--mono); font-size: .85rem }
+#history code, .arms code { font-family: var(--mono); font-size: .85rem; overflow-wrap: anywhere }
+.diff { font-family: var(--mono); font-size: .85rem; background: #f1f2ea; padding: 12px; border-radius: 5px }
