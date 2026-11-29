@@ -15,7 +15,7 @@
 
 Day One helps developers get through their first run with an unfamiliar Python library. Give it a supported quickstart, choose the example you want to try, and it follows the instructions on a clean Fly Sprite. If the example breaks, Day One tests a small repair against the answer in the guide. You get a record of what ran and a starter you can download and edit.
 
-Built for Fly.io Hacksgiving. [How it works](#how-it-works) · [Verified examples](#verified-examples) · [Project layout](#project-layout) · [Documentation](#documentation)
+Built for Fly.io Hacksgiving. [Architecture](#architecture) · [Repair sequence](#how-day-one-proved-the-pyyaml-repair) · [Studio and Watch](#owner-handoff-and-watch) · [Verified examples](#verified-examples) · [Project layout](#project-layout) · [Documentation](#documentation)
 
 ## Try it with PyYAML
 
@@ -32,16 +32,87 @@ On a fresh machine the repaired example printed all four names in the documented
 2. **Change the input.** On the recorded repair page, enter `coffee` and `tea` on separate lines and choose **Run my input**. The result should be `['coffee', 'tea']`. [Try your own input](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml#your-input)
 3. **Take it offline.** Choose **Download my example**, extract the ZIP, and run `python3 -S my_example.py` inside the extracted folder with Python 3.12. The ZIP includes the library. The same two items should print on your machine.
 
-## How it works
+## Architecture
 
-| Component | What it does |
+Day One runs the instructions on a disposable machine. A reset must preserve both the evidence used to judge the run and any work a developer has already claimed. The controller keeps the evidence, Rookie runs the trial, and Studio holds the owner’s working copy.
+
+### From a public URL to a run receipt
+
+```mermaid
+flowchart TD
+    Browser["Visitor's browser"] -->|Review a URL and select blocks| Web["Public web Sprite · FastAPI and visitor queue"]
+    Web -->|Fetch the guide| Docs["Approved documentation source"]
+    Web -->|Snapshot hash, block IDs and plan hash| Gateway["Scoped Fly Custom API connector"]
+    Gateway --> Control["Private controller"]
+    Control -->|Fetch again and rebuild the plan| Docs
+    Control -->|Reserve one run| DB[("SQLite admissions and leases")]
+    Control -->|Restore checkpoint and dispatch| Rookie["Dedicated Rookie Sprite"]
+    Rookie -->|Install reviewed wheels| PyPI["PyPI package hosts"]
+    Rookie -->|Exit status, output and diagnostics| Control
+    Control -->|Request a bounded repair if needed| Model["Ollama via Fly connector"]
+    Model -->|Proposed change| Control
+    Control -->|Progress, receipt and eligible starter| Web
+    Web -->|Session-private result| Browser
+```
+
+1. **Review the source.** The web service fetches an approved documentation URL, identifies the Python blocks and installation step, and shows the visitor what will run. The request binds the selection to a snapshot of the page. The private controller fetches the source independently and recomputes both the snapshot and the plan. If either changed, the visitor must review the new version. [Plan construction](app/visitor_plan.py) · [Controller admission](app/visitor_controller.py)
+2. **Run the original instructions.** The web queue orders submissions. A separate SQLite lease on the controller reserves the dedicated Rookie for one run at a time. Before each attempt, the controller restores its checkpoint. Installation can reach the two PyPI package hosts. The selected example then runs offline, without provider credentials. [Queue](app/visitor_queue.py) · [Rookie execution](app/visitor_fly.py)
+3. **Test a proposed repair.** On an eligible failure, the controller can ask Ollama for one supported change, such as adding a package extra or replacing a method call. The controller validates the proposal and restores Rookie before trying it. The hosted visitor path allows up to two repair attempts after the baseline, within a shared 90-second deadline. [Repair and retry loop](app/visitor_fly.py) · [Visitor acceptance checks](docs/OPTION_B_ACCEPTANCE.md)
+4. **Return the evidence.** The browser receives progress during execution. The final receipt ties the result to the source snapshot, selected blocks, package setup, and individual attempts. For each completed attempt it records the program hash, exit status, output hash, and diagnostic. SQLite keeps the receipt so the same browser session can reopen it. Eligible starter ZIPs stay in memory for up to 15 minutes. A visitor ZIP contains the selected Python, reproduction instructions, and requirements with wheel hashes. The recorded PyYAML replay also offers an offline distribution with the library bundled. [Controller transport](app/visitor_transport.py) · [Receipt and download handling](app/visitor_queue.py)
+
+### How Day One proved the PyYAML repair
+
+The recorded PyYAML experiment asked two separate questions. Would the original failure recur on a clean machine? Would the proposed correction reproduce the answer printed in the tutorial? The recorded experiment contains five checks. The public visitor queue uses the shorter retry policy described above.
+
+```mermaid
+sequenceDiagram
+    participant M as Mentor
+    participant R as Rookie
+    participant O as Ollama
+    participant S as Studio
+    M->>R: A · run the documented example
+    R-->>M: TypeError, missing Loader
+    M->>R: A′ · restore and repeat the original
+    R-->>M: Same TypeError
+    M->>O: Request one change using the failure and expected output
+    O-->>M: Replace yaml.load with yaml.safe_load
+    M->>R: X · try the proposed line
+    R-->>M: Four documented names match
+    M->>R: B · restore and verify the edited example
+    R-->>M: Same four names in the same order
+    M->>S: Rebuild independently and replay the exported starter
+    S-->>M: Documented output reproduced
+```
+
+The expected list was extracted from the saved tutorial before the model proposed its edit. The controller can therefore catch a program that exits successfully but prints the wrong values. The receipt includes the exact exception, Python and package versions, program digests, and outputs for the individual runs. [Recorded experiment](docs/PYYAML_HERO.md) · [Machine-readable receipt](targets/hero/receipt.json)
+
+| Visitor result | What a developer can conclude |
 | --- | --- |
-| **Mentor** | Keeps the reviewed instructions, the expected result, and the run history. Its private controller coordinates execution and asks for a bounded repair when needed. |
-| **Rookie** | Restores a clean checkpoint, installs the approved packages, and runs the selected code. The hosted visitor runner downloads wheels from PyPI and runs the example with networking disabled. |
-| **Studio** | Independently rebuilds a verified example in a separate workspace. In the owner workflow, a developer can claim Studio and keep editing while Rookie handles later runs. The public walkthrough offers a downloadable starter. |
-| **Watch** | Checks approved sources for changes. A changed revision goes back for review. In the PyYAML rehearsal, Watch caught a changed cookbook link and the owner’s program still ran in Studio. |
+| `PASS` | The original example produced the documented output. |
+| `FIXED` | An accepted change produced that output after a fresh restore. |
+| Ran without errors, no documented output to compare | The program completed. The page supplied no expected value to verify. |
+| `OUTPUT MISMATCH` | The program completed, but its output differed from the guide. |
+| `FAILED` | The example exited with an error. The receipt identifies the attempt and diagnostic. |
+| `BLOCKED` | A prerequisite or policy stopped the run. The receipt gives the reason, such as missing credentials or a required external service. |
+| `INCONCLUSIVE` | An execution condition, such as an expired deadline or an unconfirmed worker boundary, prevented a reliable conclusion. |
 
-The expected answer comes from the reviewed page. A model can suggest a fix, but the controller compares the actual output with that original answer after a fresh run. When a guide gives no expected output, the receipt says **“ran without errors, no documented output to compare.”** Examples that need credentials, external services, unsupported GUI operations, or source builds can be blocked. [Visitor acceptance checks](docs/OPTION_B_ACCEPTANCE.md) · [Watch and Studio receipts](docs/PYYAML_HERO.md#watch-recheck-on-fly)
+### Owner handoff and Watch
+
+The public visitor gets a portable starter. A signed-in owner with a configured private Studio can also claim a working directory. The owner approves workspace access, Studio rebuilds and checks the example, and the claim identifies the workspace generation. Future Rookie resets take place on a different Sprite. [Owner takeover record](docs/PYYAML_HERO.md#authenticated-owner-takeover)
+
+```mermaid
+flowchart TD
+    Owner["Signed-in owner"] -->|Approve workspace access| Studio["Private Studio"]
+    Studio -->|Verified directory and starter| Work["Owner edits and runs their program"]
+    Owner -->|Enroll an approved source| Watch["Watch checks the approved source"]
+    Timer["Signed scheduler wake"] --> Watch
+    Watch --> Changed{"Did the source change?"}
+    Changed -->|No| Keep["Keep the recorded baseline"]
+    Changed -->|Yes| Review["Open a source review"]
+    Review -->|Owner reviews the revision| Updated["New approved source snapshot"]
+```
+
+A source edit can be as small as a changed link. Watch therefore records the revision and asks for review before the example is run again. In the historical PyYAML rehearsal, a cookbook link changed, an operator approved the source and reran the example, and the owner’s second program still printed `['first', 'next']` in Studio. Its file hash also matched the earlier copy. [Watch behavior](docs/URL_WATCH.md) · [Rehearsal receipt](targets/hero/pyyaml-watch.json)
 
 ## Verified examples
 
@@ -96,7 +167,18 @@ FastAPI serves the checked-in browser bundle. When editing `frontend/`, run `npm
 
 ## Integrations
 
-Fly Sprites provide the execution environments. A scoped Fly connector connects the public service to the private controller, and Ollama proposes repairs. The owner workflow also has separately recorded checks for TypeSafe AI’s Jev assessments, Apify source monitoring, Pinecone repair retrieval, and Box receipt archiving. Each record describes the operation performed and its limits. [Partner records](docs/PARTNER_BOARD.md) · [Fly qualification](docs/FLY_QUALIFICATION.md)
+The hosted visitor demo uses Fly for execution and Ollama for repair proposals. The other providers below have separate qualification records. The workflow column identifies where each one was exercised.
+
+| Provider | Workflow | Recorded operation |
+| --- | --- | --- |
+| Fly.io | Hosted visitor | The public Sprite submits a reviewed plan through a scoped Custom API connector. The private controller restores Rookie before each attempt. |
+| Ollama | Repair | A model receives a bounded failure case and proposes an edit. The PyYAML receipt records one proposal and the subsequent output checks. |
+| TypeSafe AI / Jev | Failure assessment | Jev assessed the failure metadata in three qualified rehearsals and returned “Uncertain” in all three. The public judging controller ran with Jev disabled. |
+| Apify | Owner Watch | Mentor read an approved dataset snapshot and opened a review when the source changed. |
+| Pinecone | Repair retrieval | The qualification retrieved a sanitized record tied to the source digest. |
+| Box | Evidence archive | The qualification stored and retrieved a synthetic receipt and checked that its bytes matched. |
+
+[Partner records and limits](docs/PARTNER_BOARD.md) · [Fly qualification](docs/FLY_QUALIFICATION.md) · [Native repair runbook](docs/CONNECTOR_REPAIR.md)
 
 ## Documentation
 
