@@ -13,7 +13,7 @@
 | G8 · Partner board | The rehearsed bundle recorded passes for Fly.io, Ollama and TypeSafe. A subsequent check verified Apify dataset access. Box and Pinecone await scoped sandbox access. [Six-partner board](PARTNER_BOARD.md#live-partner-qualification) |
 | G9 · Evidence integrity | The sealed holdout regenerated 13 of 14 verified recoveries and zero false certifications across 13 replays. The false-success case was rejected. [Holdout](HELD_OUT_EVALUATION.md) |
 | G10 · Usability | The isolated rehearsal verified a reviewed replay, Observatory, proof and connector pages, local owner claim, badge/card and starter download. A private Fly staging check returned HTTP 200 for the Observatory and evidence routes, and HTTP 401 for owner routes. Public access for organizers remains pending. |
-| G11 · Qualified depth | Both GPT-OSS variants independently recovered the calculator on Fly. Jev returned 15 validated held-out judgments. Apify source-change Watch and the Box and Pinecone sandbox receipts remain open. [Models](MODEL_RECEIPTS.md#live-two-model-comparison-on-fly) · [Calibration](HELD_OUT_EVALUATION.md#jev-calibration) |
+| G11 · Qualified depth | Both GPT-OSS variants independently recovered the calculator on Fly. Jev returned 15 validated held-out judgments. Signed Apify Watch recorded one review and one alert on Fly. The Box and Pinecone sandbox receipts remain open. [Models](MODEL_RECEIPTS.md#live-two-model-comparison-on-fly) · [Calibration](HELD_OUT_EVALUATION.md#jev-calibration) · [Apify Watch](URL_WATCH.md#live-fly-qualification) |
 
 ## Evidence pages and five-beat demo
 

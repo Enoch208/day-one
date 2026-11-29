@@ -37,11 +37,11 @@ A synthetic owner approved the reviewed calculator projection through the normal
 
 | Provider | Remaining gate | Measured fallback |
 | --- | --- | --- |
-| Apify | The Python client read a restricted synthetic dataset from Fly. Signed source-change Watch through Apify still needs verification. | A signed source-only wake fetched the approved public Ollama quickstart through the built-in fetcher and matched its preflight digest. [Apify sandbox qualification](PARTNER_BOARD.md#apify-sandbox-qualification) |
+| Apify | Signed Fly Watch read a restricted Apify dataset and recorded one new review and one alert for a synthetic source change. | A signed source-only wake fetched the approved public Ollama quickstart through the built-in fetcher and matched its preflight digest. [Live Apify Watch](URL_WATCH.md#live-fly-qualification) |
 | Pinecone | A disposable index and allowed namespace with scoped access to write and query synthetic memory records | The T12 memory run used an exact-source match against a verified repair. [T12 memory result](MODEL_RECEIPTS.md#live-two-model-comparison-on-fly) · [Pinecone API keys](https://docs.pinecone.io/guides/projects/manage-api-keys) |
 | Box | An approved disposable folder and scoped access to archive a sanitized evidence file | The local archive matched every source receipt byte for byte. [Box token downscoping](https://developer.box.com/guides/authentication/tokens/downscope) |
 
-T13 remains open for Apify source-change Watch and the Pinecone and Box sandbox receipts.
+T13 remains open for the Pinecone and Box sandbox receipts.
 
 ## Recount the sealed run
 

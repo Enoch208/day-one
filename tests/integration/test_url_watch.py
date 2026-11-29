@@ -1,15 +1,19 @@
 import asyncio
+import json
 import subprocess
 import sys
+import time
 import uuid
-from contextlib import closing
+from contextlib import asynccontextmanager, closing
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import httpx
 import pytest
 
 from app import url_watch, watch, watch_delivery, watch_wake
-from app.auth import OwnerStore
+from app.api.owner import COOKIE
+from app.auth import OwnerStore, digest as token_digest
 from app.docs_ingestion import fetch, review
 from app.main import app
 from app.orchestrator import rookies
@@ -222,6 +226,105 @@ def test_scheduler_signs_url_watch_route_only(monkeypatch):
         assert watch_wake.send(client, key, "source_change", url_watch=True)["state"] == "UNCHANGED"
         with pytest.raises(ValueError, match="source_change"):
             watch_wake.send(client, key, "nightly", url_watch=True)
+
+
+def configure_apify(monkeypatch):
+    for key, value in {"OWNER": "builder", "URL": SOURCE, "CONNECTION_ID": "conn_test", "DATASET_ID": "Dataset1"}.items():
+        monkeypatch.setenv("DAY_ONE_APIFY_WATCH_" + key, value)
+
+
+@pytest.mark.anyio
+async def test_signed_apify_watch_reads_one_pinned_record_and_dedupes_change(enrolled, monkeypatch):
+    store, key, now, digest, _ = enrolled
+    configure_apify(monkeypatch)
+    monkeypatch.setenv("DAY_ONE_DB", str(store.path))
+    monkeypatch.setenv("DAY_ONE_ORIGIN", ORIGIN)
+    credential = store.create_owner("other")
+    session = store.login(credential, "apify-test-other")
+    owner_session = uuid.uuid4().hex
+    with closing(store.connect()) as db, db:
+        db.execute("INSERT INTO sessions VALUES (?,?,?)", (token_digest(owner_session), "builder", int(time.time()) + 3600))
+
+    calls = []
+    row = {"url": SOURCE, "markdown": ORIGINAL.decode()}
+    response_status = 200
+
+    @asynccontextmanager
+    async def get(url, *, allow_redirects, params):
+        assert url == "https://api.sprites.dev/v1/gateway/custom_api/conn_test/v2/datasets/Dataset1/items"
+        assert not allow_redirects and params == {"limit": "1", "desc": "1", "fields": "url,markdown"}
+        calls.append(url)
+        payload = json.dumps([row]).encode()
+        async def chunks(size):
+            yield payload
+        yield SimpleNamespace(status=response_status, content_type="application/json", headers={}, content_length=len(payload),
+                              content=SimpleNamespace(iter_chunked=chunks))
+
+    @asynccontextmanager
+    async def http(**options):
+        assert not options["trust_env"] and not options["auto_decompress"]
+        assert options["headers"] == {"Accept": "application/json", "Accept-Encoding": "identity"}
+        yield SimpleNamespace(get=get)
+
+    async def forbidden(*args):
+        pytest.fail("The Apify watch must not fall back to a direct fetch")
+
+    monkeypatch.setattr(url_watch.aiohttp, "ClientSession", http)
+    monkeypatch.setattr(fetch, "fetch", forbidden)
+    async with app.router.lifespan_context(app), httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url=ORIGIN, headers={"Origin": ORIGIN},
+    ) as client:
+        approval = {"revision": digest, "transport": "apify"}
+        client.cookies.set(COOKIE, session)
+        assert (await client.post("/api/url-watch", json=approval)).status_code == 404
+        client.cookies.set(COOKIE, owner_session)
+        subscribed = await client.post("/api/url-watch", json=approval)
+        assert subscribed.status_code == 200 and subscribed.json()["generation"] == 2
+        assert subscribed.json()["transport"] == "apify"
+        path = f"/api/url-watch/{key}"
+        body, mark = signed(key, now[0])
+        assert (await client.post(path + "/wake", json=body.model_dump())).status_code == 401
+        assert not calls
+        auth = {"X-Day-One-Signature": mark}
+        assert (await client.post(path + "/wake", json=body.model_dump(), headers=auth)).json()["state"] == "UNCHANGED"
+        assert (await client.post(path + "/wake", json=body.model_dump(), headers=auth)).status_code == 409
+        assert len(calls) == 1
+        now[0] += timedelta(minutes=5)
+        response_status = 302
+        assert (await wake(store, key, now[0]))["state"] == "FETCH_FAILED"
+        now[0] += timedelta(minutes=5)
+        response_status = 200
+        row["url"] = "https://unapproved.example.com/changed"
+        assert (await wake(store, key, now[0]))["state"] == "FETCH_FAILED"
+        now[0] += timedelta(minutes=5)
+        row.update(url=SOURCE, markdown=CHANGED.decode())
+        results = await asyncio.gather(*(wake(store, key, now[0]) for _ in range(4)))
+        assert all(result["state"] in {"COALESCED", "AWAITING_APPROVAL"} for result in results)
+        assert (await wake(store, key, now[0]))["state"] == "AWAITING_APPROVAL"
+        assert len(calls) == 4
+        status = (await client.get(path)).json()
+        assert status["transport"] == "apify" and {r["transport"] for r in status["wakes"]} == {"apify"}
+        alert, = status["alerts"]
+        assert alert["kind"] == "source_changed" and alert["review_id"] == 2
+        assert "Dataset1" not in json.dumps(status)
+
+
+@pytest.mark.anyio
+async def test_apify_configuration_drift_requires_explicit_owner_enrollment(enrolled, monkeypatch):
+    store, key, now, digest, _ = enrolled
+    configure_apify(monkeypatch)
+    assert url_watch.subscribe(store, "builder", digest, "apify")["generation"] == 2
+    monkeypatch.setenv("DAY_ONE_APIFY_WATCH_DATASET_ID", "Dataset2")
+    assert (await wake(store, key, now[0]))["state"] == "APIFY_UNAVAILABLE"
+    with pytest.raises(watch.WatchUnavailable):
+        url_watch.subscribe(store, "builder", digest)
+    url_watch.pause(store, "builder", key)
+    assert url_watch.status(store, "builder", key)["transport"] == "apify"
+    assert (await wake(store, key, now[0]))["state"] == "PAUSED"
+    assert url_watch.subscribe(store, "builder", digest, "apify")["generation"] == 4
+    assert url_watch.subscribe(store, "builder", digest, "direct")["generation"] == 5
+    status = url_watch.status(store, "builder", key)
+    assert status["transport"] == "direct" and {r["transport"] for r in status["wakes"]} == {"apify"}
 
 
 @pytest.mark.anyio

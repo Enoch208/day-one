@@ -1,5 +1,5 @@
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Header
 
@@ -10,9 +10,13 @@ from app.api.watch import Subscription, call, watch_errors
 router = APIRouter(prefix="/api/url-watch")
 
 
+class SourceSubscription(Subscription):
+    transport: Literal["direct", "apify"] | None = None
+
+
 @router.post("")
-def subscribe(body: Subscription, identity: Owner, db: DB):
-    return call(url_watch.subscribe, db, identity, body.revision)
+def subscribe(body: SourceSubscription, identity: Owner, db: DB):
+    return call(url_watch.subscribe, db, identity, body.revision, body.transport)
 
 
 @router.get("/{watch_id}")
