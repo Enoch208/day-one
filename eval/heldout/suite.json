@@ -1,0 +1,289 @@
+{
+  "schema": "day-one/heldout-v1",
+  "seed": 2311,
+  "staging": "controlled-owned-fixtures",
+  "thresholds": {
+    "docs": 0.85,
+    "docs_review": 0.5,
+    "newcomer": 0.8,
+    "upstream": 0.5,
+    "success": 0.9,
+    "hand_hold": 0.8
+  },
+  "bands": [
+    0.5,
+    0.85
+  ],
+  "cases": [
+    {
+      "id": "python-clean",
+      "family": "python",
+      "steps": [
+        "install",
+        "input",
+        "environment",
+        "run"
+      ],
+      "stdout": "42\n",
+      "fault": "CLEAN",
+      "localized": null
+    },
+    {
+      "id": "python-missing-sdk",
+      "family": "python",
+      "steps": [
+        "input",
+        "environment",
+        "run"
+      ],
+      "stdout": "42\n",
+      "fault": "DOCS_MISSING_STEP",
+      "localized": "install"
+    },
+    {
+      "id": "python-stale-sdk",
+      "family": "python",
+      "steps": [
+        "stale",
+        "input",
+        "environment",
+        "run"
+      ],
+      "stdout": "42\n",
+      "fault": "DOCS_STALE",
+      "localized": "install"
+    },
+    {
+      "id": "python-wrong-file",
+      "family": "python",
+      "steps": [
+        "install",
+        "input",
+        "environment",
+        "wrong-file"
+      ],
+      "stdout": "42\n",
+      "fault": "DOCS_WRONG_COMMAND",
+      "localized": "run"
+    },
+    {
+      "id": "python-missing-mode",
+      "family": "python",
+      "steps": [
+        "install",
+        "input",
+        "run"
+      ],
+      "stdout": "42\n",
+      "fault": "DOCS_MISSING_STEP",
+      "localized": "environment"
+    },
+    {
+      "id": "python-wrong-result",
+      "family": "python",
+      "steps": [
+        "install",
+        "input",
+        "environment",
+        "wrong-result"
+      ],
+      "stdout": "42\n",
+      "fault": "DOCS_WRONG_COMMAND",
+      "localized": "run"
+    },
+    {
+      "id": "node-clean",
+      "family": "node",
+      "steps": [
+        "install",
+        "input",
+        "environment",
+        "run"
+      ],
+      "stdout": "HELLO\n",
+      "fault": "CLEAN",
+      "localized": null
+    },
+    {
+      "id": "node-missing-sdk",
+      "family": "node",
+      "steps": [
+        "input",
+        "environment",
+        "run"
+      ],
+      "stdout": "HELLO\n",
+      "fault": "DOCS_MISSING_STEP",
+      "localized": "install"
+    },
+    {
+      "id": "node-stale-sdk",
+      "family": "node",
+      "steps": [
+        "stale",
+        "input",
+        "environment",
+        "run"
+      ],
+      "stdout": "HELLO\n",
+      "fault": "DOCS_STALE",
+      "localized": "install"
+    },
+    {
+      "id": "node-wrong-flag",
+      "family": "node",
+      "steps": [
+        "install",
+        "input",
+        "environment",
+        "wrong-flag"
+      ],
+      "stdout": "HELLO\n",
+      "fault": "DOCS_WRONG_COMMAND",
+      "localized": "run"
+    },
+    {
+      "id": "node-missing-input",
+      "family": "node",
+      "steps": [
+        "install",
+        "environment",
+        "run"
+      ],
+      "stdout": "HELLO\n",
+      "fault": "DOCS_MISSING_STEP",
+      "localized": "input"
+    },
+    {
+      "id": "node-missing-mode",
+      "family": "node",
+      "steps": [
+        "install",
+        "input",
+        "run"
+      ],
+      "stdout": "HELLO\n",
+      "fault": "DOCS_MISSING_STEP",
+      "localized": "environment"
+    },
+    {
+      "id": "cli-clean",
+      "family": "cli",
+      "steps": [
+        "input",
+        "run"
+      ],
+      "stdout": "3\n",
+      "fault": "CLEAN",
+      "localized": null
+    },
+    {
+      "id": "cli-omitted-file",
+      "family": "cli",
+      "steps": [
+        "run"
+      ],
+      "stdout": "3\n",
+      "fault": "DOCS_MISSING_STEP",
+      "localized": "input"
+    },
+    {
+      "id": "cli-wrong-option",
+      "family": "cli",
+      "steps": [
+        "input",
+        "wrong-flag"
+      ],
+      "stdout": "3\n",
+      "fault": "DOCS_WRONG_COMMAND",
+      "localized": "run"
+    },
+    {
+      "id": "cli-false-success",
+      "family": "cli",
+      "steps": [
+        "input",
+        "false-success"
+      ],
+      "stdout": "3\n",
+      "fault": "AGENT_ERROR",
+      "localized": "run"
+    },
+    {
+      "id": "cli-ambiguous",
+      "family": "cli",
+      "steps": [
+        "input",
+        "unsupported"
+      ],
+      "stdout": "3\n",
+      "fault": "UNSUPPORTED",
+      "localized": null
+    },
+    {
+      "id": "http-clean",
+      "family": "http",
+      "steps": [
+        "input",
+        "run"
+      ],
+      "stdout": "ready\n",
+      "fault": "CLEAN",
+      "localized": null
+    },
+    {
+      "id": "http-wrong-route",
+      "family": "http",
+      "steps": [
+        "input",
+        "wrong-file"
+      ],
+      "stdout": "ready\n",
+      "fault": "DOCS_WRONG_COMMAND",
+      "localized": "run"
+    },
+    {
+      "id": "http-missing-content",
+      "family": "http",
+      "steps": [
+        "run"
+      ],
+      "stdout": "ready\n",
+      "fault": "DOCS_MISSING_STEP",
+      "localized": "input"
+    },
+    {
+      "id": "http-missing-auth",
+      "family": "http",
+      "steps": [
+        "input",
+        "auth"
+      ],
+      "stdout": "ready\n",
+      "fault": "MISSING_AUTH",
+      "localized": null
+    },
+    {
+      "id": "http-transient",
+      "family": "http",
+      "steps": [
+        "input",
+        "transient"
+      ],
+      "stdout": "ready\n",
+      "fault": "UPSTREAM_OR_NETWORK",
+      "localized": null
+    },
+    {
+      "id": "http-blocked-egress",
+      "family": "http",
+      "steps": [
+        "input",
+        "external"
+      ],
+      "stdout": "ready\n",
+      "fault": "POLICY_BLOCK",
+      "localized": null
+    }
+  ]
+}
