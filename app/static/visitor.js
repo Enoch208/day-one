@@ -7,6 +7,9 @@ const message = text => {
 };
 let snapshot;
 let picked;
+function setInspectBusy(busy) {
+  for (const control of byId('inspect').querySelectorAll('button, input')) control.disabled = busy;
+}
 document.querySelectorAll('[data-example]').forEach(button => button.onclick = () => {
   byId('url').value = button.dataset.example;
   picked = {url: button.dataset.example, digest: button.dataset.snapshot, blocks: button.dataset.blocks.split(',').map(Number)};
@@ -23,7 +26,8 @@ async function request(path, body) {
 
 byId('inspect').onsubmit = async event => {
   event.preventDefault();
-  byId('inspect').querySelector('button').disabled = true;
+  if (byId('url').disabled) return;
+  setInspectBusy(true);
   byId('blocks').hidden = true;
   byId('download').hidden = true;
   byId('receipt').replaceChildren();
@@ -61,7 +65,7 @@ byId('inspect').onsubmit = async event => {
     byId('blocks').hidden = !data.blocks.some(block => !block.reason);
     message(byId('blocks').hidden ? 'BLOCKED · No supported Python blocks on this page.' : 'Snapshot ready to review.');
   } catch (error) { message(error.message); }
-  finally { byId('inspect').querySelector('button').disabled = false; }
+  finally { setInspectBusy(false); }
 };
 
 async function follow(id) {
@@ -107,7 +111,7 @@ byId('blocks').onsubmit = async event => {
   if (!blocks.length) return message('Choose at least one Python example.');
   const button = byId('blocks').querySelector('button');
   button.disabled = true;
-  byId('inspect').querySelector('button').disabled = true;
+  setInspectBusy(true);
   try {
     const run = await request('run', {snapshot, blocks});
     sessionStorage.setItem('quickstart-receipt', run.id);
@@ -115,7 +119,10 @@ byId('blocks').onsubmit = async event => {
     byId('status').scrollIntoView({block: 'center', behavior: 'smooth'});
     await follow(run.id);
   } catch (error) { message(error.message); }
-  finally { button.disabled = false; byId('inspect').querySelector('button').disabled = false; }
+  finally { button.disabled = false; setInspectBusy(false); }
 };
 const last = sessionStorage.getItem('quickstart-receipt');
-if (last) follow(last).catch(error => message(error.message));
+if (last) {
+  setInspectBusy(true);
+  follow(last).catch(error => message(error.message)).finally(() => setInspectBusy(false));
+}

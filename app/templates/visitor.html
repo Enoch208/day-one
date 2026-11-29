@@ -10,7 +10,10 @@
   <form id="inspect" class="form panel"><label for="url">Documentation URL</label>
     <input id="url" name="url" type="url" required maxlength="2048" placeholder="https://…" autocomplete="off">
     <button class="button" type="submit">Inspect page</button>
-    {% if examples %}<details><summary>Try a previously checked page</summary>
+    {% if examples %}<div class="guide-shortcuts" role="group" aria-label="Try a previously checked guide">
+      <span>Try a guide</span>
+      {% for item in examples if item.key in ('pyyaml', 'lunar') %}<button type="button" data-example="{{ item.source }}" data-blocks="{{ item.blocks|join(',') }}" data-snapshot="{{ item.snapshot }}">{{ item.title }}</button>{% endfor %}
+    </div><details><summary>See all {{ examples|length }} guides and previous results</summary>
     {% for item in examples %}<p><button type="button" class="text-button" data-example="{{ item.source }}" data-blocks="{{ item.blocks|join(',') }}" data-snapshot="{{ item.snapshot }}">{{ item.title }}</button>
       · {{ item.label }} · last run <time datetime="{{ item.checked_at }}">{{ item.checked_at[:16]|replace('T',' ') }} UTC</time>
       {% if item.watch %} · {{ item.watch.state }} · source checked {{ item.watch.at[:16]|replace('T',' ') }} UTC{% endif %}
@@ -18,7 +21,7 @@
     </details>{% endif %}
   </form>
   <form id="blocks" class="form panel" hidden><h2>Choose the example</h2>
-    <p>Include the documented install and import blocks your example uses. Day One runs the selected blocks in page order. Each run has 90 seconds.</p>
+    <p>Day One installs the package first, then runs your selected blocks in page order. Include any imports the example uses. Each run has 90 seconds.</p>
     <p id="setup"></p><div id="choices"></div><details id="alternatives"><summary>Other blocks on this page</summary><div id="other-choices"></div></details><button type="submit" class="button">Run on a clean Sprite</button>
   </form>
   <p id="status" role="status" aria-live="polite"></p>

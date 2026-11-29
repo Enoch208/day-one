@@ -1,16 +1,14 @@
 # Day One
 
-**Give Day One an SDK quickstart and get back a machine where it already works.**
+Day One runs Python quickstarts on clean Fly Sprites, tests a small repair when an example fails, and packages the working code with its dependencies.
 
-**[Try it live, no sign-in](https://day-one-bvetf.sprites.app)** · [Verified evidence](https://day-one-bvetf.sprites.app/proof) · Built for Fly.io Hacksgiving 2026
+**[Try the public PyYAML repair](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml).** The official tutorial raised a missing-loader error. Ollama proposed changing `yaml.load` to `yaml.safe_load`. A fresh Sprite reproduced the guide’s output, and a separate Studio replayed the starter. Try your own list and download the program.
 
-Day One runs an approved quickstart on a clean Fly Sprite. If a step fails, it reproduces the failure on a second clean start, asks a model through a Fly connector for the smallest fix, proves the fix on fresh Sprites, then hands you a separate Studio Sprite where the setup already works.
+**Paste a quickstart URL is in staging.** In the LunarLander run below, installing Gymnasium was ordinary setup. Creating the environment then failed because Box2D was missing. One install of `gymnasium[box2d]` on a fresh Sprite made the original code print the documented result.
 
-**A real finding.** The first example in the official [PyYAML tutorial](https://pyyaml.org/wiki/PyYAMLDocumentation) fails on PyYAML 6 with `TypeError: load() missing 1 required positional argument: 'Loader'`. Day One reproduced it twice on clean Fly Sprites. Ollama proposed changing `yaml.load` to `yaml.safe_load`, two fresh Sprites printed the documented output, and a Studio Sprite replayed the starter. [Details](docs/PYYAML_HERO.md)
+![Recorded staging run showing the selected guide, missing Box2D, fresh restore, matched output and starter download](docs/lunar-quickstart.gif)
 
-On a build with the reviewed evidence enabled, choose **See the PyYAML repair** on the homepage. Replay the example, try your own list and download the working program. Follow **Try the Markdown first run** to repeat the same steps with a second SDK. Both downloads run offline with Python 3.12. The calculator trial lets a visitor approve a controlled plan, observe the failure, verify the repair and claim a Studio in a trial session.
-
-[Release audit and evidence rehearsal](docs/RELEASE_AUDIT.md) · [Held-out Fly evaluation](docs/HELD_OUT_EVALUATION.md)
+[What the staging runs proved](docs/claims.md#public-url-runner-staging-29-november-2026) · [Public demo](https://day-one-bvetf.sprites.app/) · [Held-out evaluation](docs/HELD_OUT_EVALUATION.md)
 
 ## Run locally
 

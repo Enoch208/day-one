@@ -5,6 +5,7 @@ import hmac
 import json
 import os
 import sqlite3
+import subprocess
 import time
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -15,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app import visitor_fly
 from app.docs_ingestion.fetch import ReviewError, fetch
+from app.orchestrator.fly_rookie import FlyRookieBoundaryError
 from app.visitor_plan import inspect, select
 from app.visitor_project import baseline, documentation_url
 from app.visitor_queue import CAMPAIGN, DAILY
@@ -90,6 +92,17 @@ def authenticate(request):
         raise HTTPException(403, "Controller access denied")
 
 
+def fly_diagnostic(error):
+    cause = error.__cause__
+    if isinstance(cause, (subprocess.CalledProcessError, subprocess.TimeoutExpired)):
+        command = cause.cmd
+        if isinstance(command, list) and len(command) > 1 and command[1] in {"api", "restore", "exec"}:
+            operation = {"api": "control check", "restore": "checkpoint restore", "exec": "worker command"}[command[1]]
+            outcome = "timed out" if isinstance(cause, subprocess.TimeoutExpired) else "did not complete"
+            return f"The Fly {operation} {outcome}"
+    return "Fly could not confirm the private worker boundary"
+
+
 @app.post("/run")
 async def run(request: Request):
     authenticate(request)
@@ -112,6 +125,8 @@ async def run(request: Request):
             receipt, archive = run_reviewed(job, lambda text: send({"stage": text}))
         except ReviewError as error:
             receipt, archive = {"label": "BLOCKED", "reason": str(error)}, None
+        except FlyRookieBoundaryError as error:
+            receipt, archive = {"label": "INCONCLUSIVE", "reason": fly_diagnostic(error)}, None
         except Exception:
             receipt, archive = {"label": "INCONCLUSIVE", "reason": "The private run could not be confirmed"}, None
         send({"receipt": receipt, "starter": base64.b64encode(archive or b"").decode()})
