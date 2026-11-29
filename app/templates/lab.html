@@ -12,7 +12,11 @@
     </div>
     <div class="hero-intro">
       <p>Day One tests your SDK quickstart on a clean machine and rebuilds the verified setup in a workspace you can take over.</p>
-      <div class="cta-pair">{% if trial %}<form method="post" action="/try" class="inline-form"><button type="submit" class="button raised-link"><span class="raised-face"><span>Try it now, no sign-in</span><span class="moving-chevron" aria-hidden="true"></span></span></button></form>{% else %}{{ raised_link("/app/requests/new", "Start a first run", "button") }}{% endif %}{{ raised_link("/proof" if evidence else "#registry", "Verified evidence" if evidence else "Explore quickstarts", "button secondary") }}</div>
+      <div class="cta-pair">
+        {% if hero %}{{ raised_link("/proof/quickstarts/pyyaml", "See the PyYAML repair", "button") }}{% endif %}
+        {% if trial %}<form method="post" action="/try" class="inline-form"><button type="submit" class="button{% if hero %} secondary{% endif %} raised-link"><span class="raised-face"><span>Try the calculator</span><span class="moving-chevron" aria-hidden="true"></span></span></button></form>{% else %}{{ raised_link("/app/requests/new", "Start a first run", "button secondary" if hero else "button") }}{% endif %}
+        {% if not hero %}{{ raised_link("/proof" if evidence else "#registry", "Verified evidence" if evidence else "Explore quickstarts", "button secondary") }}{% endif %}
+      </div>
     </div>
     <div class="hero-controls" data-stage-control="overview">
       <div class="stage-switch" role="group" aria-label="Preview a machine">

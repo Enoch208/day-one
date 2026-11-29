@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% set repair = sdk == "pyyaml" %}
+{% set hero = evidence.hero %}
+{% set title = "The PyYAML repair" if repair else "The Markdown first run" %}
+{% block title %}{{ title }}{% endblock %}
+{% block body %}
+<section class="page-title">
+  <a class="plain back-link" href="/">← Observatory</a>
+  <p class="eyebrow">{{ hero.package ~ " " ~ hero.version if repair else evidence.markdown.dependency }}</p>
+  <h1>{{ title }}<em>.</em></h1>
+  <p class="lede">{% if repair %}The official tutorial missed a required argument. Day One reproduced the error twice, verified a one-line fix, and rebuilt the working example in a separate Studio.{% else %}The upstream Markdown example worked on the first try. Rookie rendered the documented HTML and Studio independently reproduced it.{% endif %}</p>
+  <div class="actions"><a class="button" href="?run=true#replay">Replay the example</a><a class="text-button" href="#starter">Get the offline starter ↓</a></div>
+</section>
+<div class="tool-content quickstart-replay">
+  <section class="evidence-section">
+    <p class="eyebrow">Recorded on Fly · {{ evidence.measured_on }}</p>
+    {% if repair %}
+    <h2>One line changed.</h2>
+    <p>On PyYAML {{ hero.version }}, the original call produced <code>{{ hero.diagnostic }}</code>. Through the Fly Ollama connector, {{ hero.model }} proposed this change.</p>
+    <pre class="diff">{{ hero.diff }}</pre>
+    <p>Two clean runs and a separate Studio replay returned the tutorial’s list.</p>
+    <pre>{{ hero.documented_output }}</pre>
+    <a class="plain" href="/proof#hero">Inspect all five runs →</a>
+    {% else %}
+    <h2>Render one line.</h2>
+    <pre>MarkdownIt().render("{{ markdown_example }}")</pre>
+    <p>The verified output includes the trailing newline.</p><pre>{{ markdown_output }}</pre>
+    {% endif %}
+  </section>
+  <section class="evidence-section" id="replay">
+    <h2>Replay on this server.</h2>
+    {% if result %}
+    <p role="status">This replay <strong>{{ 'passed' if result.passed else 'did not match the recorded result' }}</strong>.</p>
+    {% if baseline %}<p>Original call</p><pre>{{ baseline }}</pre>{% endif %}
+    <p>{{ 'Repaired call' if repair else 'Rendered HTML' }}</p><pre>{{ result.output }}</pre>
+    <a class="plain" href="?run=true#replay">Run again →</a>
+    {% else %}
+    <p>Run the pinned SDK against the recorded example and compare its output with the original result.</p>
+    <a class="button" href="?run=true#replay">Run the check</a>
+    {% endif %}
+  </section>
+  <section class="evidence-section" id="starter">
+    <h2>Take the example with you.</h2>
+    <p>Download and extract the folder, then run this command inside it with Python 3.12. The SDK is included, so the command works offline.</p>
+    <pre>{{ 'python3 -S example.py' if repair else 'python3 -I -S run.py' }}</pre>
+    <p>On Windows use <code>py -3.12</code> in place of <code>python3</code>.</p>
+    <div class="actions"><a class="button" href="/proof/quickstarts/{{ sdk }}/starter.zip">Download offline starter</a>
+    {% if repair %}<a class="plain" href="/proof/pyyaml-starter.zip">Original Linux Studio archive →</a>{% endif %}</div>
+    {% if repair %}<p>To try your own input, add another item to the YAML list in <code>example.py</code> and run it again.</p>{% endif %}
+  </section>
+  {% if not repair %}
+  <section class="evidence-section" id="profile-check">
+    <h2>When the command succeeds but the HTML is wrong.</h2>
+    <p>In a separate local evaluation, three parser configurations each had one feature switched off. Day One reproduced each mismatch and selected the one change that corrected three development examples. Each repair then passed 172 published CommonMark examples twice in fresh Python processes.</p>
+    <p>The clean configuration passed. A configuration with two disabled features exceeded the one-change repair limit and Day One abstained.</p>
+    <a class="plain" href="/proof/markdown-profile-check.json">Inspect the five scenario records →</a>
+  </section>
+  {% endif %}
+  <p class="actions"><a class="plain" href="/proof/quickstarts/{{ 'markdown' if repair else 'pyyaml' }}">Try the {{ 'Markdown first run' if repair else 'PyYAML repair' }} →</a></p>
+</div>
+{% endblock %}

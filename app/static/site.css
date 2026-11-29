@@ -901,3 +901,15 @@ html {
 .finding h2 { font-size: clamp(24px, 3vw, 32px); margin-top: 0 }
 .finding code, .hero-proof code { font-family: var(--mono); font-size: .85rem; overflow-wrap: anywhere }
 .hero-proof .meta { font-family: var(--mono); font-size: .8rem; color: var(--muted) }
+
+.quickstart-replay .evidence-section {
+  scroll-margin-top: 5rem;
+}
+.quickstart-replay pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: .9rem 1rem;
+  background: #f3f5f1;
+  border-left: 2px solid var(--line);
+  font: .875rem/1.55 var(--mono);
+}

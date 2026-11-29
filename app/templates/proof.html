@@ -5,7 +5,7 @@
   <p class="eyebrow">Measured {{ evidence.measured_on }}</p>
   <h1>Verified evidence<em>.</em></h1>
   <p class="lede">On Fly, an owned calculator failure reproduced {{ evidence.calculator.reproductions }} times. A clean repair and independent Studio run both returned {{ evidence.calculator.verified_output }}.</p>
-  <p>The upstream {{ evidence.markdown.dependency }} quickstart also passed on Fly.</p>
+  <p>The upstream <a href="/proof/quickstarts/markdown">{{ evidence.markdown.dependency }} quickstart</a> also passed on Fly.</p>
   <div class="actions">
     <a class="button" href="/proof.json">Read evidence manifest <span aria-hidden="true">→</span></a>
     <a class="text-button" href="/connected">View connector checks <span aria-hidden="true">→</span></a>
@@ -19,7 +19,7 @@
   <p>{{ hero.model }} proposed one changed line through the Fly Ollama connector. The patched example printed the documented output on two more clean starts, and a separate Studio Sprite rebuilt it and replayed the starter.</p>
   <pre class="diff">{{ hero.diff }}</pre>
   <ol class="arms">{% for arm in hero.arms %}<li><span class="arm">{{ arm.name }}</span> <span>{{ arm.label }}</span> <strong class="status">{{ arm.status }}</strong> <code>{{ arm.observed }}</code></li>{% endfor %}</ol>
-  <p class="actions"><a class="button" href="/proof/pyyaml-starter.zip">Download the verified starter</a><a class="plain" href="{{ hero.source.url }}">Read the tutorial</a></p>
+  <p class="actions"><a class="button" href="/proof/quickstarts/pyyaml">Replay the repair and get the starter</a><a class="plain" href="{{ hero.source.url }}">Read the tutorial</a></p>
   <p class="meta">Source snapshot SHA-256 {{ hero.source.sha256[:16] }}… · starter SHA-256 {{ hero.starter_sha256[:16] }}… · {{ hero.measured_at }}</p>
 </section>
 {% endif %}
@@ -35,7 +35,7 @@
       </div>
       {% endfor %}
     </dl>
-    <p>Four owned fixture families. The wrong-result mutation remained unresolved.</p>
+    <p>Four owned fixture families. One Python command exited successfully but printed 21 instead of the expected 42. Day One caught the mismatch and left the cause unresolved. All 13 certified repairs passed independent replay.</p>
   </section>
   <section class="evidence-section" aria-labelledby="runtime">
     <h2 id="runtime">Models, profiles and Watch</h2>

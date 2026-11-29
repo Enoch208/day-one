@@ -58,3 +58,43 @@ async def test_pyyaml_hero_and_starter_follow_the_reviewed_digest(tmp_path, monk
         assert [arm["status"] for arm in evidence["arms"]] == ["FAIL", "FAIL", "PASS", "PASS", "PASS"]
         receipt = (proof.FILE.parent / "hero/receipt.json").read_bytes()
         assert hashlib.sha256(receipt).hexdigest() == evidence["receipt_sha256"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("anyio_backend", ["asyncio"])
+@pytest.mark.parametrize(("sdk", "command"), [("pyyaml", ["-S", "example.py"]), ("markdown", ["-I", "-S", "run.py"])])
+async def test_visitor_can_repeat_each_sdk_and_run_its_download_offline(tmp_path, monkeypatch, sdk, command):
+    import io
+    import json
+    import subprocess
+    import sys
+    from zipfile import ZipFile
+
+    path = "/proof/quickstarts/" + sdk
+    monkeypatch.delenv("DAY_ONE_PROOF_SHA256", raising=False)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://proof.test") as http:
+        for suffix in ("", "?run=true", "/starter.zip"):
+            assert (await http.get(path + suffix)).status_code == 404
+        monkeypatch.setenv("DAY_ONE_PROOF_SHA256", hashlib.sha256(proof.FILE.read_bytes()).hexdigest())
+        assert 'href="/proof/quickstarts/pyyaml"' in (await http.get("/")).text
+        assert "Replay the example" in (await http.get(path)).text
+        checked = await http.get(path + "?run=true")
+        assert checked.status_code == 200 and "<strong>passed</strong>" in checked.text
+        archive = await http.get(path + "/starter.zip")
+        assert archive.status_code == 200
+        with ZipFile(io.BytesIO(archive.content)) as bundle:
+            bundle.extractall(tmp_path)
+        env = {"PYTHONNOUSERSITE": "1"}
+        run = subprocess.run([sys.executable, *command], cwd=tmp_path, env=env, check=True,
+                             capture_output=True, text=True, timeout=10)
+        if sdk == "pyyaml":
+            assert run.stdout.strip() == proof.require_proof()["hero"]["documented_output"]
+            example = tmp_path / "example.py"
+            example.write_text(example.read_text().replace("- Hesperiidae", "- My example"))
+            result = subprocess.check_output([sys.executable, *command], cwd=tmp_path, env=env, text=True)
+            assert result.startswith("['My example',")
+        else:
+            assert json.loads(run.stdout)["output_sha256"] == proof.require_proof()["markdown"]["output_sha256"]
+        monkeypatch.setattr(proof, "STARTER", tmp_path / "missing.zip")
+        (tmp_path / (sdk + "-offline.zip")).write_bytes(b"unreviewed replacement")
+        assert (await http.get(path + "/starter.zip")).status_code == 404

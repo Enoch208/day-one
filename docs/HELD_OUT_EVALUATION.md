@@ -51,3 +51,22 @@ uv run --locked python -m app.verifier.holdout report "$RUN_DIR/receipts" \
 ```
 
 The `report` command reads the existing receipts and checks the ledger digest. A missing case stays in the eligible denominator. Use a separate development set for changes to the rule, thresholds or cases.
+
+## Separate wrong-output evaluation
+
+On November 29 the local macOS run used markdown-it-py 4.3.0. Three authored input/output examples discriminate among enabling emphasis, headings, and code spans. Each candidate changes one parser setting. Only a unique candidate matching all development outputs proceeds. The verifier then uses every example in the corresponding three sections of CommonMark 0.31.2. A separate Python process repeats all 172 comparisons. The source suite digest fixes the examples and expected HTML before candidate selection. [CommonMark specification by John MacFarlane](https://spec.commonmark.org/0.31.2/) · [Scenario records](../targets/hero/markdown-profile-check.json)
+
+| Starting configuration | Result |
+| --- | --- |
+| Standard settings | Matched all 172 upstream outputs |
+| Emphasis disabled | Recovered, 172/172 outputs matched twice |
+| Headings disabled | Recovered, 172/172 outputs matched twice |
+| Code spans disabled | Recovered, 172/172 outputs matched twice |
+| Emphasis and headings disabled together | Abstained after all three single edits failed development checks |
+
+This evaluates controlled configuration errors on one real SDK. The three faults were introduced for evaluation. The original Fly suite and its unresolved Python case remain recorded above.
+
+```sh
+curl -fsS https://spec.commonmark.org/0.31.2/spec.json -o /tmp/commonmark-0.31.2.json
+uv run --locked python -m app.verifier.output_repair --spec /tmp/commonmark-0.31.2.json
+```

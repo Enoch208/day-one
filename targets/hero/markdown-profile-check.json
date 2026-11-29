@@ -1,0 +1,216 @@
+{
+  "spec_sha256": "d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20",
+  "sdk_version": "4.3.0",
+  "sections": [
+    "ATX headings",
+    "Code spans",
+    "Emphasis and strong emphasis"
+  ],
+  "verification_examples": 172,
+  "scenarios": {
+    "clean": {
+      "baseline": {
+        "tested": 3,
+        "output_sha256": "d0cfce82405bfc400d9a930c928adaee6d797cddd90b14c3900824fc055b76c5",
+        "mismatches": []
+      },
+      "status": "CLEAN",
+      "candidates": {},
+      "verification": {
+        "tested": 172,
+        "output_sha256": "8c05dd3860b851c5d70d0e4f4571a911cdb23ee5b1e3448dbe3c9b0edbe25654",
+        "mismatches": []
+      }
+    },
+    "emphasis-disabled": {
+      "baseline": {
+        "tested": 3,
+        "output_sha256": "9d1c208f28bc8b90d585e79b0e3625771db5050a9424a90c42c7ee016386a87c",
+        "mismatches": [
+          "inline emphasis"
+        ]
+      },
+      "status": "VERIFIED_REPAIR",
+      "candidates": {
+        "emphasis": {
+          "tested": 3,
+          "output_sha256": "d0cfce82405bfc400d9a930c928adaee6d797cddd90b14c3900824fc055b76c5",
+          "mismatches": []
+        },
+        "heading": {
+          "tested": 3,
+          "output_sha256": "9d1c208f28bc8b90d585e79b0e3625771db5050a9424a90c42c7ee016386a87c",
+          "mismatches": [
+            "inline emphasis"
+          ]
+        },
+        "backticks": {
+          "tested": 3,
+          "output_sha256": "9d1c208f28bc8b90d585e79b0e3625771db5050a9424a90c42c7ee016386a87c",
+          "mismatches": [
+            "inline emphasis"
+          ]
+        }
+      },
+      "repeat": {
+        "tested": 3,
+        "output_sha256": "9d1c208f28bc8b90d585e79b0e3625771db5050a9424a90c42c7ee016386a87c",
+        "mismatches": [
+          "inline emphasis"
+        ]
+      },
+      "proposed_rule": "emphasis",
+      "verification": {
+        "tested": 172,
+        "output_sha256": "8c05dd3860b851c5d70d0e4f4571a911cdb23ee5b1e3448dbe3c9b0edbe25654",
+        "mismatches": []
+      },
+      "replay": {
+        "tested": 172,
+        "output_sha256": "8c05dd3860b851c5d70d0e4f4571a911cdb23ee5b1e3448dbe3c9b0edbe25654",
+        "mismatches": []
+      }
+    },
+    "heading-disabled": {
+      "baseline": {
+        "tested": 3,
+        "output_sha256": "1fdb7641a748d80d8c3497e36efd4bb3918c1727a4efc54e44002b88b3f1b28b",
+        "mismatches": [
+          "heading"
+        ]
+      },
+      "status": "VERIFIED_REPAIR",
+      "candidates": {
+        "emphasis": {
+          "tested": 3,
+          "output_sha256": "1fdb7641a748d80d8c3497e36efd4bb3918c1727a4efc54e44002b88b3f1b28b",
+          "mismatches": [
+            "heading"
+          ]
+        },
+        "heading": {
+          "tested": 3,
+          "output_sha256": "d0cfce82405bfc400d9a930c928adaee6d797cddd90b14c3900824fc055b76c5",
+          "mismatches": []
+        },
+        "backticks": {
+          "tested": 3,
+          "output_sha256": "1fdb7641a748d80d8c3497e36efd4bb3918c1727a4efc54e44002b88b3f1b28b",
+          "mismatches": [
+            "heading"
+          ]
+        }
+      },
+      "repeat": {
+        "tested": 3,
+        "output_sha256": "1fdb7641a748d80d8c3497e36efd4bb3918c1727a4efc54e44002b88b3f1b28b",
+        "mismatches": [
+          "heading"
+        ]
+      },
+      "proposed_rule": "heading",
+      "verification": {
+        "tested": 172,
+        "output_sha256": "8c05dd3860b851c5d70d0e4f4571a911cdb23ee5b1e3448dbe3c9b0edbe25654",
+        "mismatches": []
+      },
+      "replay": {
+        "tested": 172,
+        "output_sha256": "8c05dd3860b851c5d70d0e4f4571a911cdb23ee5b1e3448dbe3c9b0edbe25654",
+        "mismatches": []
+      }
+    },
+    "backticks-disabled": {
+      "baseline": {
+        "tested": 3,
+        "output_sha256": "3003427569f576267f13f0d30a23f2f680424d39934574abed3b2416773ec92c",
+        "mismatches": [
+          "inline code"
+        ]
+      },
+      "status": "VERIFIED_REPAIR",
+      "candidates": {
+        "emphasis": {
+          "tested": 3,
+          "output_sha256": "3003427569f576267f13f0d30a23f2f680424d39934574abed3b2416773ec92c",
+          "mismatches": [
+            "inline code"
+          ]
+        },
+        "heading": {
+          "tested": 3,
+          "output_sha256": "3003427569f576267f13f0d30a23f2f680424d39934574abed3b2416773ec92c",
+          "mismatches": [
+            "inline code"
+          ]
+        },
+        "backticks": {
+          "tested": 3,
+          "output_sha256": "d0cfce82405bfc400d9a930c928adaee6d797cddd90b14c3900824fc055b76c5",
+          "mismatches": []
+        }
+      },
+      "repeat": {
+        "tested": 3,
+        "output_sha256": "3003427569f576267f13f0d30a23f2f680424d39934574abed3b2416773ec92c",
+        "mismatches": [
+          "inline code"
+        ]
+      },
+      "proposed_rule": "backticks",
+      "verification": {
+        "tested": 172,
+        "output_sha256": "8c05dd3860b851c5d70d0e4f4571a911cdb23ee5b1e3448dbe3c9b0edbe25654",
+        "mismatches": []
+      },
+      "replay": {
+        "tested": 172,
+        "output_sha256": "8c05dd3860b851c5d70d0e4f4571a911cdb23ee5b1e3448dbe3c9b0edbe25654",
+        "mismatches": []
+      }
+    },
+    "two-rules-disabled": {
+      "baseline": {
+        "tested": 3,
+        "output_sha256": "9a03ab81f5d956018bb208422754c2c74e6487a781194f784a18eeeb203692ae",
+        "mismatches": [
+          "inline emphasis",
+          "heading"
+        ]
+      },
+      "status": "ABSTAIN",
+      "candidates": {
+        "emphasis": {
+          "tested": 3,
+          "output_sha256": "1fdb7641a748d80d8c3497e36efd4bb3918c1727a4efc54e44002b88b3f1b28b",
+          "mismatches": [
+            "heading"
+          ]
+        },
+        "heading": {
+          "tested": 3,
+          "output_sha256": "9d1c208f28bc8b90d585e79b0e3625771db5050a9424a90c42c7ee016386a87c",
+          "mismatches": [
+            "inline emphasis"
+          ]
+        },
+        "backticks": {
+          "tested": 3,
+          "output_sha256": "9a03ab81f5d956018bb208422754c2c74e6487a781194f784a18eeeb203692ae",
+          "mismatches": [
+            "inline emphasis",
+            "heading"
+          ]
+        }
+      },
+      "repeat": {
+        "tested": 3,
+        "output_sha256": "9a03ab81f5d956018bb208422754c2c74e6487a781194f784a18eeeb203692ae",
+        "mismatches": [
+          "inline emphasis",
+          "heading"
+        ]
+      }
+    }
+  }
+}
