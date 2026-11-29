@@ -1,4 +1,5 @@
 """The public site can request a reviewed quickstart, with no Fly control credential."""
+import asyncio
 import base64
 import hashlib
 import json
@@ -13,6 +14,8 @@ from urllib.parse import urlsplit
 import httpx
 
 from app.docs_ingestion.fetch import ReviewError
+
+RUN_SECONDS = 90
 
 
 def plan_digest(example):
@@ -47,21 +50,29 @@ class ControllerClient:
         raise ValueError("Configure one private controller socket or HTTPS origin")
 
     def run(self, example, update):
+        try:
+            return asyncio.run(self.receive(example, update))
+        except TimeoutError:
+            return {"label": "INCONCLUSIVE", "reason": "The run reached its 90-second deadline"}, None
+
+    async def receive(self, example, update):
         request = {
             "request_id": secrets.token_hex(16),
             "url": example.source_url, "snapshot": example.snapshot,
             "blocks": list(example.anchors), "plan": plan_digest(example),
-            "expires": int(time.time()) + 90,
+            "expires": int(time.time()) + RUN_SECONDS,
         }
-        transport = httpx.HTTPTransport(uds=self.socket) if self.socket else None
+        transport = httpx.AsyncHTTPTransport(uds=self.socket) if self.socket else None
         headers = {"Authorization": "Bearer " + self.key, "Accept-Encoding": "identity"}
-        with httpx.Client(transport=transport, trust_env=False, timeout=httpx.Timeout(94, connect=4)) as client:
-            with client.stream("POST", self.origin + "/run", json=request, headers=headers) as response:
+        async with asyncio.timeout(RUN_SECONDS), httpx.AsyncClient(
+            transport=transport, trust_env=False, timeout=httpx.Timeout(90, connect=4),
+        ) as client:
+            async with client.stream("POST", self.origin + "/run", json=request, headers=headers) as response:
                 if response.status_code != 200:
                     raise ReviewError("The private run controller is unavailable")
                 total = 0
                 buffer = bytearray()
-                for chunk in response.iter_bytes():
+                async for chunk in response.aiter_bytes():
                     total += len(chunk)
                     if total > 2_000_000:
                         raise ReviewError("Controller response exceeded its limit")

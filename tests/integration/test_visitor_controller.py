@@ -120,6 +120,12 @@ def test_controller_refuses_unreviewed_inputs_and_changed_source(tmp_path, monke
             assert "guide changed" in frames[-1]["receipt"]["reason"]
             repeat = c.post("/run", json=job).json()
             assert "already accepted" in repeat["receipt"]["reason"]
+            async def original(url, hosts):
+                return page
+            monkeypatch.setattr(controller, "fetch", original)
+            changed_plan = {**job, "request_id": secrets.token_hex(16), "plan": "f"*64}
+            frames = [json.loads(line) for line in c.post("/run", json=changed_plan).text.splitlines()]
+            assert "setup changed" in frames[-1]["receipt"]["reason"]
 
 
 def test_private_controller_budget_and_single_active_run_survive_restart(tmp_path, monkeypatch):
@@ -162,3 +168,23 @@ def test_fly_control_read_retries_transient_cli_failure_and_validates_reply(monk
     monkeypatch.setattr(fly_rookie, "command", read)
     assert rookie.read("/usage") == {"status": "available"}
     assert len(attempts) == 2 and attempts[0] == attempts[1]
+
+
+def test_controller_deadline_includes_time_between_progress_events(monkeypatch):
+    import asyncio
+    from app import visitor_transport
+    from app.visitor_plan import select
+
+    class SlowUpdates(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            while True:
+                yield b'{"stage":"Working"}\n'
+                await asyncio.sleep(.01)
+
+    monkeypatch.setattr(visitor_transport, "RUN_SECONDS", .06)
+    stream = httpx.MockTransport(lambda request: httpx.Response(200, stream=SlowUpdates()))
+    monkeypatch.setattr(httpx, "AsyncHTTPTransport", lambda **kwargs: stream)
+    ex = select([">>> 1 + 1\n2"], [1], "a"*64)
+    events = []
+    receipt, archive = ControllerClient("http://controller", "/test", "key").run(ex, events.append)
+    assert events and receipt["label"] == "INCONCLUSIVE" and archive is None
