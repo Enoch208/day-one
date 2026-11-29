@@ -61,7 +61,7 @@ The public web process owns session receipts, the visitor queue and the site-wid
 
 Set the controller variables shown in [.env.example](../.env.example) on their respective services. The same random base64url key of at least 32 bytes authenticates the two processes. For a private Unix socket, start the controller with `uv run uvicorn app.visitor_controller:app --uds "$DAY_ONE_VISITOR_CONTROLLER_SOCKET" --no-access-log` inside an operator-owned directory. A separate host can use an authenticated HTTPS endpoint. Give Fly control access only to the private controller. Set `DAY_ONE_VISITOR_MODE=controller` on the web service after staging. An empty mode keeps the existing replay available.
 
-The catalog Watch checks the 12 reviewed documentation snapshots at 02:15 WAT. Set its dedicated `DAY_ONE_VISITOR_WATCH_SECRET` on the web service and in GitHub Actions. The scheduled workflow runs from the default branch when `DAY_ONE_VISITOR_WATCH=enabled`. The picker shows separate timestamps for checking the source and running the example.
+The catalog Watch requests a source check at 02:15 WAT, with a second delivery opportunity at 16:53 WAT. The service compares each of the 12 reviewed documentation snapshots at most once per WAT day after a completed check. Set its dedicated `DAY_ONE_VISITOR_WATCH_SECRET` on the web service and in GitHub Actions. The scheduled workflow runs from the default branch when `DAY_ONE_VISITOR_WATCH=enabled`. The picker shows separate timestamps for checking the source and running the example.
 
 ### Judging deployment and recovery
 
