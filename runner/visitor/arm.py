@@ -86,6 +86,19 @@ def locked_requirements(report):
     return "".join(sorted(lines))
 
 
+def display_failure(exit_code, last_line):
+    """Expose only the recognized display diagnostic from the observed error."""
+    if exit_code:
+        message = re.search(
+            r"no available video device|could(?:n't| not) open (?:X11 )?display|"
+            r"could not connect to display|no display name and no \$DISPLAY environment variable",
+            last_line, re.I,
+        )
+        if message:
+            return "Needs a display — " + message.group()
+    return None
+
+
 def arm(job):
     if os.getuid() or hashlib.sha256((BASE/"baseline").read_bytes()).hexdigest() != job["baseline"]:
         raise ValueError("Clean checkpoint identity mismatch")
@@ -135,8 +148,8 @@ def arm(job):
             missing = re.fullmatch(r"ModuleNotFoundError: No module named '([a-zA-Z0-9_.]+)'", last[0])
             parameter = re.search(r"missing 1 required positional argument: '([A-Za-z_]\w{0,40})'", last[0])
             required = re.search(r": ([A-Za-z][A-Za-z0-9_-]{0,55}) is not installed", last[0])
-            if code and re.search(r"(no available video device|couldn.t open.*display|could not connect to display)",last[0],re.I):
-                return {"blocked":"The example requires a display","bytes":before-remaining[0]}
+            if reason := display_failure(code, last[0]):
+                return {"blocked": reason, "bytes": before-remaining[0]}
             return {"exit": code, "outputs": outputs, "requirements": lock,
                     "error": error[1] if error else "", "missing": missing[1] if missing else required[1] if required else "",
                     "parameter": parameter[1] if parameter else "", "bytes": before-remaining[0]}

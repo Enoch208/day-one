@@ -51,11 +51,22 @@ def test_transcripts_do_not_widen_what_was_verified():
 
 @pytest.mark.parametrize("text", ["import subprocess", "from multiprocessing import Process", "input()",
                                   "pip install ./project", "pip install git+https://example.org/package",
-                                  "pip install --extra-index-url example.org", "launch(api_key='example')",
-                                  "gym.make('LunarLander-v3', render_mode='human')"])
+                                  "pip install --extra-index-url example.org", "launch(api_key='example')"])
 def test_refuse_unsupported_effects_before_dispatch(text):
     with pytest.raises(ReviewError):
         plan.parse_block(text)
+
+
+def test_human_render_mode_is_preserved_and_blocked_only_on_observed_display_failure():
+    from runner.visitor.arm import display_failure
+
+    source = "env = gym.make('LunarLander-v3', render_mode='human')"
+    example = plan.select([source], [1], "a" * 64)
+    assert example.steps[0].source.strip() == source
+    diagnostic = "pygame.error: No available video device"
+    assert display_failure(1, diagnostic) == "Needs a display — No available video device"
+    assert display_failure(0, diagnostic) is None
+    assert display_failure(1, "ModuleNotFoundError: No module named 'pygame'") is None
 
 
 def test_fresh_restore_on_each_repair_and_starter_from_last_arm(monkeypatch):

@@ -96,8 +96,6 @@ def checked_python(source):
             raise ReviewError("This example requires a system, network, service or display capability")
         if isinstance(node, ast.keyword) and node.arg in {"api_key", "token", "password"}:
             raise ReviewError("This example requires credentials")
-        if isinstance(node, ast.keyword) and node.arg == "render_mode" and getattr(node.value, "value", None) == "human":
-            raise ReviewError("This example requires a display")
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in {"input", "exec", "eval", "__import__"}:
             raise ReviewError("This example requires interactive input or dynamic code")
     return nodes
