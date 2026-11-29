@@ -188,3 +188,31 @@ def test_controller_deadline_includes_time_between_progress_events(monkeypatch):
     events = []
     receipt, archive = ControllerClient("http://controller", "/test", "key").run(ex, events.append)
     assert events and receipt["label"] == "INCONCLUSIVE" and archive is None
+
+
+def test_hosted_transport_uses_only_configured_gateway(monkeypatch):
+    monkeypatch.setenv("DAY_ONE_VISITOR_CONTROLLER_CONNECTOR", "judging-ingress")
+    monkeypatch.setenv("DAY_ONE_VISITOR_CONTROLLER_KEY", secrets.token_urlsafe(32))
+    client = ControllerClient.from_environment()
+    assert client.origin == "https://api.sprites.dev/v1/gateway/custom_api/judging-ingress"
+    monkeypatch.setenv("DAY_ONE_VISITOR_CONTROLLER_CONNECTOR", "../other")
+    with pytest.raises(ValueError):
+        ControllerClient.from_environment()
+
+
+def test_hosted_admission_honors_total_cap_and_expiration(tmp_path, monkeypatch):
+    now = int(time.time())
+    def job():
+        return controller.RunRequest(request_id=secrets.token_hex(16), url="https://docs.python.org/q",
+            snapshot="a"*64, plan="b"*64, blocks=[1], expires=now+90)
+    monkeypatch.setenv("DAY_ONE_VISITOR_CAMPAIGN_LIMIT", "1")
+    db = tmp_path / "budget.sqlite"
+    with controller.reservation(db, job()):
+        pass
+    with pytest.raises(ReviewError, match="budget"):
+        with controller.reservation(db, job()):
+            pass
+    monkeypatch.setenv("DAY_ONE_VISITOR_END", str(now+100))
+    with pytest.raises(ReviewError, match="closed"):
+        with controller.reservation(db, job()):
+            pass

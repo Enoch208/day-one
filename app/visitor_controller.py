@@ -41,6 +41,10 @@ def reservation(path, job):
     now = int(time.time())
     if not now < job.expires <= now + 91:
         raise ReviewError("This run request expired")
+    end = os.getenv("DAY_ONE_VISITOR_END")
+    if end and job.expires + 20 >= int(end):
+        raise ReviewError("The judging window has closed")
+    limit = min(CAMPAIGN, int(os.getenv("DAY_ONE_VISITOR_CAMPAIGN_LIMIT", str(CAMPAIGN))))
     with closing(sqlite3.connect(path)) as db:
         db.execute("CREATE TABLE IF NOT EXISTS admissions (id TEXT PRIMARY KEY, started INTEGER, lease INTEGER)")
         with db:
@@ -52,7 +56,7 @@ def reservation(path, job):
             ).fetchone()
             if lease and lease > now:
                 raise ReviewError("The private controller is busy")
-            if total >= CAMPAIGN or today >= DAILY:
+            if total >= limit or today >= DAILY:
                 raise ReviewError("The controller run budget has been used")
             try:
                 # Leave time for mandatory connector cleanup if the controller restarts.
@@ -87,9 +91,14 @@ def run_reviewed(job, update):
 
 
 def authenticate(request):
-    supplied = request.headers.get("Authorization", "").encode()
+    supplied = request.headers.get("X-Day-One-Authorization", request.headers.get("Authorization", "")).encode()
     if not hmac.compare_digest(supplied, ("Bearer " + access_key()).encode()):
         raise HTTPException(403, "Controller access denied")
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
 
 
 def fly_diagnostic(error):

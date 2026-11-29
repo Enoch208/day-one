@@ -40,6 +40,11 @@ class ControllerClient:
     def from_environment(cls):
         socket = os.getenv("DAY_ONE_VISITOR_CONTROLLER_SOCKET")
         origin = os.getenv("DAY_ONE_VISITOR_CONTROLLER_ORIGIN")
+        gateway = os.getenv("DAY_ONE_VISITOR_CONTROLLER_CONNECTOR")
+        if gateway:
+            if socket or origin or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", gateway):
+                raise ValueError("Configure one controller transport with a valid Fly connector ID")
+            return cls("https://api.sprites.dev/v1/gateway/custom_api/" + gateway, None, access_key())
         if socket and not origin and Path(socket).is_absolute():
             return cls("http://controller", socket, access_key())
         if origin and not socket:
@@ -63,7 +68,10 @@ class ControllerClient:
             "expires": int(time.time()) + RUN_SECONDS,
         }
         transport = httpx.AsyncHTTPTransport(uds=self.socket) if self.socket else None
-        headers = {"Authorization": "Bearer " + self.key, "Accept-Encoding": "identity"}
+        # The private Fly URL uses Authorization at the edge. Keep the application's
+        # independent credential in a different header when using the gateway.
+        header = "X-Day-One-Authorization" if self.origin.startswith("https://api.sprites.dev/v1/gateway/") else "Authorization"
+        headers = {header: "Bearer " + self.key, "Accept-Encoding": "identity"}
         async with asyncio.timeout(RUN_SECONDS), httpx.AsyncClient(
             transport=transport, trust_env=False, timeout=httpx.Timeout(90, connect=4),
         ) as client:
