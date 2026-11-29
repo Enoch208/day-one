@@ -33,3 +33,15 @@ An HTTP 200 from `/api/tags` establishes gateway reachability. An inference HTTP
 The funded Mentor check verified a live `deepseek-v4.1-flash` repair on 29 November. If an operator script downloads artifacts from loopback HTTP, forward the returned session cookie explicitly as the qualification command does. The cookie keeps its Secure attribute for browser sessions. [Native repair evidence](FLY_QUALIFICATION.md#verified-native-ollama-repair)
 
 The authenticated API also accepts `{"allow_fixture_install":true,"repair_mode":"fly-ollama"}` at `POST /api/requests/{request_id}/experiment`. After a verified result, the existing handoff endpoint can independently rebuild the fixture. The local fixture mode remains the default for existing callers.
+
+## Qualify Jev through Fly
+
+Add a TypeSafeAI connector in the Fly dashboard using a key from the funded TypeSafe organization. Grant the private Linux Mentor a unique Sprite label and allow the exact paths `/v1/models` and `/v1/systemone`. Export `DAY_ONE_JEV_CONNECTION_ID` before starting the loopback Mentor API. Fly adds the provider credential at its gateway. [Fly Jev connector setup](https://fly.io/sprites/jev/)
+
+Run the qualification from the same private Mentor release and SQLite database as the API. The command reproduces the incomplete calculator guide, obtains a fresh deterministic repair trace and requests one Jev assessment through the owner API. It verifies the stored receipt, all five applicable Linux questions and the existing deterministic oracle. Repeating the command with the same request key reuses the saved result. A fresh key permits another call.
+
+```sh
+uv run --locked python -m app.qualify_jev --request-key jev-qualification-1 --allow-jev-call
+```
+
+The optional `--db` path must refer to the service database. `VERIFIED_FLY_JEV_JUDGMENT` marks a successful typed receipt. If the credential or service is unavailable, the local rule remains unscored and the qualification records `INCONCLUSIVE`. HTTP 402 requires funding before retrying under a fresh request key. [TypeSafe payment status](https://help.typesafe.ai/articles/5505198974-what-s-a-402-error-and-how-can-i-add-more-credits)

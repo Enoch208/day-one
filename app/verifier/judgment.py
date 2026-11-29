@@ -90,7 +90,7 @@ def assess_policy(state, answers):
     return result
 
 
-def judged_outcome(store, key, *, use_jev=False):
+def judged_outcome(store, key, *, use_jev=False, require_fly_gateway=False):
     with closing(store.connect()) as db:
         row = db.execute(
             """SELECT r.plan,e.receipt FROM requests r JOIN fixture_experiments e ON e.request_id=r.request_key
@@ -106,8 +106,11 @@ def judged_outcome(store, key, *, use_jev=False):
         result = {"policy_version": POLICY_VERSION, "thresholds": THRESHOLDS, "proof_sha256": proof_digest,
                   "experiment_verdict": proof["verdict"], "scope": "private-owned-calculator"}
         api_key = os.environ.get("DAY_ONE_JEV_API_KEY") if use_jev else None
+        connection_id = (os.environ.get("DAY_ONE_JEV_CONNECTION_ID") or None) if use_jev else None
+        invalid_connection = connection_id is not None and not judgment_jev.CONNECTION_ID.fullmatch(connection_id)
+        missing_gateway = require_fly_gateway and not connection_id
         with db:
-            if use_jev and api_key:
+            if (api_key or connection_id) and not invalid_connection and not missing_gateway:
                 reserved = db.execute(
                     """INSERT INTO jev_assessments(request_id,proof_sha256,reserved_at) VALUES (?,?,?)
                        ON CONFLICT(request_id) DO NOTHING""", (key, proof_digest, datetime.now(UTC).isoformat()),
@@ -119,12 +122,17 @@ def judged_outcome(store, key, *, use_jev=False):
             raise JudgmentUnavailable("The stored judgment refers to different experiment evidence")
         if reserved:
             safe_input = {k: v for k, v in state.items() if k not in {"oracle", "has_deterministic_oracle"}}
-            call = judgment_jev.assess(safe_input, api_key)
+            call = judgment_jev.assess(safe_input, api_key, connection_id=connection_id)
+            call["receipt_sha256"] = revision({"request_id": key, "proof_sha256": proof_digest, "provider": call})
             with db:
                 db.execute("UPDATE jev_assessments SET result=? WHERE request_id=? AND proof_sha256=? AND result IS NULL",
                            (encode(call), key, proof_digest))
         elif saved:
             call = json.loads(saved["result"]) if saved["result"] else {"status": "PENDING_OR_INTERRUPTED"}
+        elif invalid_connection:
+            call = {"status": "INVALID_CONFIGURATION"}
+        elif missing_gateway:
+            call = {"status": "NATIVE_GATEWAY_REQUIRED"}
         else:
             call = {"status": "NOT_CONFIGURED" if use_jev else "NOT_REQUESTED"}
         applicable = judgment_jev.applicable_questions(state)

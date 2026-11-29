@@ -43,7 +43,7 @@ Implemented through the [local fixture CLI](../README.md#run-the-local-fixture).
 
 **Ollama qualification checklist finished (6/6).** Local checks cover (1) gateway request shape and secret-free input, (2) typed patch or abstention, (3) independent X/B verification, (4) durable one-call reservation and replay, and (5) the operator command through the owner API. The funded Mentor run cleared the sixth check through a real gateway response and an independently verified B receipt. [Native repair evidence](FLY_QUALIFICATION.md#verified-native-ollama-repair)
 
-Jev qualification is the remaining acceptance check for T06. The next Studio milestone is a live owner claim after an independent rebuild. The verified Ollama repair and separately verified Markdown render supply evidence for the demo. [Mentor qualification](CONNECTOR_REPAIR.md)
+Jev qualification is the remaining acceptance check for T06. The operator command passed tests for all five typed questions, the deterministic oracle and receipt reuse across restart. TypeSafe requires a funded account to create an API key. The approved credit purchase was declined, so the Fly connector is still pending. The next Studio milestone is a live owner claim after an independent rebuild. [Jev qualification](CONNECTOR_REPAIR.md#qualify-jev-through-fly)
 
 ## First live demonstration
 

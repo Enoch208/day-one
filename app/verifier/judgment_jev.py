@@ -10,6 +10,8 @@ from app.orchestrator.fixture import encode
 
 MODEL = "jev-latest"
 ENDPOINT = "https://api.typesafe.ai/v1/systemone"
+GATEWAY = "https://api.sprites.dev/v1/gateway/typesafe"
+CONNECTION_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 FAULTS = (
     "DOCS_MISSING_STEP", "DOCS_WRONG_COMMAND", "DOCS_STALE", "ENVIRONMENT_MISMATCH",
     "MISSING_AUTH", "UPSTREAM_OR_NETWORK", "AGENT_ERROR", "POLICY_BLOCK", "UNKNOWN",
@@ -81,16 +83,25 @@ def parse_reply(raw, questions=QUESTIONS):
     return model, judgments, usage
 
 
-def assess(state, api_key):
+def assess(state, api_key=None, *, connection_id=None):
+    headers = {"Accept-Encoding": "identity"}
+    if connection_id is not None:
+        if not CONNECTION_ID.fullmatch(connection_id):
+            raise ValueError("Invalid Jev connection ID")
+        endpoint = f"{GATEWAY}/{connection_id}/v1/systemone"
+        transport = "fly-typesafe"
+    else:
+        endpoint = ENDPOINT
+        transport = "direct-typesafe"
+        headers["Authorization"] = f"Bearer {api_key}"
     questions = applicable_questions(state)
     body = {"state": state, "model": MODEL, "questions": questions}
     result = {"requested_model": MODEL, "input_sha256": hashlib.sha256(encode(body).encode()).hexdigest(),
-              "questions": list(questions)}
+              "questions": list(questions), "transport": transport}
     started = time.monotonic()
     try:
         with httpx.Client(timeout=httpx.Timeout(15, connect=4), trust_env=False, follow_redirects=False) as client:
-            with client.stream("POST", ENDPOINT, json=body, headers={"Authorization": f"Bearer {api_key}",
-                                                                    "Accept-Encoding": "identity"}) as response:
+            with client.stream("POST", endpoint, json=body, headers=headers) as response:
                 result["http_status"] = response.status_code
                 response.raise_for_status()
                 if response.headers.get("content-encoding", "identity").lower() != "identity":

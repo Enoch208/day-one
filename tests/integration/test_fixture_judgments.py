@@ -24,6 +24,7 @@ def assessed(tmp_path, monkeypatch):
     store.run("trial")
     experiment.run_experiment(store, "trial")
     monkeypatch.delenv("DAY_ONE_JEV_API_KEY", raising=False)
+    monkeypatch.delenv("DAY_ONE_JEV_CONNECTION_ID", raising=False)
     return store
 
 
@@ -86,6 +87,47 @@ def test_opt_in_sends_bounded_facts_once_and_keeps_final_oracle(assessed, monkey
     assert result["assessment"]["human_step"] == "REVIEW_CANDIDATE"
     assert judgment.judged_outcome(OwnerStore(assessed.path), "trial") == result
     assert judgment.judged_outcome(assessed, "trial", use_jev=True) == result and len(calls) == 1
+
+
+def test_fly_jev_uses_gateway_and_reuses_stored_answer(assessed, monkeypatch):
+    calls = []
+    monkeypatch.setenv("DAY_ONE_JEV_API_KEY", "unused-direct-secret")
+    monkeypatch.setenv("DAY_ONE_JEV_CONNECTION_ID", "conn-123")
+
+    def reply(transport, request):
+        calls.append(request)
+        assert request.method == "POST"
+        assert str(request.url) == "https://api.sprites.dev/v1/gateway/typesafe/conn-123/v1/systemone"
+        assert "Authorization" not in request.headers
+        assert b"unused-direct-secret" not in request.content
+        body = json.loads(request.content)
+        envelope = provider_reply()
+        envelope["answers"] = {key: envelope["answers"][key] for key in body["questions"]}
+        return httpx.Response(200, json=envelope)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", reply)
+    assert judgment.judged_outcome(assessed, "trial")["provider"] == {"status": "NOT_REQUESTED"}
+    assert calls == []
+    result = judgment.judged_outcome(assessed, "trial", use_jev=True)
+    assert result["source"] == "JEV"
+    assert result["provider"]["transport"] == "fly-typesafe"
+    assert result["assessment"]["success"] == "ORACLE_PASS"
+    assert judgment.judged_outcome(OwnerStore(assessed.path), "trial") == result
+    assert judgment.judged_outcome(assessed, "trial", use_jev=True) == result
+    assert len(calls) == 1
+
+
+def test_invalid_gateway_config_does_not_use_direct_key(assessed, monkeypatch):
+    monkeypatch.setenv("DAY_ONE_JEV_API_KEY", "unused-direct-secret")
+    monkeypatch.setenv("DAY_ONE_JEV_CONNECTION_ID", "../another-provider")
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", lambda *args: pytest.fail("Unexpected provider call"))
+
+    result = judgment.judged_outcome(assessed, "trial", use_jev=True)
+    assert result["source"] == "UNSCORED_RULE"
+    assert result["provider"] == {"status": "INVALID_CONFIGURATION"}
+    assert result["assessment"]["success"] == "ORACLE_PASS"
+    with closing(assessed.connect()) as db:
+        assert db.execute("SELECT count(*) FROM jev_assessments").fetchone()[0] == 0
 
 
 @pytest.mark.parametrize("mode,status", [

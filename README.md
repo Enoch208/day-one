@@ -73,7 +73,7 @@ The [URL review guide](docs/URL_PREFLIGHT.md) covers arbitrary public documentat
 
 ## Local verification
 
-The authenticated request detail includes cancellation, event history, the verified repair packet and a read-only assessment. An explicit `POST /api/requests/{request_id}/judgment` with `{"allow_jev_call":true}` permits one Jev assessment when the operator has configured `DAY_ONE_JEV_API_KEY`. The read-only endpoint uses a stored response or an unscored local rule. Public reports exclude owner identities, credentials, model prompts and raw output.
+The authenticated request detail includes cancellation, event history, the verified repair packet and a read-only assessment. An explicit `POST /api/requests/{request_id}/judgment` with `{"allow_jev_call":true}` permits one assessment when the operator has configured `DAY_ONE_JEV_CONNECTION_ID` for Fly or `DAY_ONE_JEV_API_KEY` for direct TypeSafe access. The read-only endpoint uses a stored response or an unscored local rule. Public reports exclude owner identities, credentials, model prompts and raw output. [Jev qualification](docs/CONNECTOR_REPAIR.md#qualify-jev-through-fly)
 
 Use the [Watch guide](docs/WATCH.md) to exercise signed local wakes and the [partner board guide](docs/PARTNER_BOARD.md) to inspect the six seeded goals. To reproduce the local evidence, run the [development evaluation](docs/DEVELOPMENT_EVALUATION.md), [independent demo audit](docs/DEMO_AUDIT.md) or [pinned Markdown quickstart](docs/MARKDOWN_QUICKSTART.md). An operator can [compare existing native repair receipts](docs/MODEL_RECEIPTS.md) once independently consented runs exist.
 

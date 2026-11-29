@@ -12,7 +12,7 @@ from pathlib import Path
 RELEASE_FILES = (
     ".python-version", "pyproject.toml", "uv.lock",
     "app/__init__.py", "app/auth.py", "app/board.py", "app/fixture_cli.py", "app/main.py",
-    "app/markdown_quickstart.py", "app/publication.py", "app/publication_art.py", "app/qualify_connector.py",
+    "app/markdown_quickstart.py", "app/publication.py", "app/publication_art.py", "app/qualify_connector.py", "app/qualify_jev.py",
     "app/watch.py", "app/watch_wake.py", "app/workspace.py",
     "app/api/board.py", "app/api/owner.py", "app/api/publication.py", "app/api/run_control.py", "app/api/watch.py",
     "app/connectors/ollama.py", "app/docs_ingestion/fetch.py", "app/docs_ingestion/review.py", "app/handoff/studio.py",

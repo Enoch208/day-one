@@ -223,6 +223,7 @@ def experiment(body: ExperimentConsent, key: OwnedRequest, db: DB):
 class JudgmentConsent(BaseModel):
     model_config = ConfigDict(extra="forbid")
     allow_jev_call: ConsentFlag
+    require_fly_gateway: bool = Field(default=False, strict=True)
 
 
 @router.get("/requests/{request_id}/judgment")
@@ -236,7 +237,7 @@ def inspect_judgment(key: OwnedRequest, db: DB):
 @router.post("/requests/{request_id}/judgment")
 def assess_experiment(body: JudgmentConsent, key: OwnedRequest, db: DB):
     try:
-        return judged_outcome(db, key, use_jev=True)
+        return judged_outcome(db, key, use_jev=True, require_fly_gateway=body.require_fly_gateway)
     except JudgmentUnavailable as error:
         raise HTTPException(409, str(error)) from error
 
