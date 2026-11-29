@@ -487,3 +487,44 @@ async def test_interrupted_retry_waits_for_regular_slot_and_honors_network_quota
     assert (await wake(store, key, now[0]))["state"] == "UNCHANGED"
     wakes = url_watch.status(store, "builder", key)["wakes"]
     assert len([r for r in wakes if r["retry_of"]]) == 1
+
+
+@pytest.mark.anyio
+async def test_source_review_page_holds_new_permissions_and_resumes_monitoring(tmp_path, monkeypatch):
+    monkeypatch.setenv("DAY_ONE_DB", str(tmp_path / "watch-review.db"))
+    monkeypatch.setenv("DAY_ONE_ORIGIN", ORIGIN)
+    monkeypatch.setenv("DAY_ONE_WATCH_SECRET", "a-private-test-signing-secret-long-enough")
+    source = ORIGINAL
+
+    async def fetch_guide(url, redirects):
+        return fetch.Snapshot((url,), "text/markdown", source)
+
+    monkeypatch.setattr(fetch, "fetch", fetch_guide)
+    async with app.router.lifespan_context(app), httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url=ORIGIN, headers={"Origin": ORIGIN}
+    ) as client:
+        credential = app.state.owners.create_owner("maintainer")
+        await client.post("/api/session", headers={"Authorization": "Bearer " + credential})
+        plan = (await client.post("/api/preflight", json={"url": SOURCE, "goal": "Read a record"})).json()
+        approved = (await client.post("/api/approvals", json={
+            "revision": plan["revision"], "review_id": plan["review_id"],
+        })).json()
+        target = (await client.post("/api/url-watch", json={"revision": approved["revision"]})).json()["watch_id"]
+        path = "/app/watches/source/" + target
+        assert 'id="approve-monitoring"' not in (await client.get(path)).text
+        source = CHANGED
+        assert (await wake(app.state.owners, target, rookies.now()))["state"] == "AWAITING_APPROVAL"
+        page = await client.get(path)
+        assert "Approve source-only monitoring" in page.text and "candidate package hosts" in page.text
+        head = (await client.get("/api/url-watch/" + target + "/review")).json()
+        assert f'data-revision="{head["revision"]}"' in page.text
+        approved = (await client.post("/api/approvals", json={
+            "revision": head["revision"], "review_id": head["review_id"],
+            "execution_hosts": [], "effects": [], "allow_reviewed_credential": False,
+        })).json()
+        assert approved["policy"]["execution_hosts"] == [] and approved["policy"]["effects"] == []
+        result = await client.post("/api/url-watch", json={"revision": approved["revision"]})
+        assert result.is_success and result.json()["generation"] == 2
+        assert 'id="approve-monitoring"' not in (await client.get(path)).text
+        await client.delete("/api/session")
+        assert (await client.get(path)).status_code == 401

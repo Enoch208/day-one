@@ -1,14 +1,16 @@
 import json
+import uuid
 from contextlib import closing
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from app import board, guest_trial
+from app import board, guest_trial, url_watch, watch
 from app.api.owner import COOKIE, DB, OwnedRequest, Owner
+from app.api.watch import call
 from app.docs_ingestion.review import SEEDS
 from app.orchestrator.fixture import GUIDES
 
@@ -69,3 +71,18 @@ def detail(request: Request, key: OwnedRequest, identity: Owner, db: DB):
         "proof": json.loads(result["receipt"]) if result else None, "subscription": subscription,
         "handoff": {**dict(handoff), "receipt": json.loads(handoff["receipt"])} if handoff else None,
     })
+
+@router.get("/watches/{kind}/{watch_id}", response_class=HTMLResponse)
+def watch_activity(request: Request, kind: Literal["source", "fixture"], watch_id: uuid.UUID, identity: Owner, db: DB):
+    guest_trial.forbid(identity)
+    key = str(watch_id)
+    source = kind == "source"
+    history = call(url_watch.status if source else watch.status, db, identity, key)
+    current = call(url_watch.status, db, identity, key, review_only=True) if source else None
+    pending = bool(current and history["enabled"] and any(
+        alert["review_id"] == current["review_id"] and alert["generation"] == history["generation"]
+        for alert in history["alerts"]
+    ))
+    return templates.TemplateResponse(request, "watch_activity.html", {
+        "history": history, "source": source, "current": current, "pending": pending,
+    }, headers={"Cache-Control": "private, no-store"})

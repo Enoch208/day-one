@@ -208,3 +208,14 @@ if (requestView) {
     feedback.textContent = "Public access revoked.";
   });
 }
+
+const sourceApproval = find("#approve-monitoring");
+onAction(sourceApproval, "click", async () => {
+  const approved = await api("/api/approvals", {body: {
+    review_id: Number(sourceApproval.dataset.review), revision: sourceApproval.dataset.revision,
+    execution_hosts: [], effects: [], allow_reviewed_credential: false,
+  }});
+  if (!approved.current) throw new Error("The approved revision changed. Reload and review the latest source.");
+  await api("/api/url-watch", {body: {revision: approved.revision}});
+  location.reload();
+});

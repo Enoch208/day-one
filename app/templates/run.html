@@ -88,8 +88,8 @@
         {% if not fixture %}<p class="muted">Check the approved documentation URL for revisions. Changes return to the owner for review.</p>{% endif %}
         {% if subscription and subscription.enabled %}
         <div class="actions">
-          <a class="plain" href="{{ watch_base }}/{{ subscription.id }}">Checks and alerts</a>
-          {% if not fixture %}<a class="plain" href="{{ watch_base }}/{{ subscription.id }}/review">Latest source review</a>{% endif %}
+          <a class="plain" href="/app/watches/{{ 'fixture' if fixture else 'source' }}/{{ subscription.id }}">Checks and alerts</a>
+          {% if not fixture %}<a class="plain" href="/app/watches/source/{{ subscription.id }}#review">Latest source review</a>{% endif %}
           <button class="text-button" type="button" data-action="pause-watch" data-watch="{{ subscription.id }}">Pause Watch</button>
         </div>
         {% else %}<button class="text-button" type="button" data-action="watch">Enable Watch for this approved revision</button>{% endif %}

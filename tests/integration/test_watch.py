@@ -2,10 +2,13 @@ import hashlib
 import hmac
 import json
 import shutil
+import subprocess
+import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import httpx
 import pytest
@@ -314,3 +317,70 @@ async def test_alert_retry_survives_restart_with_one_receiver_record(setup, monk
     assert attempts == [interrupted.key, interrupted.key]
     assert len(captured) == 1
     assert watch.status(reopened, owner, target)["outbox"][0]["delivered_at"] == now[0]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("anyio_backend", ["asyncio"])
+async def test_owner_follows_a_changed_guide_through_watch_repair_and_studio(tmp_path, monkeypatch, anyio_backend):
+    origin = "https://watch.test"
+    local = tmp_path / "calculator"
+    shutil.copytree(fixture.FIXTURE, local)
+    missing_step = (local / "incomplete.json").read_bytes()
+    (local / "incomplete.json").write_bytes((local / "complete.json").read_bytes())
+    monkeypatch.setattr(fixture, "FIXTURE", local)
+    monkeypatch.setenv("DAY_ONE_DB", str(tmp_path / "watch.db"))
+    monkeypatch.setenv("DAY_ONE_ORIGIN", origin)
+    monkeypatch.setenv("DAY_ONE_WATCH_SECRET", SECRET)
+    now = [datetime(2026, 11, 29, 2, tzinfo=rookies.WAT)]
+    monkeypatch.setattr(rookies, "now", lambda: now[0])
+
+    async with app.router.lifespan_context(app), httpx.AsyncClient(
+        base_url=origin, transport=httpx.ASGITransport(app=app), headers={"origin": origin}
+    ) as client:
+        store = app.state.owners
+        token = store.create_owner("maintainer")
+        assert (await client.post("/api/session", headers={"Authorization": "Bearer " + token})).status_code == 204
+
+        async def approve_current_guide():
+            preview = (await client.post("/api/preflight", json={"guide": "incomplete"})).json()
+            approval = await client.post("/api/approvals", json={"guide": "incomplete", "revision": preview["revision"]})
+            assert approval.is_success
+            response = await client.post("/api/watch", json={"revision": preview["revision"]})
+            assert response.is_success
+            return response.json()["watch_id"]
+
+        target = await approve_current_guide()
+        timeline = "/app/watches/fixture/" + target
+        good = trigger(store, target, now[0])["request_id"]
+        assert store.run_next()["state"] == "PASSED"
+        (local / "incomplete.json").write_bytes(missing_step)
+        assert trigger(store, target, now[0], "source_change")["state"] == "AWAITING_APPROVAL"
+        assert await approve_current_guide() == target
+        failed = []
+        for _ in range(2):
+            now[0] += timedelta(days=1)
+            failed.append(trigger(store, target, now[0])["request_id"])
+            assert store.run_next()["state"] == "FAILED"
+        activity = await client.get(timeline)
+        assert activity.is_success and "no-store" in activity.headers["cache-control"]
+        for key in [good, *failed]:
+            assert f'/app/requests/{key}' in activity.text
+        route = "/api/requests/" + failed[-1]
+        experiment = await client.post(route + "/experiment", json={"allow_fixture_install": True})
+        assert experiment.json()["verdict"] == "VERIFIED_REPAIR"
+        handoff = (await client.post(route + "/handoff")).json()
+        claim = (await client.post("/api/handoffs/" + failed[-1] + "/claim",
+                                   json={"generation": handoff["generation"]})).json()
+        directory = Path(claim["workspace"])
+        (directory / "next.py").write_text("from day_one_calc import double\nprint(double(32))\n")
+        now[0] += timedelta(days=1)
+        trigger(store, target, now[0])
+        assert store.run_next()["state"] == "FAILED"
+        result = subprocess.check_output([sys.executable, "-S", "next.py"], cwd=directory, text=True)
+        assert result.strip() == "64"
+        assert (await client.get("/app/requests/" + failed[-1])).status_code == 200
+        await client.delete("/api/session")
+        assert (await client.get(timeline)).status_code == 401
+        token = store.create_owner("different-maintainer")
+        await client.post("/api/session", headers={"Authorization": "Bearer " + token})
+        assert (await client.get(timeline)).status_code == 404

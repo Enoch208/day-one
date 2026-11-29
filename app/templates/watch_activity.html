@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Watch activity{% endblock %}
+{% block body %}
+<section class="page-title">
+  <a class="plain back-link" href="/app">← Workspace</a>
+  <p class="eyebrow">{{ 'Source watch' if source else 'Fixture watch' }} · {{ 'Active' if history.enabled else 'Paused' }}</p>
+  <h1>Watch activity<em>.</em></h1>
+  <p class="lede">{{ current.plan.goal if source else 'Track repeated checks of the owned calculator and inspect the runs behind an alert.' }}</p>
+</section>
+<div class="tool-content quickstart-replay">
+  <section class="evidence-section"><h2>Alerts</h2>
+  {% for alert in history.alerts if source %}
+    <article class="panel"><h3>{{ alert.kind|replace('_',' ')|capitalize }}</h3>
+    <p>Source review {{ alert.review_id }} · generation {{ alert.generation }}</p>
+    <p>Changed fields: {{ alert.changes|join(', ')|replace('_',' ') }}.</p></article>
+  {% endfor %}
+  {% for alert in history.outbox if not source %}
+    <article class="panel"><h3>{{ alert.kind|capitalize }} · {{ 'Resolved' if alert.resolved_by else 'Open' }}</h3>
+    <p>{{ alert.evidence.action }}</p><div class="actions">
+    {% for field, label in [('last_good','Last passing run'), ('first_failure','First failure'), ('confirmation','Repeated failure')] %}
+    {% if alert.evidence[field] %}<a class="plain" href="/app/requests/{{ alert.evidence[field] }}">{{ label }} →</a>{% endif %}
+    {% endfor %}</div></article>
+  {% endfor %}
+  {% if not (history.alerts if source else history.outbox) %}<p>No alerts recorded.</p>{% endif %}
+  </section>
+  {% if source %}
+  <section class="evidence-section" id="review"><h2>Latest source review</h2>
+    <p>{{ current.plan.source_url }}</p>
+    <p>Snapshot <code>{{ current.plan.source_sha256 }}</code></p>
+    <a class="plain" href="/api/preflights/{{ current.review_id }}/source">Open the saved source →</a>
+    {% if pending %}
+    <p>Approval resumes monitoring this revision. Execution hosts, external effects and credentials are excluded.</p>
+    <details><summary>Inspect the proposed plan</summary><pre>{{ current.plan|tojson(indent=2) }}</pre></details>
+    <button class="button" type="button" id="approve-monitoring" data-review="{{ current.review_id }}" data-revision="{{ current.revision }}">Approve source-only monitoring</button>
+    <p id="action-status" role="status"></p><script type="module" src="/static/owner.js"></script>
+    {% endif %}
+  </section>
+  {% else %}
+  <section class="evidence-section"><h2>Recorded runs</h2>
+    <ul class="request-list">{% for run in history.runs %}<li><a href="/app/requests/{{ run.request_id }}">{{ run.day }} · {{ run.state|lower }} →</a></li>{% else %}<li>No runs recorded.</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+  <section class="evidence-section"><h2>Recent checks</h2>
+  <ul class="request-list">{% for wake in history.wakes %}<li>{{ wake.state|replace('_',' ')|capitalize }}
+  {% if wake.reason %} · {{ wake.reason }}{% endif %}{% if wake.transport %} · {{ wake.transport|capitalize }}{% endif %}
+  {% if wake.review_id %} · source review {{ wake.review_id }}{% endif %}</li>{% else %}<li>No checks recorded.</li>{% endfor %}</ul></section>
+</div>
+{% endblock %}
