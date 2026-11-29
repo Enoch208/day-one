@@ -87,13 +87,13 @@ def arm(rookie, example, until, available, update):
     directory = Path(__file__).resolve().parents[1]/"runner"/"visitor"
     manifest = "".join(hashlib.sha256((directory/n).read_bytes()).hexdigest()+"  /var/lib/dayone-visitor/"+n+"\n"
                        for n in ("arm.py","jail.py"))
-    call(rookie, ["exec","-o",rookie.org,"-s",rookie.name,"--stdin","--no-port-forward","--",
-                  "sha256sum","--check","--status","-"],until,manifest)
     nonce = secrets.token_hex(16)
     indices = example.checks()
     job = {"programs": [example.script(i) for i in indices], "packages": example.packages, "baseline": rookie.baseline_sha256,
            "nonce": nonce, "output_limit": available, "deadline": until}
     args = ["exec", "-o", rookie.org, "-s", rookie.name, "--stdin", "--no-port-forward", "--",
+            "sh", "-ec", 'printf "%s" "$1" | sha256sum --check --status -; shift; exec "$@"',
+            "verify-worker", manifest,
             "sudo", "-n", "timeout", "-s", "KILL", str(max(1, int(until-time.time()))),
             "unshare", "--mount", "--propagation", "private", "--pid", "--fork", "--kill-child=KILL", "--ipc",
             "--", "python3", "-I", "-S", "-B", "/var/lib/dayone-visitor/arm.py"]

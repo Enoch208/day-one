@@ -71,7 +71,11 @@ def reservation(path, job):
             except sqlite3.IntegrityError as error:
                 raise ReviewError("This run request was already accepted") from error
         try:
-            yield (total + 1) * .05
+            # The dedicated judging timer is billed outside the Sprites meter.
+            timer_cents = int(os.getenv("DAY_ONE_VISITOR_TIMER_RESERVE_CENTS", "0"))
+            if not 0 <= timer_cents <= 500:
+                raise ReviewError("Invalid timer budget reservation")
+            yield (total + 1) * .05 + timer_cents / 100
         finally:
             with db:
                 db.execute("UPDATE admissions SET lease=0 WHERE id=?", (job.request_id,))

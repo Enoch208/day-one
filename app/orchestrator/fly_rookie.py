@@ -3,7 +3,8 @@ import os
 import re
 import subprocess
 import time
-from contextvars import ContextVar
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar, copy_context
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -64,23 +65,33 @@ class FlyRookie:
         except (ValueError, RecursionError) as error:
             raise FlyRookieBoundaryError("Invalid Fly Rookie control response") from error
 
+    def read_many(self, paths):
+        # The shared run deadline also bounds each concurrent CLI request.
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures = [pool.submit(copy_context().run, self.read, path) for path in paths]
+            return [future.result() for future in futures]
+
     def check(self, *, network=None):
-        row = self.read(f"/sprites/{self.name}")
+        sprite = f"/sprites/{self.name}"
+        row, actual_network, inventory = self.read_many([sprite, sprite + "/policy/network", "/oauth/connections"])
         url_settings, labels = row.get("url_settings"), row.get("labels")
         if (row.get("id") != self.identity or row.get("name") != self.name or row.get("organization") != self.org
                 or not isinstance(url_settings, dict) or url_settings.get("auth") != "sprite"
                 or not isinstance(labels, list) or "role-rookie" not in labels or any(not isinstance(label, str) for label in labels)):
             raise FlyRookieBoundaryError("Fly Rookie identity, role or private URL changed")
-        if self.read(f"/sprites/{self.name}/policy/network") != (DENY_ALL if network is None else network):
+        if actual_network != (DENY_ALL if network is None else network):
             raise FlyRookieBoundaryError("Fly Rookie requires deny-all egress" if network is None else "Fly Rookie network policy changed")
-        connections = self.read("/oauth/connections").get("connections")
+        connections = inventory.get("connections")
         if not isinstance(connections, list):
             raise FlyRookieBoundaryError("Invalid connector inventory")
+        paths = []
         for row in connections:
             connection = row.get("id") if isinstance(row, dict) else None
             if not isinstance(connection, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", connection):
                 raise FlyRookieBoundaryError("Invalid connector inventory")
-            metadata = self.read(f"/oauth/connections/{connection}").get("connection")
+            paths.append(f"/oauth/connections/{connection}")
+        for response in self.read_many(paths):
+            metadata = response.get("connection")
             if not isinstance(metadata, dict) or permits(metadata.get("access_policy"), self.name, set(labels)):
                 raise FlyRookieBoundaryError("Fly Rookie must have zero connector grants")
 
