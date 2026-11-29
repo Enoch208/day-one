@@ -6,7 +6,7 @@ On 29 November 2026, three temporary, organization-authenticated Fly Sprites ran
 | --- | --- | --- |
 | Mentor | The release at `1cc75c0` passed on CPython 3.12.13. A forced service exit occurred after the API acknowledged the approved calculator request. The next service process recovered the owner session, reused the submission ID, executed once and returned 42. Retrying returned the identical receipt. | Two clean installations passed, one using an online locked dependency sync and one using 30 checksum-verified wheels offline. The initial automatic Python installation timed out. |
 | Rookie | All 20 marker restores passed across two series of ten. In the second series, the runtime manifest matched before and after every restore and the same Linux boot ID persisted across all ten. The restore-to-marker times across the two series were 3.45 to 4.24 seconds. | A real Fly filesystem rollback. A fresh boot identity and full worker isolation are still open. |
-| Studio | Rookie and Studio independently rendered the pinned markdown-it-py 4.3.0 quickstart. Both returned the exact expected HTML, including the trailing newline. The downloaded Studio starter reproduced the same result on the controller in isolated Python. | One upstream SDK operation, independently checked against the frozen expected output. Live owner claim is still open. |
+| Studio | Rookie and Studio independently rendered the pinned markdown-it-py 4.3.0 quickstart. Both returned the exact expected HTML, including the trailing newline. The downloaded Studio starter reproduced the same result on the controller in isolated Python. | One upstream SDK operation, independently checked against the frozen expected output. The owner claim was qualified separately on the calculator below. |
 
 The output SHA-256 for the Markdown render was `837697bd3f6d1e6dc9e6ea25ce2a482822e30a9a8bf2c9b6f3c167fc08e77bb4`. The private starter archive and full receipts are retained in the operator workspace. [Pinned upstream quickstart](MARKDOWN_QUICKSTART.md) · [Mentor release procedure](MENTOR_RELEASE.md)
 
@@ -41,7 +41,7 @@ python3 -I -S ./markdown-starter-replay/run.py
 
 ## Open gates
 
-Restricted worker dispatch, isolation qualification and live Studio claim remain open. The live native checks below cover the owned calculator. [Connector setup and qualification](CONNECTOR_REPAIR.md)
+Restricted worker dispatch and isolation qualification remain open. The live native checks below cover the owned calculator. [Connector setup and qualification](CONNECTOR_REPAIR.md)
 
 ## Ollama gateway reachability
 
@@ -80,3 +80,11 @@ The run took about 29 seconds, from 02:16:03 to 02:16:32 WAT. The temporary Ment
 Use a dedicated, already authorized private Sprite with the `role-studio` label. Run the controller on a trusted operator host with the authenticated Sprites CLI. Set `DAY_ONE_STUDIO_ORG`, `DAY_ONE_STUDIO_NAME` and `DAY_ONE_STUDIO_ID` before starting Day One. Use `DAY_ONE_STUDIO_PYTHON` for an absolute Python executable on the Sprite if `python3` has a different version from the frozen plan. The controller checks the Sprite instance and private URL before and after rebuild and before a claim.
 
 The owner prepares and claims through the normal request detail. A successful build stages only the fixed calculator inputs in a fresh directory and records the observed output and file hashes. A claim returns the work directory on the private Sprite. Use the verified Fly account and the shown `sprite console` command to open it. The controller leaves the workspace intact while it is held and after explicit release. The verified starter comes from the frozen plan and receipt, so later owner edits stay out of the download.
+
+## Verified private Fly Studio handoff
+
+On 29 November 2026, the owner API from release `6c809ec` ran on the trusted local controller and drove a separate private Fly Studio. A fresh Linux workspace with pinned CPython 3.12.13 ran `install-sdk` and `calculate`, returning `42` against the original oracle. The receipt recorded one successful setup action, one resolved intervention and one verified dead end from the deterministic calculator repair. The unauthenticated Sprite URL redirected to Fly sign-in. The calculator is a terminal fixture.
+
+Three concurrent claims from the authenticated test owner returned the same generation and workspace. The API rejected anonymous access, a second owner’s claim and a stale generation. The test owner ran `example.py` and edited a file through the authenticated Sprites CLI. After the controller restarted, the workspace and owner file persisted. The second owner remained blocked until explicit release. The successor generation used a fresh directory and the original file still matched.
+
+The owner API returned byte-identical starter downloads. The three-file archive matched the Studio hashes and ran independently on the controller with output `42`. The archive SHA-256 is `1bb4d9e0af82c1f076ad03f44e851abe0ee43c980d7da23164c3c493a80cc4fc`. The successful run took about 30 seconds and used zero model calls. The temporary Studio was removed after the disposable check, leaving zero Sprites. A persistent Mentor deployment and restricted Rookie dispatch were outside this test.
