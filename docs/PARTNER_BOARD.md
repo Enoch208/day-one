@@ -15,7 +15,7 @@ Historical blocked receipts remain inspectable when a source or approval changes
 
 ## Live partner qualification
 
-On 29 November 2026, Day One fetched and hashed all six official quickstarts. Four goals passed on disposable private Fly Sprites. Box and Pinecone remain blocked on sandbox access. The [board evidence](../targets/partner_evidence.json) records the source hashes, goal digests and sanitized revocation statuses.
+On 29 November 2026, Day One fetched and hashed all six official quickstarts. Five goals passed on disposable private Fly Sprites. Box still needs folder-scoped sandbox access. The [board evidence](../targets/partner_evidence.json) records the source hashes, goal digests and sanitized revocation statuses.
 
 | Partner | Result | Observation |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ On 29 November 2026, Day One fetched and hashed all six official quickstarts. Fo
 | Box | BLOCKED | Needs an approved sandbox folder and a read credential scoped to that folder. [Box developer quickstart](https://developer.box.com/guides/getting-started) |
 | Fly.io | PASS | Sprites Python SDK 0.7.2 ran the fixed calculation and returned `42`. The temporary key matched one Sprite and had a 20-minute expiry. Revocation returned HTTP 401 on the same Sprite while the trusted controller could still read it. [Fly Python SDK](https://github.com/superfly/sprites-py) |
 | Ollama | PASS | One `deepseek-v4.1-flash` call used the quickstart’s Chat Completions route through the Fly gateway. The returned JSON matched the frozen schema and contained the expected integer `42`. The former recipient received HTTP 403 after the grant was removed. [Ollama quickstart](https://docs.ollama.com/quickstart) |
-| Pinecone | BLOCKED | Needs an approved sandbox namespace, a seeded expected match and scoped query access. [Pinecone quickstart](https://docs.pinecone.io/guides/get-started/quickstart) |
+| Pinecone | PASS | The Python SDK wrote two synthetic records and returned one exact verified source match at score 1.0. The unrelated digest and the empty namespace both returned zero matches. [Pinecone sandbox qualification](#pinecone-sandbox-qualification) |
 | TypeSafe AI | PASS | TypeSafe Python SDK 0.7.6 returned a typed probability of 0.96 for the billing question on a synthetic ticket, above the frozen threshold of 0.80. The former recipient received HTTP 403 after the grant was removed. [TypeSafe Python SDK quickstart](https://docs.typesafe.ai/sdk/python) |
 
 The initial scoped Fly create attempt returned 403 because it included label creation. The trusted controller then provisioned and labeled the disposable target. The scoped key listed that one Sprite, ran the calculation and received 403 on the peer Sprite and the organization connector endpoint. The controller used the key outside the guest and revoked both disposable test keys through Fly’s dashboard. [Fly token revocation](https://fly.io/changelog/easier-sprites-token-revocation/)
@@ -37,6 +37,12 @@ The fixed runs made one inference request per model provider and sent synthetic 
 The sandbox held one synthetic record with expected value `42`. Apify returned HTTP 403 for anonymous reads and for account-wide dataset listing with the dataset-only key. Fly’s built-in Apify connector rejected that key during setup and reported Apify HTTP 403. The Custom API connector accepted it and kept it outside the Sprite. [Apify scoped tokens](https://docs.apify.com/integrations/api) · [Fly connector access](https://fly.io/docs/sprites/concepts/connectors/)
 
 The gateway grant matched one labeled private Sprite and one dataset-items path. The path returned HTTP 403 before the grant, HTTP 200 during the test and HTTP 403 after withdrawal. The connector denied the account listing path and the Sprite’s network policy blocked direct access to Apify. The official Python client independently matched the synthetic record and digest. The temporary connector and Sprite were removed.
+
+### Pinecone sandbox qualification
+
+The Starter project had zero indexes. The controller created one disposable serverless index with three dimensions in AWS Virginia. The native Fly connector held the project key and limited a single labeled private Sprite to the index’s upsert and query routes. The Sprite’s network policy allowed only the Fly gateway. [Pinecone API keys](https://docs.pinecone.io/admin/projects/manage-api-keys) · [Fly connector access](https://fly.io/docs/sprites/concepts/connectors/)
+
+Pinecone SDK 10.3.0 wrote two synthetic records in one namespace. The verified source-digest filter returned the expected record at score 1.0, and the unrelated digest and empty namespace returned zero matches. The query returned HTTP 403 before the grant and after withdrawal. The account listing path returned HTTP 403 during the grant. The controller removed the index, connector and Sprite. [Pinecone quickstart](https://docs.pinecone.io/guides/get-started/quickstart)
 
 ## Sharing an owned fixture result
 

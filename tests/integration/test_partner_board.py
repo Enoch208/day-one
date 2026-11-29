@@ -123,23 +123,26 @@ def test_live_qualification_is_bound_to_the_registered_goal(tmp_path, monkeypatc
     store = OwnerStore(tmp_path / "board.db")
     store.create_owner("owner")
     report = board.board(store, "owner")
-    assert report["live_qualification"] == {"measured_on": "2026-11-29", "passed": 4}
+    assert report["live_qualification"] == {"measured_on": "2026-11-29", "passed": 5}
     assert report["summary"]["executed_goals"] == 0
     evidence = {row["id"]: row["live_qualification"] for row in report["targets"]}
     assert {target for target, row in evidence.items() if row["state"] == "PASS"} == {
-        "apify", "fly", "ollama", "typesafe",
+        "apify", "fly", "ollama", "pinecone", "typesafe",
     }
     assert evidence["fly"]["revocation"] == {"kind": "test_key", "http_status": 401}
-    for target in ("apify", "ollama", "typesafe"):
+    for target in ("apify", "ollama", "pinecone", "typesafe"):
         assert evidence[target]["revocation"] == {"kind": "connector_grant", "http_status": 403}
     apify = evidence["apify"]["checks"]
     assert apify["item_count"] == 1 and apify["dataset_read_http_status"] == 200
     assert apify["anonymous_read_http_status"] == apify["account_listing_http_status"] == 403
     assert apify["before_grant_http_status"] == apify["other_gateway_path_http_status"] == 403
-    for target in ("box", "pinecone"):
-        assert evidence[target]["state"] == "BLOCKED" and evidence[target]["revocation"] is None
+    pinecone = evidence["pinecone"]["checks"]
+    assert (pinecone["upserted"], pinecone["exact_source_matches"], pinecone["matched_score"]) == (2, 1, 1.0)
+    assert pinecone["unrelated_source_matches"] == pinecone["empty_namespace_matches"] == 0
+    assert pinecone["before_grant_http_status"] == pinecone["unapproved_gateway_path_http_status"] == 403
+    assert evidence["box"]["state"] == "BLOCKED" and evidence["box"]["revocation"] is None
 
     monkeypatch.setitem(review.SEEDS, "fly", {**review.SEEDS["fly"], "goal": "Run a different check."})
     changed = board.board(store, "owner")
-    assert changed["live_qualification"]["passed"] == 3
+    assert changed["live_qualification"]["passed"] == 4
     assert next(row for row in changed["targets"] if row["id"] == "fly")["live_qualification"] is None

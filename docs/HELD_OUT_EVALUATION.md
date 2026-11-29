@@ -35,13 +35,13 @@ The thresholds and bins were frozen before the run. These counts describe this s
 
 A synthetic owner approved the reviewed calculator projection through the normal API. The resulting badge and share card both displayed the run date and verified-repair status. Both returned HTTP 404 after revocation. The full held-out ledger stayed private. The case receipts and header were copied to a local archive and checked against all 24 files.
 
-| Provider | Remaining gate | Measured fallback |
+| Provider | Qualification | Measured fallback |
 | --- | --- | --- |
 | Apify | Signed Fly Watch read a restricted Apify dataset and recorded one new review and one alert for a synthetic source change. | A signed source-only wake fetched the approved public Ollama quickstart through the built-in fetcher and matched its preflight digest. [Live Apify Watch](URL_WATCH.md#live-fly-qualification) |
-| Pinecone | A disposable index and allowed namespace with scoped access to write and query synthetic memory records | The T12 memory run used an exact-source match against a verified repair. [T12 memory result](MODEL_RECEIPTS.md#live-two-model-comparison-on-fly) · [Pinecone API keys](https://docs.pinecone.io/guides/projects/manage-api-keys) |
+| Pinecone | The SDK wrote two synthetic records through Fly and returned the one verified source match at score 1.0. The unrelated digest and empty namespace returned zero matches. | The T12 memory run used an exact-source match against a verified repair. [T12 memory result](MODEL_RECEIPTS.md#live-two-model-comparison-on-fly) · [Live Pinecone qualification](PARTNER_BOARD.md#pinecone-sandbox-qualification) |
 | Box | An approved disposable folder and scoped access to archive a sanitized evidence file | The local archive matched every source receipt byte for byte. [Box token downscoping](https://developer.box.com/guides/authentication/tokens/downscope) |
 
-T13 remains open for the Pinecone and Box sandbox receipts.
+T13 remains open for the Box sandbox receipt.
 
 ## Recount the sealed run
 

@@ -53,9 +53,22 @@
     "pinecone": {
       "goal_sha256": "8a795bde89035efc56130abaf86773459bd96e8af0c9a97e574e89901142fc59",
       "source_sha256": "053edaf354b3b8f30683f09bab9f276ad027e7917726fa817429ef49aed8127c",
-      "state": "BLOCKED",
-      "summary": "An approved sandbox namespace with a known match and scoped query access is required.",
-      "revocation": null
+      "state": "PASS",
+      "summary": "The Pinecone Python SDK wrote two synthetic memory records and returned the exact verified source match.",
+      "revocation": {
+        "kind": "connector_grant",
+        "http_status": 403
+      },
+      "checks": {
+        "python_client_version": "10.3.0",
+        "upserted": 2,
+        "exact_source_matches": 1,
+        "matched_score": 1.0,
+        "unrelated_source_matches": 0,
+        "empty_namespace_matches": 0,
+        "before_grant_http_status": 403,
+        "unapproved_gateway_path_http_status": 403
+      }
     },
     "typesafe": {
       "goal_sha256": "271d37d2df0ca3107160c0a86a495f6c41c3cc7776cc25e74b34aa1664fb6195",

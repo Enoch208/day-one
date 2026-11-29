@@ -126,7 +126,7 @@ The qualification used a one-shot external scheduler, an operator-invoked worker
 
 ## Verified partner goals and scoped access
 
-Four fixed partner goals passed on 29 November 2026. The Apify Python client read the expected synthetic dataset item, the Sprites SDK returned the expected calculation, the Ollama completion matched the expected JSON, and the TypeSafe SDK returned the expected typed judgment. The revoked Fly test key returned HTTP 401. The three connector gateways returned HTTP 403 after grant withdrawal. The six-row record includes the remaining Box and Pinecone access blockers. [Partner board](PARTNER_BOARD.md#live-partner-qualification)
+Five fixed partner goals passed on 29 November 2026. The Apify Python client read the expected dataset item, the Sprites SDK returned the expected calculation, the Ollama completion matched the expected JSON, the Pinecone SDK returned the exact verified source match, and the TypeSafe SDK returned the expected typed judgment. The revoked Fly test key returned HTTP 401. Four connector gateways returned HTTP 403 after grant withdrawal. Box still needs folder-scoped sandbox access. [Partner board](PARTNER_BOARD.md#live-partner-qualification)
 
 
 ## Bare and Stock profile contrast
