@@ -433,7 +433,7 @@
     padding-top: 14px;
   }
   .hero h1 {
-    font-size: 56px;
+    font-size: clamp(34px, 11.1cqw, 56px);
     letter-spacing: -0.02em;
     margin-bottom: 24px;
   }
