@@ -41,7 +41,7 @@ python3 -I -S ./markdown-starter-replay/run.py
 
 ## Open gates
 
-Restricted worker dispatch and isolation qualification remain open. The live native checks below cover the owned calculator. [Connector setup and qualification](CONNECTOR_REPAIR.md)
+Broader execution-tier qualification remains open. The live native checks below cover the owned calculator. [Connector setup and qualification](CONNECTOR_REPAIR.md)
 
 ## Ollama gateway reachability
 
@@ -88,3 +88,17 @@ On 29 November 2026, the owner API from release `6c809ec` ran on the trusted loc
 Three concurrent claims from the authenticated test owner returned the same generation and workspace. The API rejected anonymous access, a second owner’s claim and a stale generation. The test owner ran `example.py` and edited a file through the authenticated Sprites CLI. After the controller restarted, the workspace and owner file persisted. The second owner remained blocked until explicit release. The successor generation used a fresh directory and the original file still matched.
 
 The owner API returned byte-identical starter downloads. The three-file archive matched the Studio hashes and ran independently on the controller with output `42`. The archive SHA-256 is `1bb4d9e0af82c1f076ad03f44e851abe0ee43c980d7da23164c3c493a80cc4fc`. The successful run took about 30 seconds and used zero model calls. The temporary Studio was removed after the disposable check, leaving zero Sprites. A persistent Mentor deployment and restricted Rookie dispatch were outside this test.
+
+## Prepare restricted Fly Rookie dispatch
+
+Use one trusted controller for an exclusively assigned private `role-rookie` Sprite. Install the same pinned CPython 3.12 version on both hosts. On Rookie, use a root-owned installation that the restricted worker can read and execute. Write a known marker to root-owned `/var/lib/dayone-rookie/baseline`, with the directory mode `0700`. Create the baseline checkpoint while `/var/lib/dayone-rookie/used` is absent. Set the Fly network policy to the single deny rule for `*` and confirm that connector grants exclude this Sprite. [Fly network policy API](https://docs.fly.io/sprites/api/network-policy/set-network-policy)
+
+Set `DAY_ONE_ROOKIE_ORG`, `DAY_ONE_ROOKIE_NAME`, `DAY_ONE_ROOKIE_ID`, `DAY_ONE_ROOKIE_PYTHON`, `DAY_ONE_ROOKIE_CHECKPOINT` and `DAY_ONE_ROOKIE_BASELINE_SHA256` on the controller. The runtime requires the Sprites CLI on the controller and `sudo`, `setpriv` and `libseccomp.so.2` on Rookie. Run the owned calculator through the existing approval and request endpoints. The controller checks identity, network and connector access, restores the pinned checkpoint and accepts only a result bound to the active reservation. A boundary failure terminates the dispatch without a local execution fallback.
+
+## Verified restricted Fly Rookie
+
+On 29 November 2026, the owner API from release `2a32420` dispatched the owned calculator baseline and all four repair arms from a trusted local controller to a disposable private Rookie. The controller restored the same pinned checkpoint before each of the five dispatches. A protected marker verified that the previous dispatch state was gone. The baseline and A/A′ reproduced the missing SDK. X and B installed the bundled SDK in fresh directories and returned `42`. Retrying the baseline or experiment returned the saved result.
+
+The fixed interpreter was CPython 3.12.13 on x86-64 Linux. The stateful install and calculation shared the fresh workspace. The worker ran as UID 65534 with zero effective and bounding capabilities, `no_new_privs` enabled and the supervisor marker inaccessible. The worker could not create IPv4, IPv6 or Unix sockets. Each calculator observation reported a cleared process group, a five-second step limit and a 256 KiB output limit. The controller also verified private identity, deny-all Fly network policy and zero matching connector grants. A routine HTTPS probe reached HTTP 200 before the network policy and returned no HTTP response after it was applied. [Fly network policy](https://docs.fly.io/sprites/api/network-policy/get-network-policy)
+
+The repair packet SHA-256 is `dc8e079dda6fa5e83d30d2e48cdbe35d2b84828df205f631fe8ddc46e55b2c29`. The run took 110 seconds, used zero model calls and left zero Sprites after teardown. This qualifies the fixed, credential-free calculator. T01’s broader cross-Sprite control, credential scope and trusted rebuild checks remain open.
