@@ -64,7 +64,7 @@ def test_fresh_restore_on_each_repair_and_starter_from_last_arm(monkeypatch):
     rookie = type("Rookie",(),{"checkpoint":"v1"})()
     monkeypatch.setattr(fly,"spend",lambda _:0)
     monkeypatch.setattr(fly,"propose",lambda *a:{"action":"install","package":"some-wheel"})
-    def run(rookie,ex,deadline,limit):
+    def run(rookie,ex,deadline,limit,update):
         observed.append((ex.packages,limit))
         return dict(exit=0 if ex.packages else 1,stdout="",matched=True,bytes=12,requirements="",
                     error="ModuleNotFoundError" if not ex.packages else "",missing="")
@@ -171,7 +171,7 @@ def test_repair_caps_and_unknown_billing_fail_closed(monkeypatch):
     ex=plan.select(["a = 1"],[1],"a"*64)
     dummy=type("R",(),{"checkpoint":"v1"})()
     count=[]
-    def arm(r,ex,deadline,size):
+    def arm(r,ex,deadline,size,update):
         count.append(ex)
         return dict(exit=1,stdout="",bytes=1,error="TypeError",missing="",requirements="",matched=False)
     monkeypatch.setattr(fly,"arm",arm)
@@ -201,3 +201,21 @@ def test_non_python_fences_and_two_coordinate_checks():
     ex=plan.select([">>> print(1)\n1\n>>> print(2)\n2"],[1],"a"*64)
     assert ex.checks()==[1,2]
     assert "print(2)" not in ex.script(1)
+
+
+def test_project_setup_uses_official_metadata_and_extra_is_one_repair(monkeypatch):
+    from app import visitor_project
+    fetched=[]
+    def data(name,until):
+        fetched.append(name)
+        return {"info":{"name":"gymnasium","project_urls":{"Documentation":"https://gymnasium.farama.org"},
+                        "provides_extra":["box2d"]}}
+    monkeypatch.setattr(visitor_project,"metadata",data)
+    setup=visitor_project.baseline("https://gymnasium.farama.org/example",["import gymnasium as gym"])
+    assert setup["packages"]==["gymnasium"] and setup["extras"]==["box2d"]
+    with pytest.raises(ReviewError):
+        visitor_project.baseline("https://github.com/someone/gymnasium",["import gymnasium as gym"])
+    ex=plan.select(["pip install gymnasium",">>> import gymnasium as gym\n>>> gym.__name__\n'gymnasium'"],[1,2],"e"*64)
+    amended=plan.patch(ex,{"action":"install","package":"gymnasium[box2d]"})
+    assert amended.packages==("gymnasium","gymnasium[box2d]")
+    assert amended.steps==ex.steps

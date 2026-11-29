@@ -116,7 +116,10 @@ def arm(job):
             if job["packages"]:
                 code, out, err = invoke(root, ["install", *job["packages"]], deadline, remaining)
                 if code:
-                    return {"blocked": "Could not install the required PyPI wheels", "bytes": before-remaining[0]}
+                    missing_wheel = re.search(rb"No matching distribution found for ([A-Za-z0-9._=<>!+\[\]-]{1,120})", err)
+                    reason = ("No compatible PyPI wheel for "+missing_wheel[1].decode("ascii")
+                              if missing_wheel else "Could not install the required PyPI wheels")
+                    return {"blocked": reason, "bytes": before-remaining[0]}
                 lock = locked_requirements(json.loads((root/"work/report.json").read_bytes()))
             outputs = []
             for program in job["programs"]:

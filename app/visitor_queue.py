@@ -6,6 +6,7 @@ import secrets
 import threading
 import time
 from collections import deque
+from dataclasses import replace
 from contextlib import closing
 
 from app.auth import TooManyRequests
@@ -61,12 +62,12 @@ class VisitorQueue:
                 if items[key][0] < now:
                     del items[key]
 
-    def preview(self, session, blocks, digest):
+    def preview(self, session, blocks, digest, setup=None):
         with self.lock:
             self.prune()
             if len(self.previews) >= 64 and session not in self.previews:
                 raise TooManyRequests()
-            self.previews[session] = (time.monotonic()+TTL, blocks, digest)
+            self.previews[session] = (time.monotonic()+TTL, blocks, digest, setup)
 
     def submit(self, session, peer, digest, anchors):
         from app.visitor_plan import select
@@ -78,6 +79,9 @@ class VisitorQueue:
             if not preview or preview[2] != digest:
                 raise ReviewError("Inspect this page again to refresh the snapshot")
             example = select(preview[1], anchors, digest)
+            if setup := preview[3]:
+                example=replace(example,packages=tuple(dict.fromkeys([*setup["packages"],*example.packages])),
+                                baseline_source=setup["source"],extras=tuple(setup["extras"]))
             token = secrets.token_urlsafe(18)
             with closing(self.store.connect()) as db, db:
                 db.execute("BEGIN IMMEDIATE")

@@ -20,6 +20,8 @@ byId('inspect').onsubmit = async event => {
   try {
     const data = await request('inspect', {url: byId('url').value});
     snapshot = data.snapshot;
+    byId('setup').textContent = 'Baseline setup · ' + (data.setup.packages.join(', ') || 'Python standard library') +
+      (data.setup.packages.length ? ' · ' + data.setup.source : '');
     const choices = byId('choices');
     choices.replaceChildren();
     const other = byId('other-choices');
@@ -59,8 +61,8 @@ async function follow(id) {
   }
   for (const attempt of row.attempts || []) {
     const line = document.createElement('p');
-    line.textContent = 'Restored ' + attempt.checkpoint + ' in ' + (attempt.restore_ms/1000).toFixed(1) + ' s · exit ' + attempt.exit + ' · ' + attempt.label +
-      (attempt.missing_import ? ' · missing ' + attempt.missing_import : '');
+    line.textContent = 'Restored ' + attempt.checkpoint + ' in ' + (attempt.restore_ms/1000).toFixed(1) + ' s' + (Number.isInteger(attempt.exit) ? ' · exit ' + attempt.exit : '') + ' · ' + attempt.label +
+      (attempt.missing_import ? ' · missing ' + attempt.missing_import : '') + (attempt.repair ? ' → ' + attempt.repair : '');
     byId('receipt').append(line);
   }
   if (row.download) {

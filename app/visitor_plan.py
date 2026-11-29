@@ -40,6 +40,8 @@ class Example:
     packages: tuple[str, ...]
     anchors: tuple[int, ...]
     snapshot: str
+    baseline_source: str = ""
+    extras: tuple[str, ...] = ()
 
     def script(self, count=None):
         # Use interactive display semantics only for expressions printed by a >>> prompt.

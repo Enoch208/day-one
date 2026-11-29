@@ -13,6 +13,7 @@ from app.api.owner import DB, trusted_origin
 from app.docs_ingestion.fetch import ReviewError, fetch
 from app.visitor_plan import allowed_url, inspect, parse_block, suggested_blocks
 from app.visitor_queue import sha
+from app.visitor_project import baseline, documentation_url
 
 router = APIRouter(prefix="/quickstart", include_in_schema=False)
 views = Jinja2Templates(directory=Path(__file__).resolve().parents[1]/"templates")
@@ -68,7 +69,7 @@ async def preview(body: URL, request: Request, visitor: Visitor, db: DB):
     db.limit("visitor-fetch:"+sha(peer(request)),10,3600)
     db.limit("visitor-fetch-all",120,3600)
     hosts = tuple(filter(None,os.getenv("DAY_ONE_VISITOR_DOCS_HOSTS","").split(",")))
-    url = allowed_url(body.url,hosts)
+    url,hosts = await run_in_threadpool(documentation_url,body.url,hosts)
     snapshot = await fetch(url,[])  # same approved host throughout every redirect
     return await run_in_threadpool(describe,service(request),visitor,snapshot,hosts)
 
@@ -85,8 +86,9 @@ def describe(queue,visitor,snapshot,hosts):
             steps,packages=(),()
         rows.append({"id":i,"text":text.text,"reason":reason,"expected":any(s.expected is not None for s in steps),
                      "install":bool(packages)})
-    queue.preview(visitor,blocks,digest)
-    return {"snapshot":digest,"source":snapshot.urls[-1],"blocks":rows,"suggested":suggested_blocks(blocks)}
+    setup=baseline(snapshot.urls[-1],blocks)
+    queue.preview(visitor,blocks,digest,setup)
+    return {"snapshot":digest,"setup":setup,"source":snapshot.urls[-1],"blocks":rows,"suggested":suggested_blocks(blocks)}
 
 
 @router.post("/run", status_code=202, dependencies=[Depends(trusted_origin)])

@@ -16,7 +16,8 @@ from urllib.parse import urlencode
 
 from app.docs_ingestion.fetch import ReviewError
 from app.orchestrator import fly_rookie
-from app.visitor_plan import NO_OUTPUT, patch, starter
+from app.visitor_plan import NO_OUTPUT, PACKAGE, patch, starter
+from app.visitor_project import metadata
 
 NETWORK = {"rules": [{"action": "allow", "domain": host} for host in ("pypi.org", "files.pythonhosted.org")]
             + [{"action": "deny", "domain": "*"}]}
@@ -70,8 +71,9 @@ def restore(rookie, until):
     return elapsed
 
 
-def arm(rookie, example, until, available):
+def arm(rookie, example, until, available, update):
     restore_ms = restore(rookie, until)
+    update(f'Restored {rookie.checkpoint} in {restore_ms/1000:.1f} s · running the selected blocks')
     directory = Path(__file__).resolve().parents[1]/"runner"/"visitor"
     manifest = "".join(hashlib.sha256((directory/n).read_bytes()).hexdigest()+"  /var/lib/dayone-visitor/"+n+"\n"
                        for n in ("arm.py","jail.py"))
@@ -92,7 +94,7 @@ def arm(rookie, example, until, available):
     if reply.pop("nonce", "") != nonce:
         raise ReviewError("Worker receipt did not match this restore")
     if "blocked" in reply:
-        raise ReviewError(reply["blocked"])
+        return {"blocked":reply["blocked"],"restore_ms":restore_ms}
     consumed = reply["bytes"]
     outputs = [base64.b64decode(item, validate=True) for item in reply.pop("outputs")]
     if not outputs or len(outputs) > len(indices) or reply["exit"] == 0 and len(outputs) != len(indices):
@@ -151,20 +153,8 @@ def wheel_candidate(name, until):
     """Read PyPI's per-release file list, without fetching or importing distribution code."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,90}",name):
         return None
-    # The project's unversioned JSON can include its entire release history.
-    # Use the simple project's current-version header/JSON, then limit the response.
-    url="https://pypi.org/pypi/"+name+"/json"
     try:
-        with httpx.Client(trust_env=False,timeout=max(.05,min(2,until-time.time()))) as client:
-            with client.stream("GET",url,headers={"Accept-Encoding":"identity"}) as response:
-                if response.status_code!=200:
-                    return None
-                body=bytearray()
-                for chunk in response.iter_bytes(16384):
-                    if len(body)+len(chunk)>4_000_000 or time.time()>=until:
-                        return None
-                    body.extend(chunk)
-        data=json.loads(body)
+        data=metadata(name,until)
         for row in data["urls"]:
             if row.get("yanked") or row.get("packagetype")!="bdist_wheel":
                 continue
@@ -213,9 +203,11 @@ def propose(rookie, example, observed, until):
                "steps": [masked(s.source) for s in example.steps]}
     missing = observed["missing"].split(".")[0]
     if missing:
+        details["project_extras"] = list(example.extras)
+        system += " If the installed project advertises an extra matching the missing dependency, install project[extra] in one action."
         details["available_wheels"] = [value for name in (missing+"-cpu",missing)
                                         if (value:=wheel_candidate(name,until))]
-        system += " Use the listed compatible wheel when available. Prefer the CPU variant. If none is listed, identify the distribution that provides the missing import."
+        system += " If there is no matching project extra, use the listed compatible wheel when available. Prefer the CPU variant. If none is listed, identify the distribution that provides the missing import."
     if observed.get("parameter"):
         details["missing_call_parameter"]=observed["parameter"]
     body = {"model": model, "reasoning_effort":"low", "response_format":{"type":"json_object"}, "temperature": 0, "max_tokens": 1024, "stream": False,
@@ -245,9 +237,9 @@ def propose(rookie, example, observed, until):
                 break
     if choice.get("action")=="install":
         requirement = choice.get("package")
-        if not isinstance(requirement,str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,90}",requirement):
+        if not isinstance(requirement,str) or not PACKAGE.fullmatch(requirement):
             return {"action":"stop"}
-        if not wheel_candidate(requirement,until):
+        if not wheel_candidate(re.split(r"[=\[]",requirement,1)[0],until):
             raise ReviewError("The proposed package has no confirmed compatible PyPI wheel")
     return choice
 
@@ -265,14 +257,18 @@ def execute(example, update, *, rookie=None, deadline=None, reserved_dollars=0):
 def execute_arms(rookie, example, update, until, reserved_dollars):
     available = LIMIT
     current = example
-    receipt = {"snapshot": example.snapshot, "blocks": list(example.anchors), "attempts": [],
+    receipt = {"setup": {"packages":list(example.packages),"source":example.baseline_source}, "snapshot": example.snapshot, "blocks": list(example.anchors), "attempts": [],
                "runtime": "CPython 3.12.13 on x86-64 Linux"}
     archive = None
     for attempt in range(3):
         if spend(rookie) + reserved_dollars >= 4.95:
             raise ReviewError("Fly daily budget reached")
         update("Restoring the clean Rookie" if not attempt else "Restoring the Rookie to test the repair")
-        result = arm(rookie, current, until, available)
+        result = arm(rookie, current, until, available, update)
+        if "blocked" in result:
+            receipt["attempts"].append({"checkpoint":rookie.checkpoint,"restore_ms":result["restore_ms"],
+                                        "phase":"installation or execution","label":"BLOCKED"})
+            return {**receipt,"label":"BLOCKED","reason":result["blocked"]},None
         available -= result["bytes"]
         label = current.verdict(result["exit"], result["stdout"], changed=bool(attempt))
         if label in {"PASS","FIXED"} and not result["matched"]:
@@ -286,9 +282,14 @@ def execute_arms(rookie, example, update, until, reserved_dollars):
             break
         if attempt == 2 or not result["error"] and label != "OUTPUT MISMATCH":
             break
-        update("Checking a proposed repair")
+        update(f'First run failed · {result["error"] or label} · checking a repair' if not attempt else "Repair did not pass · checking a second proposal")
         choice = propose(rookie, current, result, until)
         if choice.get("action") == "stop":
             break
         current = patch(current, choice)
+        receipt["attempts"][-1]["repair"] = (f'Install {choice["package"]}' if choice["action"]=="install"
+                                            else f'Change line {choice["line"]} of step {choice["step"]}')
+    if label=="FAILED" and len(receipt["attempts"])==3 and result["missing"]:
+        label = "BLOCKED"
+        receipt["reason"] = f'{result["missing"]} is still required after two repair attempts'
     return {**receipt, "label": label}, archive
