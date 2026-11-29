@@ -48,3 +48,9 @@ The executable release at `bc22553` passed 359 tests locally and again on Ubuntu
 Chrome and WebKit completed both SDK journeys at 320, 390 and 1440 CSS pixels, with JavaScript disabled at 390 pixels. Firefox 160.0.1 completed both journeys on desktop and with JavaScript disabled in a narrow window. Each browser downloaded the visitor's program, and Python reproduced the displayed output. A separate calculator trial at two viewport widths went from approval through Studio claim. Changing its downloaded input from 21 to 32 produced 64.
 
 An automated axe-core 4.14.1 scan of six anonymous pages returned zero WCAG A/AA violations for the 2.0 and 2.1 rule sets at two viewport widths. A local link check resolved 21 destinations and all referenced anchors. These are technical checks. First-time user feedback remains outstanding.
+
+### Public rollout
+
+On November 29 the existing public Day One Sprite moved from `98ac200` to `f72f153`. The new source archive SHA-256 is `07dfbb85fee579b2db38ab789d221822cc9b1118af7ec79e864101cc339d495f`. A staged instance on the target verified all 83 packaged files and exercised the release against a disposable database before the service switched. The previous release was retained for rollback.
+
+The public service returned HTTP 200 for health, proof and the connector board and HTTP 401 for the private board. Chrome, WebKit and Firefox each replayed both SDKs, submitted personal inputs and downloaded programs that reproduced the displayed output offline. The narrow-window checks also worked with JavaScript disabled. The link check resolved 22 destinations and all anchors across 168 internal references. [Live PyYAML repair](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml) · [Release CI](https://github.com/Enoch208/day-one/actions/runs/46254728830)

@@ -19,7 +19,9 @@ def check(page, url):
         page.get_by_role("button", name="Run my input").click()
         expected = "['One', 'Two']" if sdk == "pyyaml" else "<p>My <strong>next</strong> command</p>"
         expect(page.locator("#your-input pre")).to_have_text(expected)
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.wait_for_load_state("load")
+        page.evaluate("() => document.fonts.ready.then(() => true)")
+        page.wait_for_function("document.documentElement.scrollWidth <= innerWidth", timeout=3000)
         with page.expect_download() as saved:
             page.get_by_role("button", name="Download my example").click()
         assert saved.value.suggested_filename == sdk + "-my-example.zip"
