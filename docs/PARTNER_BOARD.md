@@ -15,11 +15,11 @@ Historical blocked receipts remain inspectable when a source or approval changes
 
 ## Live partner qualification
 
-On 29 November 2026, Day One fetched and hashed all six official quickstarts. Three goals had eligible access and passed on disposable private Fly Sprites. Three remain blocked on sandbox access. The [board evidence](../targets/partner_evidence.json) records the source hashes, goal digests and sanitized revocation statuses.
+On 29 November 2026, Day One fetched and hashed all six official quickstarts. Four goals passed on disposable private Fly Sprites. Box and Pinecone remain blocked on sandbox access. The [board evidence](../targets/partner_evidence.json) records the source hashes, goal digests and sanitized revocation statuses.
 
 | Partner | Result | Observation |
 | --- | --- | --- |
-| Apify | BLOCKED | Needs an approved sandbox dataset with an expected item and a token scoped to reading that dataset. [Apify scoped tokens](https://docs.apify.com/integrations/api) |
+| Apify | PASS | The Apify Python client 3.5.1 returned the expected synthetic item through a Fly Custom API connector. The former recipient received HTTP 403 after the grant was withdrawn. [Sandbox qualification](#apify-sandbox-qualification) |
 | Box | BLOCKED | Needs an approved sandbox folder and a read credential scoped to that folder. [Box developer quickstart](https://developer.box.com/guides/getting-started) |
 | Fly.io | PASS | Sprites Python SDK 0.7.2 ran the fixed calculation and returned `42`. The temporary key matched one Sprite and had a 20-minute expiry. Revocation returned HTTP 401 on the same Sprite while the trusted controller could still read it. [Fly Python SDK](https://github.com/superfly/sprites-py) |
 | Ollama | PASS | One `deepseek-v4.1-flash` call used the quickstart’s Chat Completions route through the Fly gateway. The returned JSON matched the frozen schema and contained the expected integer `42`. The former recipient received HTTP 403 after the grant was removed. [Ollama quickstart](https://docs.ollama.com/quickstart) |
@@ -31,6 +31,12 @@ The initial scoped Fly create attempt returned 403 because it included label cre
 Each connector grant named one private Sprite by its unique label and allowed only the catalog and the required inference endpoint. Fly’s outbound policy allowed the gateway host and blocked the unrelated HTTPS control. The gateway returned 403 for the differently labeled peer and for an out-of-scope path. The same inference endpoints returned 403 after the original connector policies were restored. The provider keys stayed in Fly’s connector store. Only numeric outputs, statuses and checksums were retained from the model responses. [Fly Ollama connector](https://fly.io/sprites/ollama/) · [Fly Jev connector](https://fly.io/sprites/jev/)
 
 The fixed runs made one inference request per model provider and sent synthetic inputs only. The Fly key never entered a Sprite. All disposable Sprites were removed after verification. The tracked evidence contains the goal results, digests and sanitized revocation statuses.
+
+### Apify sandbox qualification
+
+The sandbox held one synthetic record with expected value `42`. Apify returned HTTP 403 for anonymous reads and for account-wide dataset listing with the dataset-only key. Fly’s built-in Apify connector rejected that key during setup and reported Apify HTTP 403. The Custom API connector accepted it and kept it outside the Sprite. [Apify scoped tokens](https://docs.apify.com/integrations/api) · [Fly connector access](https://fly.io/docs/sprites/concepts/connectors/)
+
+The gateway grant matched one labeled private Sprite and one dataset-items path. The path returned HTTP 403 before the grant, HTTP 200 during the test and HTTP 403 after withdrawal. The connector denied the account listing path and the Sprite’s network policy blocked direct access to Apify. The official Python client independently matched the synthetic record and digest. The temporary connector and Sprite were removed.
 
 ## Sharing an owned fixture result
 

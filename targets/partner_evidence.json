@@ -4,9 +4,24 @@
     "apify": {
       "goal_sha256": "85231b06540a702097c0e077b789a015d90de208c0eb27819cc09bea4ce0febe",
       "source_sha256": "8401f0679ca09ec708864ee78e6acf7f5722aac4fa96c765b7cbf44864fa0b4d",
-      "state": "BLOCKED",
-      "summary": "An approved sandbox dataset and a scoped dataset-read token are required.",
-      "revocation": null
+      "state": "PASS",
+      "summary": "The Apify Python client read the expected synthetic record through a dataset-scoped Fly Custom API connector.",
+      "revocation": {
+        "kind": "connector_grant",
+        "http_status": 403
+      },
+      "checks": {
+        "python_client_version": "3.5.1",
+        "item_count": 1,
+        "item_sha256": "ce92aebe58a75e3c01cea50c816edf0990a51867e146f196d2d7b22643196674",
+        "dataset_read_http_status": 200,
+        "anonymous_read_http_status": 403,
+        "account_listing_http_status": 403,
+        "before_grant_http_status": 403,
+        "other_gateway_path_http_status": 403,
+        "native_connector_setup_http_status": 400,
+        "native_connector_provider_http_status": 403
+      }
     },
     "box": {
       "goal_sha256": "5fe5976d2cdbd91c85889b0f86f24ac07ec59b7842928d7aa8a8e8337d62bcf2",

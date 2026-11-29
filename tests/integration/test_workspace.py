@@ -26,7 +26,7 @@ async def test_workspace_controls_private_receipts_and_cached_pages(tmp_path, mo
         assert (await visitor.get("/app/targets")).status_code == 401
         targets = (await first.get("/app/targets")).text
         assert "0 goals executed from your queue" in targets
-        assert "3 of 6 passed live on Fly" in targets
+        assert "4 of 6 passed live on Fly" in targets
         assert (await first.get("/app/requests/new", params={"target": "other"})).status_code == 404
         seed_page = await first.get("/app/requests/new", params={"target": "box"})
         assert 'data-target="box"' in seed_page.text and "Box · official quickstart" in seed_page.text
