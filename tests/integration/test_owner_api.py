@@ -773,3 +773,47 @@ async def test_scope_expiry_requires_new_approval(service, monkeypatch):
         assert (await http.post("/api/approvals", json=consent)).status_code == 422
         assert (await http.post("/api/requests", json={
             "revision": approval["revision"], "idempotency_key": "expired"})).status_code == 409
+
+
+@pytest.mark.anyio
+async def test_optional_url_watch_saves_atomically_and_retries_preserve_pause(service, monkeypatch):
+    from app import url_watch, watch
+    from app.docs_ingestion import fetch
+
+    async def download(url, hosts):
+        return fetch.Snapshot((url,), "text/plain", b"Read an example.")
+
+    monkeypatch.setattr(fetch, "fetch", download)
+    async with client() as http:
+        await login(http, service, "builder")
+        draft = (await http.post("/api/preflight", json={
+            "url": "https://docs.example.com/tutorial", "goal": "Read my first record",
+        })).json()
+        approved = (await http.post("/api/approvals", json={k: draft[k] for k in ("revision", "review_id")})).json()
+        body = {"revision": approved["revision"], "idempotency_key": "watch-draft", "watch_source": True}
+        enroll = url_watch.subscribe_in
+
+        def interrupted(*args):
+            enroll(*args)
+            raise watch.WatchUnavailable("Enrollment interrupted")
+
+        with monkeypatch.context() as m:
+            m.setattr(url_watch, "subscribe_in", interrupted)
+            assert (await http.post("/api/requests", json=body)).status_code == 503
+        with closing(service.connect()) as db:
+            for table in ("owner_requests", "requests", "url_watches", "events"):
+                assert db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0
+        requests = await asyncio.gather(*(http.post("/api/requests", json=body) for _ in range(2)))
+        assert all(response.status_code == 202 for response in requests)
+        assert requests[0].json() == requests[1].json()
+        key = requests[0].json()["request_id"]
+        events = (await http.get("/api/requests/" + key)).json()["events"]
+        assert [event["kind"] for event in events] == ["blocked", "source_watch_enrolled"]
+        watch_path = "/api/url-watch/" + events[-1]["payload"]["watch_id"]
+        assert (await http.get(watch_path)).json()["enabled"]
+        assert (await http.delete(watch_path)).status_code == 200
+        assert (await http.post("/api/requests", json=body)).json() == requests[0].json()
+        assert (await http.get(watch_path)).json()["enabled"] is False
+        assert (await http.post("/api/requests", json={**body, "watch_source": False})).status_code == 409
+        queue = (await http.get("/app")).text
+        assert "Read my first record" in queue and draft["plan"]["source_url"] in queue

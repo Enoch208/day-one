@@ -1,4 +1,4 @@
-import { readDraft } from "./draft.js";
+import { readDraft, storageKey } from "./draft.js";
 
 const find = (selector) => document.querySelector(selector);
 const feedback = find("#action-status");
@@ -41,7 +41,8 @@ onAction(login, "submit", async () => {
   const input = find("#credential");
   try {
     await api("/api/session", {headers: {Authorization: "Bearer " + input.value}});
-    location.reload();
+    if (readDraft()) location.assign("/app/requests/new");
+    else location.reload();
   } finally {
     input.value = "";
   }
@@ -67,7 +68,8 @@ if (preflightForm) {
     inputs.source.required = needsUrl;
     inputs.goal.required = needsUrl;
   }
-  const draft = readDraft();
+  const draft = inputs.guide.value === "url" ? readDraft() : null;
+  const watchChoice = find("#review-watch");
   if (draft) {
     inputs.source.value = draft.source;
     inputs.goal.value = draft.goal;
@@ -105,6 +107,7 @@ if (preflightForm) {
   onAction(preflightForm, "submit", async () => {
     clearReview();
     const body = candidate();
+    if (body.goal?.length > inputs.goal.maxLength) throw new Error(`Shorten your goal to ${inputs.goal.maxLength} characters before previewing it.`);
     const result = await api("/api/preflight", {body});
     if (JSON.stringify(body) !== JSON.stringify(candidate())) return;
     reviewed = {
@@ -113,6 +116,10 @@ if (preflightForm) {
       key: crypto.randomUUID(),
     };
     renderPlan(result.plan);
+    if (watchChoice) {
+      find("#review-watch-label").hidden = !result.review_id;
+      watchChoice.checked = Boolean(draft?.watch === true && body.url === draft.source && body.goal === draft.goal);
+    }
     find("#reviewed-example").hidden = result.reviewed_example !== "pyyaml";
     find("#approve-request").textContent = result.plan.assessment?.execution === "BLOCKED"
       ? "Approve and save request" : "Approve and queue";
@@ -121,8 +128,15 @@ if (preflightForm) {
   onAction(find("#approve-request"), "click", async () => {
     const snapshot = reviewed;
     if (!snapshot) return;
+    const watchSource = Boolean(snapshot.consent.review_id && watchChoice?.checked);
+    const submission = {idempotency_key: snapshot.key, watch_source: watchSource};
+    const submittedDraft = draft && inputs.guide.value === "url" && draft.source === inputs.source.value
+      && draft.goal === inputs.goal.value;
     const approved = await api("/api/approvals", {body: snapshot.consent});
-    const job = await api("/api/requests", {body: {revision: approved.revision, idempotency_key: snapshot.key}});
+    const job = await api("/api/requests", {body: {...submission, revision: approved.revision}});
+    if (submittedDraft && JSON.stringify(readDraft()) === JSON.stringify(draft)) {
+      try { localStorage.removeItem(storageKey); } catch { /* The request is already saved. */ }
+    }
     location.assign("/app/requests/" + encodeURIComponent(job.request_id));
   });
 }

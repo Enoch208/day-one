@@ -28,6 +28,7 @@ def workspace(request: Request, db: DB, before: Annotated[int | None, Query(gt=0
         with closing(db.connect()) as conn:
             rows = conn.execute(
                 """SELECT o.rowid AS sequence,o.request_id,r.guide,r.state,h.state AS studio,
+                          json_extract(r.plan,'$.goal') AS goal, json_extract(r.plan,'$.source_url') AS source_url,
                           (SELECT MAX(e.occurred_at) FROM events e WHERE e.request_key=r.request_key) AS updated
                    FROM owner_requests o JOIN requests r ON r.request_key=o.request_id
                    LEFT JOIN local_handoffs h ON h.request_id=o.request_id
@@ -35,7 +36,7 @@ def workspace(request: Request, db: DB, before: Annotated[int | None, Query(gt=0
                 (identity, before, before),
             ).fetchall()
     return templates.TemplateResponse(request, "workspace.html", {
-        "page": "workspace", "identity": identity, "guest": guest_trial.is_guest(identity), "requests": rows[:25],
+        "page": "workspace", "trial": guest_trial.enabled(), "identity": identity, "guest": guest_trial.is_guest(identity), "requests": rows[:25],
         "next_page": rows[24]["sequence"] if len(rows) > 25 else None,
     })
 
@@ -50,7 +51,7 @@ def new_request(request: Request, db: DB, target: str | None = None):
     if target is not None and target not in SEEDS:
         raise HTTPException(404, "Unknown quickstart")
     identity = db.session_owner(request.cookies.get(COOKIE, ""))
-    return templates.TemplateResponse(request, "request.html", {"page": "request", "identity": identity, "guest": guest_trial.is_guest(identity),
+    return templates.TemplateResponse(request, "request.html", {"page": "request", "trial": guest_trial.enabled(), "identity": identity, "guest": guest_trial.is_guest(identity),
                                                          "seed": None if guest_trial.is_guest(identity) else SEEDS.get(target)})
 
 

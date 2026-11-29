@@ -9,7 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
-from app import guest_trial
+from app import guest_trial, url_watch, watch
 from app.reviewed_evidence import matches_pyyaml_example
 from app.auth import SESSION_SECONDS, OwnerStore
 from app.docs_ingestion import fetch as documents, review
@@ -44,6 +44,7 @@ class Approval(Guide):
 
 
 class Submission(BaseModel):
+    watch_source: bool = Field(default=False, strict=True)
     model_config = ConfigDict(extra="forbid")
     priority: Priority = "owner"
     revision: str = Field(pattern=r"^[0-9a-f]{64}$")
@@ -131,6 +132,8 @@ def approve(body: Approval | review.Consent, identity: Owner, db: DB):
 
 @router.post("/requests", status_code=202)
 def submit(body: Submission, identity: Owner, db: DB):
+    if body.watch_source:
+        guest_trial.forbid(identity)
     with closing(db.connect()) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         approval = conn.execute("SELECT guide FROM approvals WHERE owner=? AND revision=?",
@@ -143,8 +146,20 @@ def submit(body: Submission, identity: Owner, db: DB):
         try:
             if approval is None:
                 review.enqueue(conn, db, identity, request_id, body.revision, existing, PRIORITIES[body.priority])
+                if existing:
+                    watched = conn.execute("SELECT 1 FROM events WHERE request_key=? AND kind='source_watch_enrolled'",
+                                           (request_id,)).fetchone()
+                    if bool(watched) != body.watch_source:
+                        raise HTTPException(409, "This request key was used with a different Watch preference")
+                elif body.watch_source:
+                    subscription = url_watch.subscribe_in(conn, identity, body.revision)
+                    db.event(conn, request_id, 0, "source_watch_enrolled", subscription)
             else:
+                if body.watch_source:
+                    raise HTTPException(422, "Source Watch requires a documentation URL")
                 db.enqueue(conn, request_id, approval["guide"], body.revision, body.priority)
+        except watch.WatchUnavailable as error:
+            raise HTTPException(503, str(error)) from error
         except ValueError as error:
             raise HTTPException(409, str(error)) from error
         if not existing:

@@ -55,7 +55,8 @@ async def test_trial_is_off_unless_enabled(service, monkeypatch):
     monkeypatch.delenv("DAY_ONE_GUEST_TRIAL")
     async with client() as http:
         assert (await http.post("/try")).status_code == 404
-        assert 'action="/try"' not in (await http.get("/")).text
+        for path in ("/", "/app", "/app/requests/new"):
+            assert 'action="/try"' not in (await http.get(path)).text
 
 
 @pytest.mark.anyio
@@ -70,11 +71,16 @@ async def test_guest_runs_the_owned_repair_and_claims_studio(service):
     async with client() as http:
         home = await http.get("/")
         assert 'action="/try"' in home.text and home.headers["referrer-policy"] == "same-origin"
+        for path in ("/app", "/app/requests/new"):
+            assert 'action="/try"' in (await http.get(path)).text
         await start_trial(http)
         page = (await http.get("/app/requests/new")).text
         assert "Public trial" in page and 'value="url"' not in page
         path, baseline, _ = await guest_run(http)
         assert baseline["state"] == "FAILED"
+        denied = await http.post("/api/requests", json={"watch_source": True, "revision": baseline["revision"],
+                                                      "idempotency_key": "guest-watch"})
+        assert denied.status_code == 403
         proof = (await http.post(path + "/experiment", json={"allow_fixture_install": True})).json()
         assert proof["verdict"] == "VERIFIED_REPAIR"
         ready = (await http.post(path + "/handoff")).json()

@@ -22,7 +22,7 @@
       <ol class="timeline" id="history" role="list">
         {% for event in report.events %}
         <li>
-          <strong>{{ event.kind }}</strong>
+          <strong>{{ "Source Watch enabled" if event.kind == "source_watch_enrolled" else event.kind }}</strong>
           {% if event.payload.step %}<span> · {{ event.payload.step }}</span>{% endif %}
           {% if event.payload.reason %}<span> · {{ event.payload.reason }}</span>{% endif %}
           {% if event.payload.diagnostic %} · <code>{{ event.payload.diagnostic }}</code>{% elif event.payload.stdout %} · printed <code>{{ event.payload.stdout|trim }}</code>{% endif %}{% if event.kind == 'finished' and event.payload.oracle %} · {{ "matched" if event.payload.matched else "did not match" }} the expected output <code>{{ event.payload.oracle.stdout|trim }}</code>{% endif %}

@@ -133,32 +133,36 @@ def reconcile_fetches(db, key, generation, stamp):
 def subscribe(store, owner, digest, transport=None):
     with closing(store.connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        approval = review.approval_record(db, owner, digest)
-        if approval is None:
-            raise watch.WatchMissing()
-        target = approval["target"]
-        head = review.head(db, owner, target)
-        if approval["current_digest"] != digest or head["sequence"] != approval["sequence"]:
-            raise watch.WatchConflict("Review and approve the current URL revision before enrollment")
-        prior = db.execute("SELECT * FROM url_watches WHERE owner=? AND target=?", (owner, target)).fetchone()
-        previous_binding = apify_binding(db, prior) if prior else None
-        binding = None
-        if transport == "apify" or (transport is None and previous_binding):
-            source = ApifySource.configured(owner, json.loads(head["plan"])["source_url"])
-            if source is None or (transport is None and source.binding != previous_binding):
-                raise watch.WatchUnavailable("Configure and explicitly enroll the approved Apify dataset")
-            binding = source.binding
-        row = db.execute(
-            """INSERT INTO url_watches(id,owner,target,approval) VALUES (?,?,?,?)
-               ON CONFLICT(owner,target) DO UPDATE SET enabled=1,approval=excluded.approval,
-               generation=generation+(enabled=0 OR approval!=excluded.approval OR ?) RETURNING id,generation""",
-            (str(uuid.uuid4()), owner, target, digest, binding != previous_binding),
-        ).fetchone()
-        if binding:
-            db.execute("INSERT OR IGNORE INTO url_watch_apify VALUES (?,?,?)", (row["id"], row["generation"], binding))
-        reconcile_fetches(db, row["id"], row["generation"], int(rookies.now().timestamp()))
-        return {"watch_id": row["id"], "revision": digest, "generation": row["generation"], "enabled": True,
-                "transport": "apify" if binding else "direct"}
+        return subscribe_in(db, owner, digest, transport)
+
+
+def subscribe_in(db, owner, digest, transport=None):
+    approval = review.approval_record(db, owner, digest)
+    if approval is None:
+        raise watch.WatchMissing()
+    target = approval["target"]
+    head = review.head(db, owner, target)
+    if approval["current_digest"] != digest or head["sequence"] != approval["sequence"]:
+        raise watch.WatchConflict("Review and approve the current URL revision before enrollment")
+    prior = db.execute("SELECT * FROM url_watches WHERE owner=? AND target=?", (owner, target)).fetchone()
+    previous_binding = apify_binding(db, prior) if prior else None
+    binding = None
+    if transport == "apify" or (transport is None and previous_binding):
+        source = ApifySource.configured(owner, json.loads(head["plan"])["source_url"])
+        if source is None or (transport is None and source.binding != previous_binding):
+            raise watch.WatchUnavailable("Configure and explicitly enroll the approved Apify dataset")
+        binding = source.binding
+    row = db.execute(
+        """INSERT INTO url_watches(id,owner,target,approval) VALUES (?,?,?,?)
+           ON CONFLICT(owner,target) DO UPDATE SET enabled=1,approval=excluded.approval,
+           generation=generation+(enabled=0 OR approval!=excluded.approval OR ?) RETURNING id,generation""",
+        (str(uuid.uuid4()), owner, target, digest, binding != previous_binding),
+    ).fetchone()
+    if binding:
+        db.execute("INSERT OR IGNORE INTO url_watch_apify VALUES (?,?,?)", (row["id"], row["generation"], binding))
+    reconcile_fetches(db, row["id"], row["generation"], int(rookies.now().timestamp()))
+    return {"watch_id": row["id"], "revision": digest, "generation": row["generation"], "enabled": True,
+            "transport": "apify" if binding else "direct"}
 
 
 def pause(store, owner, key):

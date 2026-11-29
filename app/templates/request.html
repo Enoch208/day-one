@@ -39,16 +39,18 @@
       <summary>Full plan</summary>
       <pre id="review-plan"></pre>
     </details>
+    {% if not guest %}<label class="check" id="review-watch-label" hidden><input type="checkbox" id="review-watch"> Enable Watch for this documentation URL when I approve</label>{% endif %}
     <button id="approve-request" class="button" type="button">Approve and queue</button>
   </section>
   <p role="status" id="action-status"></p>
   <script type="module" src="/static/owner.js"></script>
   {% else %}
+  {% if trial %}<form method="post" action="/try" class="actions"><button class="text-button" type="submit">Try the calculator without signing in →</button></form>{% endif %}
   <form id="request-form" class="form panel" {% if seed %}data-target="{{ seed.id }}"{% endif %} method="post" action="/app/requests/new">
     <label for="source">Quickstart URL</label>
     <input id="source" type="url" required placeholder="https://docs.example.com/quickstart"{% if seed %} value="{{ seed.url }}"{% endif %}>
     <label for="goal">What should work?</label>
-    <textarea id="goal" required maxlength="1000" placeholder="Start a local server and verify its first response.">{% if seed %}{{ seed.goal }}{% endif %}</textarea>
+    <textarea id="goal" required maxlength="512" placeholder="Start a local server and verify its first response.">{% if seed %}{{ seed.goal }}{% endif %}</textarea>
     <label for="profile">Runtime profile</label>
     <select id="profile"><option value="stock-sprite-v1">Stock Sprite</option></select>
     <p class="hint">Bare Linux becomes available after runtime qualification.</p>

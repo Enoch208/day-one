@@ -17,7 +17,8 @@
     <ul class="request-list" role="list">
       {% for item in requests %}
       <li>
-        <a href="/app/requests/{{ item.request_id }}">{{ item.guide }}</a>
+        <a href="/app/requests/{{ item.request_id }}">{{ (item.goal or item.guide) if item.source_url else "Calculator · " ~ item.guide }}</a>
+        {% if item.source_url %}<span class="muted">{{ item.source_url }}</span>{% endif %}
         <span class="status" data-result="{{ (item.studio or item.state)|lower }}">{{ item.studio or item.state }}</span>
         {% if item.updated %}<time datetime="{{ item.updated }}">{{ item.updated }}</time>{% endif %}
       </li>
@@ -34,6 +35,7 @@
     </div>
   </div>
   {% else %}
+  {% if trial %}<form method="post" action="/try" class="actions"><button class="text-button" type="submit">Try the calculator without signing in →</button></form>{% endif %}
   <div class="workspace-grid">
     <form class="panel form" id="sign-in" method="post" action="/api/session">
       <h2>Owner sign-in</h2>
