@@ -16,6 +16,7 @@ RELEASE_FILES = (
     "app/watch.py", "app/watch_wake.py", "app/workspace.py",
     "app/api/board.py", "app/api/owner.py", "app/api/publication.py", "app/api/run_control.py", "app/api/watch.py",
     "app/connectors/ollama.py", "app/docs_ingestion/fetch.py", "app/docs_ingestion/review.py", "app/handoff/studio.py",
+    "app/handoff/fly_studio.py", "app/handoff/fly_studio_guest.py",
     "app/orchestrator/fixture.py", "app/orchestrator/requests.py", "app/orchestrator/rookies.py",
     "app/verifier/audit.py", "app/verifier/experiment.py", "app/verifier/judgment.py", "app/verifier/judgment_jev.py",
     "app/verifier/packet.py", "app/verifier/replay.py",

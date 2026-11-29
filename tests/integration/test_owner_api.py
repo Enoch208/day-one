@@ -15,6 +15,7 @@ import pytest
 
 from app.api.owner import COOKIE
 from app.auth import OwnerStore, digest
+from app.handoff import fly_studio
 from app.main import app
 from app.orchestrator import rookies
 
@@ -365,6 +366,72 @@ async def test_studio_claim_release_and_preservation(service, tmp_path):
             archive.extractall(checkout)
         fresh = subprocess.run([sys.executable, *manifest["run"][1:]], cwd=checkout, capture_output=True, text=True)
         assert fresh.returncode == 0 and fresh.stdout == manifest["oracle"]["stdout"]
+
+
+@pytest.mark.anyio
+async def test_fly_studio_rebuild_claim_and_identity_fence(service, tmp_path, monkeypatch):
+    studio_id = "sprite-11111111-1111-1111-1111-111111111111"
+    studio = {"name": "dayone-test-studio", "id": studio_id, "organization": "test-org",
+              "labels": ["role-studio"], "url_settings": {"auth": "sprite"}}
+    monkeypatch.setenv("DAY_ONE_STUDIO_ORG", studio["organization"])
+    monkeypatch.setenv("DAY_ONE_STUDIO_NAME", studio["name"])
+    monkeypatch.setenv("DAY_ONE_STUDIO_ID", studio_id)
+    monkeypatch.delenv("DAY_ONE_STUDIO_PYTHON", raising=False)
+    guest_home = tmp_path / "guest"
+    guest_home.mkdir()
+    rebuilds = []
+    expect_integrity_failure = True
+
+    def simulated_cli(command, *, stdin=None, timeout):
+        assert command[:4] in (["sprite", "api", "-o", "test-org"], ["sprite", "exec", "-o", "test-org"])
+        if command[1] == "api":
+            assert command[4] == "/sprites/dayone-test-studio"
+            return studio
+        assert command[4:8] == ["-s", studio["name"], "--stdin", "--no-port-forward"]
+        child = subprocess.run([sys.executable, *command[-4:]], input=stdin, capture_output=True, text=True,
+                               env={"HOME": str(guest_home)}, check=True, timeout=timeout)
+        receipt = json.loads(child.stdout)
+        receipt["observations"][-1]["runner"]["system"] = "Linux"
+        rebuilds.append(receipt)
+        if expect_integrity_failure:
+            return {**receipt, "sha256": {"example.py": "0" * 64}}
+        return receipt
+
+    monkeypatch.setattr(fly_studio, "cli_json", simulated_cli)
+    async with client() as owner, client() as other:
+        await login(owner, service, "fly-owner")
+        await login(other, service, "second-owner")
+        route, run = await run_approved_calculator(owner, "incomplete")
+        proof = await owner.post(route + "/experiment", json={"allow_fixture_install": True})
+        assert proof.json()["verdict"] == "VERIFIED_REPAIR"
+        assert (await owner.post(route + "/handoff")).status_code == 409
+        expect_integrity_failure = False
+        ready = (await owner.post(route + "/handoff")).json()
+        assert ready["state"] == "READY" and ready["environment"] == "fly-owned-fixture"
+        assert ready["generation"] == 2 and "workspace" not in ready and len(rebuilds) == 2
+        assert ready["receipt"]["work_absorbed"]["resolved_interventions"][0]["action"] == "install-sdk"
+
+        handoff = "/api/handoffs/" + run["request_key"]
+        generation = {"generation": ready["generation"]}
+        studio["id"] = "sprite-22222222-2222-2222-2222-222222222222"
+        assert (await owner.post(handoff + "/claim", json=generation)).status_code == 409
+        studio["id"] = studio_id
+        assert (await other.post(handoff + "/claim", json=generation)).status_code == 404
+        owned = (await owner.post(handoff + "/claim", json=generation)).json()
+        assert owned["state"] == "OWNED" and owned["workspace"] == rebuilds[-1]["workspace"]
+        marker = Path(owned["workspace"]) / "owner-note.txt"
+        marker.write_text("keep my work")
+        second_route, _ = await run_approved_calculator(other, "complete")
+        assert (await other.post(second_route + "/handoff")).status_code == 409
+        assert (await owner.post(route + "/handoff")).json() == owned and len(rebuilds) == 2
+        starter = await owner.get(handoff + "/starter")
+        with zipfile.ZipFile(io.BytesIO(starter.content)) as archive:
+            assert set(archive.namelist()) == {"manifest.json", "day_one_calc.py", "example.py"}
+            assert json.loads(archive.read("manifest.json"))["sha256"] == ready["receipt"]["sha256"]
+        assert (await owner.post(handoff + "/release", json={**generation, "confirm_release": True})).json()["state"] == "RELEASED"
+        successor = (await other.post(second_route + "/handoff")).json()
+        assert successor["state"] == "READY" and successor["generation"] == 3
+        assert marker.read_text() == "keep my work"
 
 
 @pytest.mark.anyio

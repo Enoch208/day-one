@@ -74,3 +74,9 @@ On 29 November 2026, release `689c284` ran on a temporary private Linux Mentor. 
 The policy abstained on attribution and kept `ORACLE_PASS` from the verified calculator proof. The owner API’s repeated POST and GET returned the same judgment, and a service restart returned the byte-identical qualification receipt for the same request key. The CLI verified the stored receipt and proof digests before reporting `VERIFIED_FLY_JEV_JUDGMENT`. The final qualification SHA-256 is `bfc84bf96320b2e8919845340343b570fd1f8b4bc7c6d69cb19b40fc8c83a258`. This single sampled fixture qualifies the typed adapter. Held-out calibration remains pending.
 
 The run took about 29 seconds, from 02:16:03 to 02:16:32 WAT. The temporary Mentor was removed, the connector returned to deny-all, and the final organization inventory showed zero Sprites.
+
+## Prepare a private Fly Studio for calculator handoff
+
+Use a dedicated, already authorized private Sprite with the `role-studio` label. Run the controller on a trusted operator host with the authenticated Sprites CLI. Set `DAY_ONE_STUDIO_ORG`, `DAY_ONE_STUDIO_NAME` and `DAY_ONE_STUDIO_ID` before starting Day One. Use `DAY_ONE_STUDIO_PYTHON` for an absolute Python executable on the Sprite if `python3` has a different version from the frozen plan. The controller checks the Sprite instance and private URL before and after rebuild and before a claim.
+
+The owner prepares and claims through the normal request detail. A successful build stages only the fixed calculator inputs in a fresh directory and records the observed output and file hashes. A claim returns the work directory on the private Sprite. Use the verified Fly account and the shown `sprite console` command to open it. The controller leaves the workspace intact while it is held and after explicit release. The verified starter comes from the frozen plan and receipt, so later owner edits stay out of the download.

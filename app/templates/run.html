@@ -21,9 +21,10 @@
 {% else %}<button class="button" data-action="experiment">Verify with the owned fixture rule</button>{% endif %}
 </section>
 {% if report.state == 'PASSED' or (proof and proof.verdict == 'VERIFIED_REPAIR') %}
-<section class="panel"><h2>Local Studio</h2>
+<section class="panel"><h2>Studio</h2>
 {% if handoff %}
 <p>{{ handoff.state }} · generation {{ handoff.generation }}</p>
+{% if handoff.receipt.studio %}<p>Private Fly Sprite {{ handoff.receipt.studio.name }}</p>{% endif %}
 {% if handoff.receipt.work_absorbed %}{% set work = handoff.receipt.work_absorbed %}
 <p>{{ work.successful_setup_actions }} successful setup action{{ "" if work.successful_setup_actions == 1 else "s" }} · {{ work.resolved_interventions|length }} resolved intervention{{ "" if work.resolved_interventions|length == 1 else "s" }} · {{ work.verified_dead_ends|length }} verified dead end{{ "" if work.verified_dead_ends|length == 1 else "s" }}</p>{% endif %}
 <a class="plain" href="/api/handoffs/{{ report.request_key }}/starter">Download verified starter</a>

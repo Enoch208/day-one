@@ -154,7 +154,10 @@ if (requestView) {
         }
         const result = await api("/api/handoffs/" + key + "/" + action, {body});
         if (button.textContent === "Show workspace path") {
-          feedback.textContent = result.workspace;
+          const studio = result.receipt.studio;
+          feedback.textContent = studio
+            ? `Open ${studio.name} with sprite console -o ${studio.org} -s ${studio.name}, then cd ${result.workspace}`
+            : result.workspace;
           return;
         }
       } else if (action === "watch") {

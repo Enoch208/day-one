@@ -9,6 +9,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
+from app.handoff import fly_studio
 from app.orchestrator.fixture import check_result, encode, execute_in, preview, revision
 from app.orchestrator.requests import RequestStore
 from app.verifier import packet
@@ -39,12 +40,13 @@ class StudioConflict(ValueError):
 
 
 def describe(row) -> dict:
+    receipt = json.loads(row["receipt"])
     result = {
         "generation": row["generation"],
         "request_id": row["request_id"],
         "state": row["state"],
-        "environment": "local-owned-fixture",
-        "receipt": json.loads(row["receipt"]),
+        "environment": "fly-owned-fixture" if "studio" in receipt else "local-owned-fixture",
+        "receipt": receipt,
     }
     if row["state"] == "OWNED":
         result["workspace"] = row["directory"]
@@ -109,6 +111,10 @@ def prepare(store: RequestStore, request_id: str) -> dict:
             if db.execute("SELECT 1 FROM local_handoffs WHERE state IN ('READY','OWNED')").fetchone():
                 raise StudioConflict("The local Studio is reserved")
             plan, proof = verified_plan(db, request_id)
+            try:
+                remote = fly_studio.configured()
+            except fly_studio.FlyStudioError as error:
+                raise StudioConflict(str(error)) from None
             generation = db.execute(
                 """INSERT INTO studio_builds(generation,request_id,state)
                    SELECT 1 + COALESCE(MAX(generation),0),?,'BUILDING'
@@ -118,18 +124,28 @@ def prepare(store: RequestStore, request_id: str) -> dict:
         root = store.path.with_name(store.path.name + ".studios")
         directory = None
         try:
-            root.mkdir(mode=0o700, exist_ok=True)
-            directory = Path(tempfile.mkdtemp(dir=root, prefix=f"studio-{generation}-"))
-            observations = list(execute_in(plan, directory))
-            if not check_result(plan, observations):
-                raise StudioConflict("Independent Studio check failed")
+            if remote:
+                try:
+                    workspace, observations, hashes = remote.rebuild(plan, generation)
+                except fly_studio.FlyStudioError as error:
+                    raise StudioConflict(str(error)) from None
+            else:
+                root.mkdir(mode=0o700, exist_ok=True)
+                directory = Path(tempfile.mkdtemp(dir=root, prefix=f"studio-{generation}-"))
+                observations = list(execute_in(plan, directory))
+                if not check_result(plan, observations):
+                    raise StudioConflict("Independent Studio check failed")
+                workspace = str(directory)
+                hashes = {name: hashlib.sha256((directory / name).read_bytes()).hexdigest()
+                          for name in ("day_one_calc.py", "example.py")}
             receipt = {
                 "revision": revision(plan), "steps": plan["steps"], "oracle": plan["oracle"],
                 "observations": observations, "verified_at": datetime.now(UTC).isoformat(),
                 "work_absorbed": work_absorbed(observations, proof),
-                "sha256": {name: hashlib.sha256((directory / name).read_bytes()).hexdigest()
-                           for name in ("day_one_calc.py", "example.py")},
+                "sha256": hashes,
             }
+            if remote:
+                receipt["studio"] = remote.target()
             with db:
                 db.execute("BEGIN IMMEDIATE")
                 changed = db.execute(
@@ -141,7 +157,7 @@ def prepare(store: RequestStore, request_id: str) -> dict:
                 row = db.execute(
                     """INSERT INTO local_handoffs(generation,request_id,directory,state,receipt)
                        VALUES (?,?,?,'READY',?) RETURNING *""",
-                    (generation, request_id, str(directory), encode(receipt)),
+                    (generation, request_id, workspace, encode(receipt)),
                 ).fetchone()
                 return describe(row)
         except BaseException:
@@ -160,6 +176,16 @@ def transition(store: RequestStore, request_id: str, generation: int, target: st
         row = db.execute("SELECT * FROM local_handoffs WHERE request_id=?", (request_id,)).fetchone()
         if row is None or row["generation"] != generation:
             raise StudioConflict("Unknown Studio generation")
+        if target == "OWNED" and row["state"] in (source, target):
+            studio = json.loads(row["receipt"]).get("studio")
+            if studio:
+                try:
+                    remote = fly_studio.configured()
+                    if not remote or remote.target() != studio:
+                        raise fly_studio.FlyStudioError("The prepared Fly Studio changed")
+                    remote.check_identity()
+                except fly_studio.FlyStudioError as error:
+                    raise StudioConflict(str(error)) from None
         if row["state"] == target:
             return describe(row)
         if row["state"] != source:
