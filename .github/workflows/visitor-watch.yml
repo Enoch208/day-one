@@ -3,6 +3,7 @@ on:
   schedule:
     - cron: '15 1 * * *'
     - cron: '37 14 29 11 *'
+    - cron: '7,27 15 29 11 *'
   workflow_dispatch:
 permissions: {}
 concurrency:

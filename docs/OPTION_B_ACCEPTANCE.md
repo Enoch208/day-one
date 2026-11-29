@@ -74,4 +74,6 @@ The deployed web manifest is `4f1e7dd1a786`. The hosted controller runs `17033c6
 
 The Fly dashboard showed both judging credentials expire on December 2 at 09:15 WAT. Its organization cost explorer displayed $0.02 for November 23–29 when inspected. That is a reporting-period organization figure. The campaign usage endpoint still showed zero metered compute despite observed execution. Exact B-only infrastructure charges, model charges and the final invoice remain unverified.
 
+At 15:57:48 WAT, a manually dispatched GitHub Actions job reached the production web Sprite and checked all twelve curated sources. All twelve matched their reviewed snapshots. The public picker displayed a fresh source-check timestamp on each row. This verifies the signed hosted path and the published result. [Production Watch job](https://github.com/Enoch208/day-one/actions/runs/46275676289)
+
 The GitHub repository is private. The working release passed [GitHub Actions](https://github.com/Enoch208/day-one/actions/runs/46273121629). Public visitors can use the demo and recorded fallback without repository access.
