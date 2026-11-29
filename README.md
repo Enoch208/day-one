@@ -2,9 +2,9 @@
 
 Day One runs Python quickstarts on clean Fly Sprites, tests a small repair when an example fails, and packages the working code with its dependencies.
 
-**[Try the public PyYAML repair](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml).** The official tutorial raised a missing-loader error. Ollama proposed changing `yaml.load` to `yaml.safe_load`. A fresh Sprite reproduced the guide’s output, and a separate Studio replayed the starter. Try your own list and download the program.
+**[Run a Python quickstart](https://day-one-bvetf.sprites.app/quickstart).** Choose **PyYAML tutorial** and click **Run on a clean Sprite**. The original example raises a missing-loader error. In the public judging run, Ollama proposed a one-line repair, a fresh Sprite matched the tutorial’s output, and the browser downloaded the starter zip. [See the recorded PyYAML repair](https://day-one-bvetf.sprites.app/proof/quickstarts/pyyaml).
 
-**Paste a quickstart URL is in staging.** In the LunarLander run below, installing Gymnasium was ordinary setup. Creating the environment then failed because Box2D was missing. One install of `gymnasium[box2d]` on a fresh Sprite made the original code print the documented result.
+In the LunarLander run below, installing Gymnasium was ordinary setup. Creating the environment then failed because Box2D was missing. One install of `gymnasium[box2d]` on a fresh Sprite made the original code print the documented result.
 
 ![Recorded staging run showing the selected guide, missing Box2D, fresh restore, matched output and starter download](docs/lunar-quickstart.gif)
 
