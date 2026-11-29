@@ -10,6 +10,7 @@ import tomllib
 from pathlib import Path
 
 RELEASE_FILES = (
+    "app/visitor_controller.py", "app/visitor_transport.py",
     "targets/visitor_examples.json", "app/visitor_catalog.py", "app/api/visitor.py", "app/visitor_project.py", "app/visitor_plan.py", "app/visitor_queue.py", "app/visitor_fly.py",
     "app/templates/visitor.html", "app/static/visitor.js", "app/static/visitor.css", "runner/visitor/arm.py", "runner/visitor/jail.py",
     ".python-version", "pyproject.toml", "uv.lock",

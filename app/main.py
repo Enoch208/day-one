@@ -29,6 +29,11 @@ async def lifespan(application: FastAPI):
         from app.visitor_fly import configured
         configured()
         application.state.visitor = VisitorQueue(application.state.owners)
+    elif os.getenv("DAY_ONE_VISITOR_MODE") == "controller":
+        from app.visitor_queue import VisitorQueue
+        from app.visitor_transport import ControllerClient
+        controller = ControllerClient.from_environment()
+        application.state.visitor = VisitorQueue(application.state.owners, controller.run)
     try:
         if destination is None:
             yield

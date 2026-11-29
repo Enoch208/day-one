@@ -146,7 +146,7 @@ class RequestStore:
                 raise rookies.ReservationConflict("Rookie is not enabled")
             suffix = ".worker.lock" if worker == rookies.PRIMARY else ".worker-2.lock"
             with ExitStack() as locks:
-                if os.getenv("DAY_ONE_VISITOR_MODE") == "staging":
+                if os.getenv("DAY_ONE_VISITOR_MODE") in {"staging", "controller"}:
                     site = locks.enter_context(self.path.with_name(self.path.name+".site-worker.lock").open("a"))
                     fcntl.flock(site, fcntl.LOCK_EX)
                 handle = locks.enter_context(self.path.with_name(self.path.name + suffix).open("a"))

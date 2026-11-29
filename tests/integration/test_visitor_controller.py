@@ -1,0 +1,150 @@
+import dataclasses
+import json
+import secrets
+import tempfile
+import threading
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+import httpx
+import pytest
+import uvicorn
+from fastapi.testclient import TestClient
+
+from app import visitor_controller as controller
+from app import visitor_fly
+from app.api import visitor
+from app.docs_ingestion.fetch import ReviewError, Snapshot
+from app.main import app
+from app.visitor_transport import ControllerClient, plan_digest
+
+
+@contextmanager
+def private_service(monkeypatch, tmp_path):
+    monkeypatch.setenv("DAY_ONE_VISITOR_CONTROLLER_DB", str(tmp_path / "accounting.sqlite"))
+    monkeypatch.setenv("DAY_ONE_VISITOR_CONTROLLER_KEY", secrets.token_urlsafe(32))
+    with tempfile.TemporaryDirectory(dir="/tmp") as directory:
+        path = Path(directory) / "run.sock"
+        monkeypatch.setenv("DAY_ONE_VISITOR_CONTROLLER_SOCKET", str(path))
+        server = uvicorn.Server(uvicorn.Config(controller.app, uds=str(path), log_level="error"))
+        thread = threading.Thread(target=server.run, daemon=True)
+        thread.start()
+        try:
+            for _ in range(200):
+                if server.started:
+                    break
+                time.sleep(.01)
+            assert server.started
+            yield path
+        finally:
+            server.should_exit = True
+            thread.join(5)
+            assert not thread.is_alive()
+
+
+def test_browser_job_crosses_private_controller_and_returns_progress(tmp_path, monkeypatch):
+    url = "https://docs.python.org/3/library/example.html"
+    good_page = Snapshot((url,), "text/markdown", b"```pycon\n>>> 3 + 4\n7\n```")
+    calls = []
+    executing = threading.Event()
+    finish = threading.Event()
+
+    async def public_fetch(url, hosts):
+        calls.append("public")
+        return good_page
+
+    async def private_fetch(url, hosts):
+        assert hosts == []
+        calls.append("private")
+        return good_page
+
+    def fly_run(example, update, *, deadline, reserved_dollars):
+        assert example.steps[0].expected == "7\n"
+        assert 0 < deadline - time.time() <= 90
+        assert reserved_dollars == .05
+        update("Restored the Rookie")
+        executing.set()
+        assert finish.wait(5)
+        return {"label": "PASS"}, b"private starter"
+
+    monkeypatch.setattr(visitor, "fetch", public_fetch)
+    monkeypatch.setattr(controller, "fetch", private_fetch)
+    monkeypatch.setattr(visitor_fly, "execute", fly_run)
+    monkeypatch.setenv("DAY_ONE_VISITOR_MODE", "controller")
+    monkeypatch.setenv("DAY_ONE_DB", str(tmp_path / "site.db"))
+    monkeypatch.setenv("DAY_ONE_ORIGIN", "https://site")
+    with private_service(monkeypatch, tmp_path), TestClient(app, base_url="https://site") as client:
+        client.headers["origin"] = "https://site"
+        assert client.get("/quickstart").status_code == 200
+        snap = client.post("/quickstart/inspect", json={"url": url}).raise_for_status().json()
+        key = client.post("/quickstart/run", json={"snapshot": snap["snapshot"], "blocks": [1]}).json()["id"]
+        path = "/quickstart/run/" + key
+        try:
+            assert executing.wait(3)
+            for _ in range(100):
+                if client.get(path).json()["label"] == "Restored the Rookie":
+                    break
+                time.sleep(.01)
+            assert client.get(path).json()["label"] == "Restored the Rookie"
+        finally:
+            finish.set()
+        for _ in range(100):
+            if client.get(path).json().get("download"):
+                break
+            time.sleep(.01)
+        assert client.get(path + "/starter.zip").content == b"private starter"
+        assert calls == ["public", "private"]
+
+
+def test_controller_refuses_unreviewed_inputs_and_changed_source(tmp_path, monkeypatch):
+    from app.visitor_plan import inspect, select
+
+    url = "https://docs.python.org/q"
+    page = Snapshot((url,), "text/markdown", b"```pycon\n>>> 1 + 2\n3\n```")
+    blocks, digest = inspect(page)
+    ex = select(blocks, [1], digest).with_setup({"packages": [], "source": "Python standard library", "extras": []}, url)
+    async def changed(url, hosts):
+        return dataclasses.replace(page, data=page.data.replace(b"1 +", b"2 +"))
+    monkeypatch.setattr(controller, "fetch", changed)
+    with private_service(monkeypatch, tmp_path) as path:
+        cfg = ControllerClient.from_environment()
+        with httpx.Client(transport=httpx.HTTPTransport(uds=str(path)), base_url="http://controller") as c:
+            assert c.post("/run", json={}).status_code == 403
+            c.headers["Authorization"] = "Bearer " + cfg.key
+            assert c.post("/run", content=b"x"*4097).status_code == 413
+            job = dict(url=url, plan=plan_digest(ex), snapshot=digest, blocks=[1],
+                       request_id=secrets.token_hex(16), expires=int(time.time()) + 90)
+            assert c.post("/run", json={**job, "code":"print(3)"}).status_code == 422
+            frames = [json.loads(line) for line in c.post("/run", json=job).text.splitlines()]
+            assert "guide changed" in frames[-1]["receipt"]["reason"]
+            repeat = c.post("/run", json=job).json()
+            assert "already accepted" in repeat["receipt"]["reason"]
+
+
+def test_private_controller_budget_and_single_active_run_survive_restart(tmp_path, monkeypatch):
+    path = tmp_path / "admissions.db"
+    def job():
+        return controller.RunRequest(request_id=secrets.token_hex(16), url="https://docs.python.org/q",
+            snapshot="d"*64, plan="b"*64, blocks=[1], expires=int(time.time())+90)
+    monkeypatch.setattr(controller, "CAMPAIGN", 2)
+    with controller.reservation(path, job()) as reserved:
+        assert reserved == .05
+        with pytest.raises(ReviewError, match="busy"), controller.reservation(path, job()):
+            pytest.fail("Second controller acquired an active lease")
+    with controller.reservation(path, job()) as reserved:
+        assert reserved == .1
+    with pytest.raises(ReviewError, match="budget"), controller.reservation(path, job()):
+        pytest.fail("Exceeded the budget")
+
+
+def test_model_grant_reconciles_ambiguous_revocation_and_preserves_other_grants(monkeypatch):
+    policy = {"sprite_name_prefix": "our-model"}
+    state = dict(policy)
+    def revoke(*args, **kwargs):
+        state.clear()
+        raise OSError("No confirmation")
+    monkeypatch.setattr(visitor_fly.fly_rookie, "command", revoke)
+    visitor_fly.clear_grant(lambda: state.copy(), policy, [])
+    with pytest.raises(RuntimeError, match="cleanup"):
+        visitor_fly.clear_grant(lambda: {"sprite_name_prefix":"other"}, policy, [])

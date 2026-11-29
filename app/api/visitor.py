@@ -89,7 +89,7 @@ def describe(queue,visitor,snapshot,hosts):
         rows.append({"id":i,"text":text.text,"reason":reason,"expected":any(s.expected is not None for s in steps),
                      "install":bool(packages)})
     setup=baseline(snapshot.urls[-1],blocks)
-    queue.preview(visitor,blocks,digest,setup)
+    queue.preview(visitor,blocks,digest,setup,snapshot.urls[0])
     return {"snapshot":digest,"setup":setup,"source":snapshot.urls[-1],"blocks":rows,"suggested":suggested_blocks(blocks)}
 
 

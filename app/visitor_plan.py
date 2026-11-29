@@ -43,6 +43,13 @@ class Example:
     snapshot: str
     baseline_source: str = ""
     extras: tuple[str, ...] = ()
+    source_url: str = ""
+
+    def with_setup(self, setup, source_url):
+        return replace(
+            self, packages=tuple(dict.fromkeys([*setup["packages"], *self.packages])),
+            baseline_source=setup["source"], extras=tuple(setup["extras"]), source_url=source_url,
+        )
 
     def script(self, count=None):
         # Use interactive display semantics only for expressions printed by a >>> prompt.

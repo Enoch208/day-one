@@ -143,10 +143,21 @@ def grant(rookie, connection, mentor, until, endpoint="/v1/chat/completions"):
 
 
 def clear_grant(current, policy, api):
-    if current() == policy:
-        fly_rookie.command(api, body='{"access_policy":{}}', timeout=10)
-    if current() != {}:
-        raise ReviewError("Model grant cleanup needs operator attention")
+    # Read after an ambiguous write before trying again. Never clear another owner's policy.
+    for _ in range(2):
+        try:
+            actual = current()
+            if actual == {}:
+                return
+            if actual != policy:
+                break
+            fly_rookie.command(api, body='{"access_policy":{}}', timeout=4)
+            if current() == {}:
+                return
+        except (OSError, ValueError, KeyError):
+            continue
+    # This must propagate even if Jev itself is optional.
+    raise RuntimeError("Model grant cleanup could not be confirmed")
 
 
 def wheel_candidate(name, until):
