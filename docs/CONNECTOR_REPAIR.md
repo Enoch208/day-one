@@ -30,4 +30,6 @@ Repeat the command with the same key to retrieve the saved result. If the worker
 
 An HTTP 200 from `/api/tags` establishes gateway reachability. An inference HTTP 402 indicates a funding problem when the account has a zero usage credit balance. After adding credits, rerun with a fresh request key because the prior result is saved. Use exact endpoint paths for a narrow policy. [Recorded Fly check](FLY_QUALIFICATION.md#ollama-gateway-reachability) · [Fly connector access](https://fly.io/sprites/ollama/)
 
+The funded Mentor check verified a live `deepseek-v4.1-flash` repair on 29 November. If an operator script downloads artifacts from loopback HTTP, forward the returned session cookie explicitly as the qualification command does. The cookie keeps its Secure attribute for browser sessions. [Native repair evidence](FLY_QUALIFICATION.md#verified-native-ollama-repair)
+
 The authenticated API also accepts `{"allow_fixture_install":true,"repair_mode":"fly-ollama"}` at `POST /api/requests/{request_id}/experiment`. After a verified result, the existing handoff endpoint can independently rebuild the fixture. The local fixture mode remains the default for existing callers.

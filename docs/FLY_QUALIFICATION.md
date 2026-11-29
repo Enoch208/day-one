@@ -41,12 +41,20 @@ python3 -I -S ./markdown-starter-replay/run.py
 
 ## Open gates
 
-Native repair awaits Ollama usage credits. Jev judgment, restricted worker dispatch, isolation qualification and live Studio claim remain open. The run scope is the owned examples exercised here. [Ollama setup and qualification](CONNECTOR_REPAIR.md)
+Jev judgment, restricted worker dispatch, isolation qualification and live Studio claim remain open. The live native repair below covers the owned calculator. [Ollama setup and qualification](CONNECTOR_REPAIR.md)
 
 ## Ollama gateway reachability
 
 On 29 November 2026, release `e48a68c` ran on a temporary private Mentor Sprite with CPython 3.12.13 and checksum-verified offline dependencies. The saved Ollama connection granted access to a unique Mentor label and the exact paths `/api/tags` and `/v1/chat/completions`. The model catalog returned HTTP 200. An earlier endpoint rule with a regex suffix returned HTTP 403. Fly supports exact paths and trailing wildcards. [Fly Ollama quickstart](https://fly.io/sprites/ollama/)
 
-The two clean calculator runs reproduced the missing SDK. The one `deepseek-v4.1-flash` request through the working gateway returned HTTP 402 in 649 ms. The account showed a $0 usage credit balance, zero requests and $0 of model usage. The qualification recorded `INCONCLUSIVE`. The patch and independent verification remain pending. [Ollama credit pricing](https://ollama.com/pricing)
+The two clean calculator runs reproduced the missing SDK. The one `deepseek-v4.1-flash` request through the working gateway returned HTTP 402 in 649 ms. The account showed a $0 usage credit balance, zero requests and $0 of model usage. The qualification recorded `INCONCLUSIVE`. [Ollama credit pricing](https://ollama.com/pricing)
 
 All temporary Mentors were removed, and the connector returned to its original deny-all policy. Final Fly inventory showed zero Sprites. Across the four staging and reachability attempts, the total temporary allocation window was about 131 seconds. Applying the earlier full-capacity Fly estimate to that window gives about $0.03 before tax. The invoice determines the actual amount. [Fly Sprites pricing](https://fly.io/sprites/#pricing)
+
+## Verified native Ollama repair
+
+After $5 in one-time Ollama credits posted, release `b3241c6` ran on a private Mentor over the scoped Fly gateway. The catalog returned HTTP 200, and one `deepseek-v4.1-flash` inference returned HTTP 200 in 1,344 ms. The typed answer inserted `install-sdk` before `calculate`. The original arms A and A′ reproduced the missing SDK. Fresh X and B arms both returned `42`. The qualification command verified the stored dispatch and independently replayed all four arms, returning `VERIFIED_NATIVE_REPAIR` on the owned calculator.
+
+The frozen repair packet has SHA-256 `1e44408614f6e73070cb8190311840577dfd3dcdf0b16daeb24e206b563164ac`. The operator’s loopback export client did not forward the secure session cookie on its download request. The private controller reconstructed the packet from the saved native receipt, matched the recorded digest, and rebuilt a starter ZIP that independently returned `42`. The reconstructed ZIP has SHA-256 `9cc115ee19bf6689f8b63795f81262237db541e3659e0f8570f1ec8a375fac7c`.
+
+The funded check ran from 01:58:52 to 01:59:27 WAT. The temporary Mentor was removed and the original deny-all connector policy was restored. The final organization inventory showed zero Sprites. Estimated full-capacity Fly usage for this check was less than $0.01 before tax, separate from the prepaid Ollama credit. [Fly Sprites pricing](https://fly.io/sprites/#pricing)
