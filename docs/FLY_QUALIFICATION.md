@@ -1,0 +1,33 @@
+# First live Fly qualification
+
+On 29 November 2026, three temporary, organization-authenticated Fly Sprites ran the Mentor, Rookie and Studio checks. All three were Linux x86_64 with kernel `6.12.119-fly`, eight visible CPUs, a configured 8192 MB memory limit and autoscaling disabled. The initial tool inventory returned Python 3.13.17 and uv 0.13.7. The Rookie restore sampler subsequently reported Ubuntu 26.04 and CPython 3.14.4. Mentor explicitly selected its staged Python 3.12.13 interpreter.
+
+| Role | Measured result | Scope |
+| --- | --- | --- |
+| Mentor | The release at `1cc75c0` passed on CPython 3.12.13. A forced service exit occurred after the API acknowledged the approved calculator request. The next service process recovered the owner session, reused the submission ID, executed once and returned 42. Retrying returned the identical receipt. | Two clean installations passed, one using an online locked dependency sync and one using 30 checksum-verified wheels offline. The initial automatic Python installation timed out. |
+| Rookie | All 20 marker restores passed across two series of ten. In the second series, the runtime manifest matched before and after every restore and the same Linux boot ID persisted across all ten. The restore-to-marker times across the two series were 3.45 to 4.24 seconds. | A real Fly filesystem rollback. A fresh boot identity and full worker isolation are still open. |
+| Studio | Rookie and Studio independently rendered the pinned markdown-it-py 4.3.0 quickstart. Both returned the exact expected HTML, including the trailing newline. The downloaded Studio starter reproduced the same result on the controller in isolated Python. | One upstream SDK operation, independently checked against the frozen expected output. Live owner claim is still open. |
+
+The output SHA-256 for the Markdown render was `837697bd3f6d1e6dc9e6ea25ce2a482822e30a9a8bf2c9b6f3c167fc08e77bb4`. The private starter archive and full receipts are retained in the operator workspace. [Pinned upstream quickstart](MARKDOWN_QUICKSTART.md) · [Mentor release procedure](MENTOR_RELEASE.md)
+
+## Budget and cleanup
+
+The owner approved **$8 total for this qualification run**. The creation and cleanup window was 01:14:08 to 01:23:27 WAT (9 minutes 19 seconds). The final inventory returned zero running, warm or cold Sprites. The run made zero model calls and started no subscription.
+
+A conservative full-capacity scenario for the run is **about $0.27 before tax**. It assumes all three Sprites used eight CPUs, 8.6 GB of memory and 110 GB of hot storage continuously for the entire window, rounded up from the observed limits and nominal disk size. The per-Sprite meter had yet to post usage when the test ended. The final invoice determines the actual amount. The $8 was an operator budget for these temporary resources. [Fly Sprites metering and rates](https://fly.io/sprites/#pricing)
+
+## Reproduce on a disposable deployment
+
+Use an exclusively held, newly created private Rookie with name `dayone-q-RUN-rookie`. Supply its original provider ID and the labels `dayone-qualification`, `run-RUN` and `role-rookie`. Checkpoint restore replaces the entire writable filesystem on that Sprite. Use a separate private Studio for the Markdown run. The commands below assume these two Sprites already exist and are covered by the operator’s budget.
+
+```sh
+uv run --locked python scripts/rookie_checkpoint.py --org "$ORG" --run-id "$RUN" \
+  --sprite "dayone-q-$RUN-rookie" --expected-id "$ROOKIE_ID" --rounds 10
+uv run --locked python scripts/studio_markdown_smoke.py --org "$ORG" --studio "$STUDIO"
+```
+
+The Studio command loads the committed quickstart, checks both wheel digests against the lockfile and compares the guest's result with the controller’s expected HTML. The receipt gives a private directory. To repeat the operation there, run `python3 -I -S run.py`. A local copy of the complete starter directory supports the same command offline on Python 3.11 or later.
+
+## Open gates
+
+The organization connector inventory returned zero Ollama connections. The native repair, Jev judgment, restricted worker dispatch, isolation qualification and live Studio claim remain open. The approved rollout scope is the owned examples exercised here. [Ollama setup and qualification](CONNECTOR_REPAIR.md)

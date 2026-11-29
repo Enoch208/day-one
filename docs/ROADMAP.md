@@ -1,6 +1,6 @@
 # Day One build plan
 
-The owner dashboard drives the approved local request, independent repair check, Studio handoff and publication review. Its visual design is still open for owner quality review. The Sprites CLI has verified organization access. Live qualification is waiting for an owner-approved spend ceiling. Ticket IDs below refer to [Appendix A.1](PRD_TRD.md#a1-suggested-implementation-tickets-in-dependency-order).
+The owner dashboard drives the approved local request, independent repair check, Studio handoff and publication review. Its visual design is still open for owner quality review. The first live Fly run used an $8 total budget for three temporary private Sprites. Ticket IDs below refer to [Appendix A.1](PRD_TRD.md#a1-suggested-implementation-tickets-in-dependency-order).
 
 ## Progress map
 
@@ -11,10 +11,10 @@ The owner dashboard drives the approved local request, independent repair check,
 | T05 · Frozen plan and independent result check | 1/1 | The owned calculator fixture freezes the guide and expected result, passes on 42 and rejects 21 even with exit code zero. The scope is local. |
 | T03 · URL preflight and owner approval | 1/1 | Six official quickstarts retrieved and hashed. Tests cover public destination checks, redirect limits, immutable approval, narrowing of hosts/effects, expiring credential scope, stale revisions and owner isolation. [Evidence and API guide](URL_PREFLIGHT.md) |
 | T02 · Durable owner requests and Rookie scheduling | 1/1 | On one local controller, competing processes claim each request once. A reserved Rookie holds the complete experiment across a window change. Tests cover WAT cutoffs, stale generations, bounded crash recovery, owner isolation, Studio ownership and gated second-worker registration. [Queue and restart tests](../tests/integration/test_rookie_queue.py) |
-| T01, T04 · Fly platform and runner | 0/2 | Two clean local Mentor installs recovered the same approved request across a forced exit and returned one execution receipt after a second restart. The authorized Sprites CLI successfully listed the organization’s Day One inventory. Live Sprite reset, isolation, recovery and connector checks are pending. [Restart qualification](MENTOR_RELEASE.md#restart-qualification) |
+| T01, T04 · Fly platform and runner | 0/2 | Fly accepted all three private roles. On Mentor, an approved request survived a forced service exit and the calculator returned 42 in one attempt. Rookie passed 20 marker restores. The instrumented series retained the same boot ID across all ten restores. Restricted worker dispatch and full isolation qualification are pending. [Live qualification](FLY_QUALIFICATION.md) |
 | T07 · Reproducible repair packet | 1/1 | A and A′ reproduced the missing SDK, X and B passed, and a separate process replayed the patch from its checksum-bound private packet. [Packet tests](../tests/integration/test_repair_packet.py) |
 | T09 · Owner dashboard and reviewed replay | 1/1 | Browser-tested sign-in, plan approval, baseline execution, repair, Studio claim, publication preview, approval and revocation on a disposable local server. Separate tests verify isolation across owners, cancellation and a public projection that excludes private evidence. [Workspace tests](../tests/integration/test_workspace.py) and [publication tests](../tests/integration/test_publications.py) |
-| T06, T08 · Native repair and Studio handoff | 0/2 | Native Ollama and typed Jev responses have transport tests. The owned fixture shows independent local Studio smoke, claim, crash recovery, trace-derived setup counts and a portable starter. Live model responses and the dedicated Studio Sprite are pending. |
+| T06, T08 · Native repair and Studio handoff | 0/2 | Real Rookie and Studio Sprites independently rendered the pinned Markdown guide. The exported Studio starter also passed offline. The owner's live Studio claim and native repair are open. Fly returned zero configured Ollama connections. [Live qualification](FLY_QUALIFICATION.md) |
 | T10, T11 · Watch and six partner goals | 0/2 | Signed wakes coalesce local checks, apply the WAT window and record confirmed incidents. A separate source-only wake retrieved the approved public Ollama quickstart and matched its preflight hash. Changed documents return to owner review. Six private board rows distinguish source inspection, approval and a blocked request. A scheduled cold wake on Fly, external alert delivery and partner goal executions remain open. [Watch](WATCH.md) and [partner board](PARTNER_BOARD.md) |
 | T12–T14 · Comparisons, evaluation and submission | 0/3 | The development suite regenerated one clean pass, one independently replayed repair and two local Studio smoke passes. A read-only audit verified the claimed Studio and exported starter. Local model-receipt comparison, dated cards and badges are available. Live model/profile comparisons, held-out evaluation, provider evidence and submission remain open. |
 
@@ -43,7 +43,7 @@ Implemented through the [local fixture CLI](../README.md#run-the-local-fixture).
 
 **Connector qualification checklist: 5/6 demonstrated (83%).** Local checks cover (1) gateway request shape and secret-free input, (2) typed patch or abstention, (3) independent X/B verification, (4) durable one-call reservation and replay, and (5) the operator command through the owner API. The sixth check requires an accepted response from the actual gateway on an authorized Sprite and a verified B receipt. This checklist measures the Ollama path only. The 14-ticket release percentage above retains its original denominator.
 
-Once Fly is available, run the [Mentor qualification command](CONNECTOR_REPAIR.md) and attach its receipt. T06 requires a real native connector call and Jev qualification. T07 has separate reproducible evidence on the owned fixture.
+Configure an owner-authorized Ollama connection for the intended Mentor, then run the [Mentor qualification command](CONNECTOR_REPAIR.md) and attach its receipt. T06 requires a real native connector call and Jev qualification. T07 has separate reproducible evidence on the owned fixture.
 
 ## First live demonstration
 
@@ -53,4 +53,4 @@ For the competition demo, prefer a verified third-party repair. The fallback fro
 
 ## Owner input
 
-On 29 November Fly issued the organization token on retry. A read-only inventory request returned zero Sprites matching `dayone-`. No Sprite was provisioned during this check. The owner’s maximum total USD spend for live qualification is pending.
+The owner authorized $8 total for the first Fly run on 29 November. The next provider decision is the approved Ollama connection and model. Keep provider credentials in Fly’s connector settings. [First live run](FLY_QUALIFICATION.md)

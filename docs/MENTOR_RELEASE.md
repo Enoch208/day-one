@@ -8,6 +8,8 @@ Run from the repository root with Python 3.12. The package command reads each al
 
 The tar includes Mentor application code, templates, static resources, the six public seed URLs, the two shipped calculator guides and SDK sources, `pyproject.toml`, `.python-version` and `uv.lock`. The manifest records every released file digest, runtime dependency requirements and package versions in the lock. The production sync installs runtime dependencies only. Private databases, environment files, credentials, source control, test suites, local Studio directories and working-tree changes are excluded by the explicit file list.
 
+On the 29 November Fly run the stock `python3` was 3.13.17. Automatic discovery and installation of 3.12 timed out. Both successful installations used a staged uv-managed CPython 3.12.13 for Linux x86_64. Verify the transferred runtime archive against its controller-side SHA-256, extract it on Mentor, check `bin/python3.12 --version`, and pass its absolute path to `uv sync --locked --no-dev --no-python-downloads --python /path/to/bin/python3.12`. A second clean installation used a wheelhouse of the 30 production wheels, each checked against its size and SHA-256 in the same release’s `uv.lock`.
+
 ## Start an already authorized Sprite
 
 These commands assume the operator has copied the archive onto the authorized Mentor, has the SHA-256 from the build receipt through a trusted channel, and has `uv`, Python 3.12, `tar` and `sha256sum` available. This starts a loopback Mentor service. The operator can use the same final command in their authorized service configuration.
