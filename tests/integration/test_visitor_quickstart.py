@@ -248,7 +248,8 @@ def test_signed_catalog_check_does_not_run_or_persist_visitor_inputs(tmp_path,mo
     catalog=tmp_path/"examples.json"
     catalog.write_text(json.dumps([{"key":"example","source":snap.urls[0],"snapshot":digest}]))
     monkeypatch.setattr(visitor_catalog,"CATALOG",catalog)
-    monkeypatch.setenv("DAY_ONE_WATCH_SECRET","x"*32)
+    monkeypatch.setenv("DAY_ONE_VISITOR_WATCH_SECRET","x"*32)
+    monkeypatch.setenv("DAY_ONE_WATCH_SECRET","y"*32)
     calls=[]
     async def read(url,hosts):
         calls.append(url)
@@ -256,12 +257,20 @@ def test_signed_catalog_check_does_not_run_or_persist_visitor_inputs(tmp_path,mo
     monkeypatch.setattr(visitor_catalog.fetch,"fetch",read)
     wake=watch.Wake(kind="nightly",event_id="night-1",timestamp=int(time.time()))
     signature=watch.signature_for("catalog",wake,"visitor-watch")
+    import hmac
+    wrong_scope = hmac.digest(b"y"*32, watch.signing_payload("catalog", wake, "visitor-watch"), "sha256").hex()
+    with pytest.raises(watch.InvalidSignature):
+        asyncio.run(visitor_catalog.nightly(store, wake, wrong_scope))
     with pytest.raises(watch.InvalidSignature):
         asyncio.run(visitor_catalog.nightly(store,wake,"wrong"))
     assert asyncio.run(visitor_catalog.nightly(store,wake,signature))["checks"][0]["state"]=="Source unchanged"
     assert asyncio.run(visitor_catalog.nightly(store,wake,signature))["checks"]==[]
     assert len(calls)==1
     assert visitor_catalog.entries(store)[0]["watch"]["at"]
+    with closing(store.connect()) as db, db:
+        db.execute("UPDATE visitor_source_checks SET state='CHECKING',stamp=?", (int(time.time())-120,))
+    assert "watch" not in visitor_catalog.entries(store)[0]
+    assert asyncio.run(visitor_catalog.nightly(store,wake,signature))["checks"][0]["state"] == "Source unchanged"
 
 
 def test_typed_provider_attribution_never_changes_the_oracle():

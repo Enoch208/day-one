@@ -92,7 +92,8 @@ def signing_payload(watch_id, body, collection="watch"):
 
 
 def signature_for(watch_id, body, collection="watch"):
-    secret = os.environ.get("DAY_ONE_WATCH_SECRET", "").encode()
+    variable = "DAY_ONE_VISITOR_WATCH_SECRET" if collection == "visitor-watch" else "DAY_ONE_WATCH_SECRET"
+    secret = os.environ.get(variable, "").encode()
     if len(secret) < 32:
         raise WatchUnavailable("Configure the scheduler signing secret")
     return hmac.digest(secret, signing_payload(watch_id, body, collection), "sha256").hex()

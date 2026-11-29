@@ -27,7 +27,7 @@ def entries(store):
     with closing(store.connect()) as db:
         db.executescript(SCHEMA)
         for entry in curated:
-            row=db.execute("SELECT stamp,state FROM visitor_source_checks WHERE key=? ORDER BY day DESC LIMIT 1",
+            row=db.execute("SELECT stamp,state FROM visitor_source_checks WHERE key=? AND state!='CHECKING' ORDER BY day DESC LIMIT 1",
                            (entry["key"],)).fetchone()
             if row:
                 entry["watch"]={"at":datetime.fromtimestamp(row[0],UTC).isoformat(),"state":row[1]}
@@ -41,9 +41,14 @@ async def nightly(store,body,signature):
     day=(int(time.time())+3600)//86400
     results=[]
     for entry in entries(store):
+        started = int(time.time())
         with closing(store.connect()) as db,db:
-            inserted=db.execute("INSERT OR IGNORE INTO visitor_source_checks VALUES(?,?,?,'CHECKING')",
-                                (day,entry["key"],int(time.time())))
+            inserted = db.execute(
+                """INSERT INTO visitor_source_checks VALUES(?,?,?,'CHECKING')
+                   ON CONFLICT(day,key) DO UPDATE SET stamp=excluded.stamp
+                   WHERE state='CHECKING' AND stamp < excluded.stamp - 60""",
+                (day, entry["key"], started),
+            )
         if not inserted.rowcount:
             continue
         try:
@@ -53,8 +58,8 @@ async def nightly(store,body,signature):
         except (ValueError,OSError,TimeoutError):
             state="Could not check source"
         with closing(store.connect()) as db,db:
-            db.execute("UPDATE visitor_source_checks SET stamp=?,state=? WHERE day=? AND key=?",
-                       (int(time.time()),state,day,entry["key"]))
+            db.execute("UPDATE visitor_source_checks SET stamp=?,state=? WHERE day=? AND key=? AND stamp=? AND state='CHECKING'",
+                       (int(time.time()),state,day,entry["key"],started))
         results.append({"key":entry["key"],"state":state})
     return {"watch_id":"catalog","kind":body.kind,"event_id":body.event_id,"checks":results}
 
