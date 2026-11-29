@@ -11,6 +11,7 @@ import time
 import httpx
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from pathlib import Path
 from urllib.parse import urlencode
 
 from app.docs_ingestion.fetch import ReviewError
@@ -62,12 +63,20 @@ def call(rookie, args, deadline, body=None):
 
 def restore(rookie, until):
     rookie.check(network=NETWORK)
+    started = time.monotonic()
     call(rookie, ["restore", "-o", rookie.org, "-s", rookie.name, rookie.checkpoint], until)
+    elapsed = round((time.monotonic()-started)*1000)
     rookie.check(network=NETWORK)
+    return elapsed
 
 
 def arm(rookie, example, until, available):
-    restore(rookie, until)
+    restore_ms = restore(rookie, until)
+    directory = Path(__file__).resolve().parents[1]/"runner"/"visitor"
+    manifest = "".join(hashlib.sha256((directory/n).read_bytes()).hexdigest()+"  /var/lib/dayone-visitor/"+n+"\n"
+                       for n in ("arm.py","jail.py"))
+    call(rookie, ["exec","-o",rookie.org,"-s",rookie.name,"--stdin","--no-port-forward","--",
+                  "sha256sum","--check","--status","-"],until,manifest)
     nonce = secrets.token_hex(16)
     indices = example.checks()
     job = {"programs": [example.script(i) for i in indices], "packages": example.packages, "baseline": rookie.baseline_sha256,
@@ -98,6 +107,7 @@ def arm(rookie, example, until, available):
         for i,result in zip(indices,outputs)
     )
     reply["stdout"] = out.decode("utf-8", errors="strict")
+    reply["restore_ms"] = restore_ms
     return reply
 
 
@@ -267,7 +277,7 @@ def execute_arms(rookie, example, update, until, reserved_dollars):
         label = current.verdict(result["exit"], result["stdout"], changed=bool(attempt))
         if label in {"PASS","FIXED"} and not result["matched"]:
             label = "OUTPUT MISMATCH"
-        receipt["attempts"].append({"checkpoint": rookie.checkpoint, "exit": result["exit"], "label": label,
+        receipt["attempts"].append({"checkpoint": rookie.checkpoint, "restore_ms":result.get("restore_ms"), "exit": result["exit"], "label": label,
                                     "output_sha256": hashlib.sha256(result["stdout"].encode()).hexdigest(),
                                     "error": result["error"], "missing_import": result["missing"],
                                     "program_sha256": hashlib.sha256(current.script().encode()).hexdigest()})

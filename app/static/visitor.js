@@ -59,7 +59,7 @@ async function follow(id) {
   }
   for (const attempt of row.attempts || []) {
     const line = document.createElement('p');
-    line.textContent = 'Checkpoint ' + attempt.checkpoint + ' · exit ' + attempt.exit + ' · ' + attempt.label +
+    line.textContent = 'Restored ' + attempt.checkpoint + ' in ' + (attempt.restore_ms/1000).toFixed(1) + ' s · exit ' + attempt.exit + ' · ' + attempt.label +
       (attempt.missing_import ? ' · missing ' + attempt.missing_import : '');
     byId('receipt').append(line);
   }
