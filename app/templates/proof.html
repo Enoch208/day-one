@@ -8,6 +8,17 @@
   <p>The upstream {{ evidence.markdown.dependency }} quickstart also passed on Fly.</p>
   <p class="actions"><a class="plain" href="/proof.json">Read evidence manifest</a><a class="plain" href="/connected">View connector checks</a></p>
 </section>
+{% if evidence.hero %}{% set hero = evidence.hero %}
+<section aria-labelledby="hero" class="hero-proof">
+  <h2 id="hero">A real quickstart: {{ hero.package }} {{ hero.version }}</h2>
+  <p>The <a href="{{ hero.source.url }}">official {{ hero.package }} tutorial</a> calls <code>yaml.load()</code> without a <code>Loader</code>. Followed as written on a clean Fly Sprite, it failed twice with <code>{{ hero.diagnostic }}</code>.</p>
+  <p>{{ hero.model }} proposed one changed line through the Fly Ollama connector. The patched example printed the documented output on two more clean starts, and a separate Studio Sprite rebuilt it and replayed the starter.</p>
+  <pre class="diff">{{ hero.diff }}</pre>
+  <ol class="arms">{% for arm in hero.arms %}<li><span class="arm">{{ arm.name }}</span> <span>{{ arm.label }}</span> <strong class="status">{{ arm.status }}</strong> <code>{{ arm.observed }}</code></li>{% endfor %}</ol>
+  <p class="actions"><a class="button" href="/proof/pyyaml-starter.zip">Download the verified starter</a><a class="plain" href="{{ hero.source.url }}">Read the tutorial</a></p>
+  <p class="meta">Source snapshot SHA-256 {{ hero.source.sha256[:16] }}… · starter SHA-256 {{ hero.starter_sha256[:16] }}… · {{ hero.measured_at }}</p>
+</section>
+{% endif %}
 <section aria-labelledby="holdout">
   <h2 id="holdout">Held-out evaluation</h2>
   <div class="registry">

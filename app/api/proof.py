@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 
 router = APIRouter()
@@ -43,6 +43,22 @@ def proof(request: Request):
 @router.get("/proof.json")
 def proof_json():
     return JSONResponse(require_proof(), headers=HEADERS)
+
+
+STARTER = Path(__file__).resolve().parents[2] / "targets/hero/pyyaml-starter.zip"
+
+
+@router.get("/proof/pyyaml-starter.zip")
+def hero_starter():
+    hero = require_proof().get("hero")
+    try:
+        data = STARTER.read_bytes()
+    except OSError:
+        data = None
+    if not hero or data is None or hashlib.sha256(data).hexdigest() != hero["starter_sha256"]:
+        raise HTTPException(404, "Starter unavailable", headers=HEADERS)
+    return Response(data, media_type="application/zip", headers={
+        **HEADERS, "Content-Disposition": 'attachment; filename="pyyaml-quickstart-verified.zip"'})
 
 
 @router.get("/connected", response_class=HTMLResponse)

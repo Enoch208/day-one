@@ -1,0 +1,248 @@
+{
+  "arms": {
+    "A": {
+      "clean_start": true,
+      "duration_ms": 443,
+      "example_sha256": "fa35627ac09d7d89f4baa72877f5f4a67bc45a7e07de2419bcb37141f7667971",
+      "expected": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']\n",
+      "guide": "documented.py",
+      "machine": "x86_64",
+      "python": "3.12.13",
+      "restore_ms": 3322,
+      "status": "FAIL",
+      "steps": [
+        {
+          "diagnostic": "",
+          "exit_code": 0,
+          "step": "create-environment"
+        },
+        {
+          "diagnostic": "",
+          "exit_code": 0,
+          "step": "install"
+        },
+        {
+          "diagnostic": "TypeError: load() missing 1 required positional argument: 'Loader'",
+          "exit_code": 1,
+          "package_version": "6.0.4",
+          "stdout": "",
+          "step": "run-example"
+        }
+      ],
+      "system": "Linux"
+    },
+    "A-prime": {
+      "clean_start": true,
+      "duration_ms": 298,
+      "example_sha256": "fa35627ac09d7d89f4baa72877f5f4a67bc45a7e07de2419bcb37141f7667971",
+      "expected": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']\n",
+      "guide": "documented.py",
+      "machine": "x86_64",
+      "python": "3.12.13",
+      "restore_ms": 8798,
+      "status": "FAIL",
+      "steps": [
+        {
+          "diagnostic": "",
+          "exit_code": 0,
+          "step": "create-environment"
+        },
+        {
+          "diagnostic": "",
+          "exit_code": 0,
+          "step": "install"
+        },
+        {
+          "diagnostic": "TypeError: load() missing 1 required positional argument: 'Loader'",
+          "exit_code": 1,
+          "package_version": "6.0.4",
+          "stdout": "",
+          "step": "run-example"
+        }
+      ],
+      "system": "Linux"
+    },
+    "B": {
+      "clean_start": true,
+      "duration_ms": 320,
+      "example_sha256": "53428e7d0e89608ff5d8ac86dc9ff6c6c0d3404d5efe9e7947019a520c1657e6",
+      "expected": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']\n",
+      "guide": "patched.py",
+      "machine": "x86_64",
+      "python": "3.12.13",
+      "restore_ms": 6014,
+      "status": "PASS",
+      "steps": [
+        {
+          "diagnostic": "",
+          "exit_code": 0,
+          "step": "create-environment"
+        },
+        {
+          "diagnostic": "",
+          "exit_code": 0,
+          "step": "install"
+        },
+        {
+          "diagnostic": "",
+          "exit_code": 0,
+          "package_version": "6.0.4",
+          "stdout": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']\n",
+          "step": "run-example"
+        }
+      ],
+      "system": "Linux"
+    },
+    "X": {
+      "clean_start": true,
+      "duration_ms": 292,
+      "example_sha256": "53428e7d0e89608ff5d8ac86dc9ff6c6c0d3404d5efe9e7947019a520c1657e6",
+      "expected": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']\n",
+      "guide": "patched.py",
+      "machine": "x86_64",
+      "python": "3.12.13",
+      "restore_ms": null,
+      "status": "PASS",
+      "steps": [
+        {
+          "diagnostic": "",
+          "exit_code": 0,
+          "step": "create-environment"
+        },
+        {
+          "diagnostic": "",
+          "exit_code": 0,
+          "step": "install"
+        },
+        {
+          "diagnostic": "",
+          "exit_code": 0,
+          "package_version": "6.0.4",
+          "stdout": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']\n",
+          "step": "run-example"
+        }
+      ],
+      "system": "Linux"
+    }
+  },
+  "cleanup": {
+    "connector_policy_empty": true,
+    "temporary_sprites_removed": true
+  },
+  "expected_stdout": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']\n",
+  "finished_at": "2026-11-29T09:20:57.332973+00:00",
+  "log": [
+    "09:19:36 source reviewed 073e624f52d6; documented output ['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']",
+    "09:19:38 created rookie, mentor and studio",
+    "09:19:53 pinned CPython 3.12.13 installed on rookie and studio",
+    "09:20:02 rookie network closed and checkpoint v2 saved",
+    "09:20:07 A: FAIL TypeError: load() missing 1 required positional argument: 'Loader'",
+    "09:20:17 A-prime: FAIL TypeError: load() missing 1 required positional argument: 'Loader'",
+    "09:20:30 model deepseek-v4.1-flash → accepted: {'action': 'replace_line', 'line': 2, 'text': 'result = yaml.safe_load(\"\"\"'}",
+    "09:20:38 X: PASS ['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']",
+    "09:20:46 B: PASS ['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']",
+    "09:20:57 studio: PASS; starter replay PASS"
+  ],
+  "package": {
+    "name": "PyYAML",
+    "version": "6.0.4",
+    "wheel": "pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+    "wheel_sha256": "93bfb2459195406a518e2f487a9bbf01df240175f31e06f5a252ac6734c7bbf0"
+  },
+  "proposal": {
+    "after_withdrawal_http_status": 403,
+    "before_grant_http_status": 403,
+    "decision": {
+      "action": "replace_line",
+      "line": 2,
+      "text": "result = yaml.safe_load(\"\"\""
+    },
+    "diff": "--- documented/example.py\n+++ patched/example.py\n@@ line 2 @@\n-result = yaml.load(\"\"\"\n+result = yaml.safe_load(\"\"\"\n",
+    "duration_ms": 5025,
+    "finish_reason": "stop",
+    "http_status": 200,
+    "input_sha256": "da0ea4597d23299155857d1c66ddf232a20eaea495da964e2f25d9202498e08d",
+    "lane": "repair_after_reproduction",
+    "model": "deepseek-v4.1-flash",
+    "outcome": "accepted",
+    "raw_decision": "{\"action\":\"replace_line\",\"line\":2,\"text\":\"result = yaml.safe_load(\\\"\\\"\\\"\"}",
+    "response_sha256": "dc81c3b550306d4b05012fcde8c956b17920949471cd61f407a14c1002386c79",
+    "served_model": "deepseek-v4.1-flash",
+    "system_prompt_sha256": "8bbfe95cbc0d4221a932caa87f2600eae6e196eaef5a383cb65a73fc41cb9786",
+    "usage": {
+      "completion_tokens": 847,
+      "prompt_tokens": 358,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 1205
+    }
+  },
+  "rookie_checkpoint": "v2",
+  "source": {
+    "doctest": [
+      "yaml.load(\"\"\"",
+      "- Hesperiidae",
+      "- Papilionidae",
+      "- Apatelodidae",
+      "- Epiplemidae",
+      "\"\"\")"
+    ],
+    "documented_output": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']",
+    "fetched_at": "2026-11-29T09:19:36.251970+00:00",
+    "sha256": "073e624f52d66cc94c984c40dc1b1cce315882f444b5216630e4c2f9082a16bb",
+    "url": "https://pyyaml.org/wiki/PyYAMLDocumentation"
+  },
+  "sprites": {
+    "mentor": {
+      "id": "sprite-259bd93d-5bc7-4877-9581-6a43c379afb1",
+      "name": "dayone-hero-21023e-mentor"
+    },
+    "rookie": {
+      "id": "sprite-18820f9c-ad8e-4f0f-9011-48fc72e41468",
+      "name": "dayone-hero-21023e-rookie"
+    },
+    "studio": {
+      "id": "sprite-ab0dda13-0b9b-48ae-83cc-91391851d3f7",
+      "name": "dayone-hero-21023e-studio"
+    }
+  },
+  "started_at": "2026-11-29T09:19:36.252773+00:00",
+  "studio": {
+    "arm": {
+      "clean_start": true,
+      "duration_ms": 461,
+      "example_sha256": "53428e7d0e89608ff5d8ac86dc9ff6c6c0d3404d5efe9e7947019a520c1657e6",
+      "expected": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']\n",
+      "guide": "patched.py",
+      "machine": "x86_64",
+      "python": "3.12.13",
+      "status": "PASS",
+      "steps": [
+        {
+          "diagnostic": "",
+          "exit_code": 0,
+          "step": "create-environment"
+        },
+        {
+          "diagnostic": "",
+          "exit_code": 0,
+          "step": "install"
+        },
+        {
+          "diagnostic": "",
+          "exit_code": 0,
+          "package_version": "6.0.4",
+          "stdout": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']\n",
+          "step": "run-example"
+        }
+      ],
+      "system": "Linux"
+    },
+    "starter_replay_status": "PASS",
+    "starter_replay_stdout": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']\n",
+    "starter_sha256": "4ddee15da4ca0f016fe384a064387022d9c75f20744673ff90dc7abcd09b73f5"
+  },
+  "tag": "21023e",
+  "verdict": "VERIFIED_REPAIR"
+}

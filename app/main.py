@@ -102,7 +102,8 @@ def observatory(request: Request):
         # A no-referrer page sends "Origin: null" with its form POST, which the trusted-origin check rejects.
         headers["Referrer-Policy"] = "same-origin"
     return templates.TemplateResponse(request, "lab.html", {"page": "lab", "targets": TARGETS, "statuses": statuses,
-                                                          "trial": trial}, headers=headers or None)
+                                                          "trial": trial, "hero": evidence.get("hero") if evidence else None},
+                                      headers=headers or None)
 
 
 @app.get("/health")

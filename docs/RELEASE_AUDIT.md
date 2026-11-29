@@ -20,7 +20,7 @@
 The current build serves the reviewed evidence on `/proof`, the machine-readable case ledger on `/proof.json` and connector results on `/connected`. The Observatory shows the same six reviewed outcomes when the bundle is enabled. The bundled copy contains sanitized observations and recorded evidence from the private release history.
 
 ```sh
-proof_sha=3c97b3a72323bf1f7cb02df79132c1367fb17b578875416979b8ac7318561b9f
+proof_sha=2c357cfb7bd5559dfee34b9244bcc7e4c5ca9a8558aac04173aaa5a58fed1636
 uv run --locked python -m scripts.verify_evidence --expect-sha256 "$proof_sha"
 DAY_ONE_PROOF_SHA256="$proof_sha" uv run --locked uvicorn app.main:app --host 127.0.0.1
 ```

@@ -475,5 +475,55 @@
       "summary": "The TypeSafe Python SDK returned a typed billing probability of 0.96 for the synthetic ticket.",
       "source_sha256": "062643b66b1145bce944f30ba8737013950562db174b944c6ac1f51e0a762d49"
     }
+  },
+  "hero": {
+    "package": "PyYAML",
+    "version": "6.0.4",
+    "source": {
+      "url": "https://pyyaml.org/wiki/PyYAMLDocumentation",
+      "sha256": "073e624f52d66cc94c984c40dc1b1cce315882f444b5216630e4c2f9082a16bb",
+      "fetched_at": "2026-11-29T09:19:36.251970+00:00"
+    },
+    "documented_output": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']",
+    "diagnostic": "TypeError: load() missing 1 required positional argument: 'Loader'",
+    "model": "deepseek-v4.1-flash",
+    "connector": "Fly Ollama connector with a one-Sprite grant; HTTP 403 before the grant and after withdrawal",
+    "diff": "--- documented/example.py\n+++ patched/example.py\n@@ line 2 @@\n-result = yaml.load(\"\"\"\n+result = yaml.safe_load(\"\"\"\n",
+    "arms": [
+      {
+        "name": "A",
+        "label": "Documented example on a clean Sprite",
+        "status": "FAIL",
+        "observed": "TypeError: load() missing 1 required positional argument: 'Loader'"
+      },
+      {
+        "name": "A′",
+        "label": "Same example after a checkpoint restore",
+        "status": "FAIL",
+        "observed": "TypeError: load() missing 1 required positional argument: 'Loader'"
+      },
+      {
+        "name": "X",
+        "label": "One-line fix proposed by deepseek-v4.1-flash",
+        "status": "PASS",
+        "observed": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']"
+      },
+      {
+        "name": "B",
+        "label": "Fixed example after another restore",
+        "status": "PASS",
+        "observed": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']"
+      },
+      {
+        "name": "Studio",
+        "label": "Separate Studio Sprite rebuilt it and replayed the starter",
+        "status": "PASS",
+        "observed": "['Hesperiidae', 'Papilionidae', 'Apatelodidae', 'Epiplemidae']"
+      }
+    ],
+    "isolation": "Rookie and Studio ran with network denied; PyYAML 6.0.4 was installed from a hash-pinned wheel",
+    "starter_sha256": "4ddee15da4ca0f016fe384a064387022d9c75f20744673ff90dc7abcd09b73f5",
+    "receipt_sha256": "5a4f444f61c56fc97db2a7a655a6e38b45489514a75be71225d50a1796e9d400",
+    "measured_at": "2026-11-29"
   }
 }

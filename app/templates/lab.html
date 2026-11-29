@@ -18,6 +18,13 @@
     <div class="readout" aria-live="polite"><span aria-hidden="true">›</span> <span id="role-description">Mentor remembers your goals and approved plans.</span></div>
   </section>
 </section>
+{% if hero %}
+<section class="finding" aria-labelledby="finding-title">
+  <h2 id="finding-title">The {{ hero.package }} tutorial fails as written. Day One proved the fix.</h2>
+  <p>On a clean Fly Sprite, the first example in the official {{ hero.package }} tutorial failed twice on {{ hero.package }} {{ hero.version }} with <code>{{ hero.diagnostic }}</code>. {{ hero.model }} proposed one changed line, and two fresh Sprites printed the documented output.</p>
+  <p class="actions"><a class="plain" href="/proof#hero">See the evidence</a><a class="plain" href="/proof/pyyaml-starter.zip">Download the verified starter</a></p>
+</section>
+{% endif %}
 <section id="registry">
   <div class="section-head"><div><p class="eyebrow">Public evidence</p><h2>Quickstart registry</h2></div><span class="meta">6 targets</span></div>
   <p class="intro">Inspect a target to see what evidence is available for its first run.</p>

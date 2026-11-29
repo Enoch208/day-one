@@ -24,7 +24,7 @@ RELEASE_FILES = (
     "app/static/owner.js", "app/static/site.css", "app/static/site.js",
     "app/templates/connected.html", "app/templates/proof.html", "app/templates/base.html", "app/templates/lab.html", "app/templates/replay.html",
     "app/templates/request.html", "app/templates/run.html", "app/templates/targets.html", "app/templates/workspace.html",
-    "targets/release_evidence.json", "targets/quickstarts.json", "targets/partner_evidence.json", "targets/owned_fixtures/calculator/complete.json",
+    "targets/release_evidence.json", "targets/hero/pyyaml-starter.zip", "targets/quickstarts.json", "targets/partner_evidence.json", "targets/owned_fixtures/calculator/complete.json",
     "targets/owned_fixtures/calculator/incomplete.json", "targets/owned_fixtures/calculator/day_one_calc.py",
     "targets/owned_fixtures/calculator/example.py",
 )

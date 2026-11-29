@@ -133,3 +133,7 @@ time { color: var(--muted); font-size: .85em }
 .arms .status { font-family: var(--mono); font-size: .85rem }
 #history code, .arms code { font-family: var(--mono); font-size: .85rem; overflow-wrap: anywhere }
 .diff { font-family: var(--mono); font-size: .85rem; background: #f1f2ea; padding: 12px; border-radius: 5px }
+.finding { border: 1px solid var(--line); border-radius: 7px; padding: clamp(21px, 3vw, 36px); margin-block: 40px; background: #fffefa }
+.finding h2 { font-size: clamp(24px, 3vw, 32px); margin-top: 0 }
+.finding code, .hero-proof code { font-family: var(--mono); font-size: .85rem; overflow-wrap: anywhere }
+.hero-proof .meta { font-family: var(--mono); font-size: .8rem; color: var(--muted) }
