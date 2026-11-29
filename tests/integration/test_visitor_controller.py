@@ -116,7 +116,10 @@ def test_controller_refuses_unreviewed_inputs_and_changed_source(tmp_path, monke
             job = dict(url=url, plan=plan_digest(ex), snapshot=digest, blocks=[1],
                        request_id=secrets.token_hex(16), expires=int(time.time()) + 90)
             assert c.post("/run", json={**job, "code":"print(3)"}).status_code == 422
+            ready_headers = {"X-Day-One-Request": job["request_id"]}
+            assert c.get("/run", headers=ready_headers).json() == {"admitted": False}
             frames = [json.loads(line) for line in c.post("/run", json=job).text.splitlines()]
+            assert c.get("/run", headers=ready_headers).json() == {"admitted": True}
             assert "guide changed" in frames[-1]["receipt"]["reason"]
             repeat = c.post("/run", json=job).json()
             assert "already accepted" in repeat["receipt"]["reason"]
@@ -216,3 +219,40 @@ def test_hosted_admission_honors_total_cap_and_expiration(tmp_path, monkeypatch)
     with pytest.raises(ReviewError, match="closed"):
         with controller.reservation(db, job()):
             pass
+
+
+@pytest.mark.parametrize("already_admitted", [True, False])
+def test_hosted_lost_ack_checks_durable_admission_before_retry(monkeypatch, already_admitted):
+    import asyncio
+    from app.visitor_plan import select
+    from app import visitor_transport
+
+    ids, operations = [], []
+    def serve(request):
+        operations.append(request.method)
+        if request.method == "GET":
+            ids.append(request.headers["X-Day-One-Request"])
+            if operations == ["GET"]:
+                return httpx.Response(503)
+            return httpx.Response(200, json={"admitted": already_admitted and "POST" in operations[:-1]})
+        ids.append(json.loads(request.content)["request_id"])
+        if operations.count("POST") == 1:
+            raise httpx.RemoteProtocolError("private transport details")
+        return httpx.Response(200, content=b'{"receipt":{"label":"PASS"},"starter":""}\n')
+
+    transport = httpx.MockTransport(serve)
+    actual = httpx.AsyncClient
+    monkeypatch.setattr(visitor_transport.httpx, "AsyncClient",
+                        lambda **kw: actual(**{**kw, "transport":transport}))
+    cfg = ControllerClient("https://api.sprites.dev/v1/gateway/custom_api/test", None, secrets.token_urlsafe(32))
+    example = select([">>> 1 + 1\n2"], [1], "f"*64)
+    if already_admitted:
+        with pytest.raises(httpx.RemoteProtocolError) as error:
+            asyncio.run(cfg.receive(example, lambda _: None))
+        reason = visitor_transport.failure_reason("Hosted connection", error.value)
+        assert "RemoteProtocolError" in reason and "private transport details" not in reason
+        assert operations.count("POST") == 1
+    else:
+        assert asyncio.run(cfg.receive(example, lambda _: None))[0]["label"] == "PASS"
+        assert operations.count("POST") == 2
+    assert len(set(ids)) == 1

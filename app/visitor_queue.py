@@ -10,6 +10,7 @@ from contextlib import closing
 
 from app.auth import TooManyRequests
 from app.docs_ingestion.fetch import ReviewError
+from app.visitor_transport import failure_reason
 from app import visitor_fly
 
 SCHEMA = """
@@ -139,6 +140,7 @@ class VisitorQueue:
                 self.started=time.monotonic()
             archive = None
             try:
+                self.status("Acquiring the site worker")
                 with self.store.lock_worker():
                     if self.execute is None:
                         midnight = (int(time.time())+3600)//86400*86400-3600
@@ -149,8 +151,8 @@ class VisitorQueue:
                         result,archive = self.execute(example,self.status)
             except ReviewError as error:
                 result = {"label":"BLOCKED","reason":str(error)}
-            except Exception:
-                result = {"label":"INCONCLUSIVE","reason":"Run deadline or worker qualification could not be confirmed"}
+            except Exception as error:
+                result = {"label":"INCONCLUSIVE","reason":failure_reason("The visitor run could not be confirmed", error)}
             with self.lock:
                 result["events"]=self.events.copy()
                 if archive:

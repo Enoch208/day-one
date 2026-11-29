@@ -4,6 +4,7 @@ import base64
 import hmac
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import time
@@ -11,7 +12,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app import visitor_fly
@@ -20,7 +21,7 @@ from app.orchestrator.fly_rookie import FlyRookieBoundaryError
 from app.visitor_plan import inspect, select
 from app.visitor_project import baseline, documentation_url
 from app.visitor_queue import CAMPAIGN, DAILY
-from app.visitor_transport import access_key, plan_digest
+from app.visitor_transport import access_key, failure_reason, plan_digest
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -112,6 +113,18 @@ def fly_diagnostic(error):
     return "Fly could not confirm the private worker boundary"
 
 
+@app.get("/run")
+def ready(request: Request):
+    authenticate(request)
+    request_id = request.headers.get("X-Day-One-Request", "")
+    if not re.fullmatch(r"[a-f0-9]{32}", request_id):
+        raise HTTPException(422, "Invalid request ID")
+    with closing(sqlite3.connect(os.environ["DAY_ONE_VISITOR_CONTROLLER_DB"])) as db:
+        initialized = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='admissions'").fetchone()
+        admitted = initialized and db.execute("SELECT 1 FROM admissions WHERE id=?", (request_id,)).fetchone()
+    return JSONResponse({"admitted": bool(admitted)}, headers={"Cache-Control": "no-store"})
+
+
 @app.post("/run")
 async def run(request: Request):
     authenticate(request)
@@ -135,9 +148,9 @@ async def run(request: Request):
         except ReviewError as error:
             receipt, archive = {"label": "BLOCKED", "reason": str(error)}, None
         except FlyRookieBoundaryError as error:
-            receipt, archive = {"label": "INCONCLUSIVE", "reason": fly_diagnostic(error)}, None
-        except Exception:
-            receipt, archive = {"label": "INCONCLUSIVE", "reason": "The private run could not be confirmed"}, None
+            receipt, archive = {"label": "INCONCLUSIVE", "reason": failure_reason(fly_diagnostic(error), error)}, None
+        except Exception as error:
+            receipt, archive = {"label": "INCONCLUSIVE", "reason": failure_reason("The private run could not be confirmed", error)}, None
         send({"receipt": receipt, "starter": base64.b64encode(archive or b"").decode()})
 
     async def stream():
