@@ -45,15 +45,15 @@ class FlyRookie:
         except (ValueError, RecursionError) as error:
             raise FlyRookieBoundaryError("Invalid Fly Rookie control response") from error
 
-    def check(self):
+    def check(self, *, network=None):
         row = self.read(f"/sprites/{self.name}")
         url_settings, labels = row.get("url_settings"), row.get("labels")
         if (row.get("id") != self.identity or row.get("name") != self.name or row.get("organization") != self.org
                 or not isinstance(url_settings, dict) or url_settings.get("auth") != "sprite"
                 or not isinstance(labels, list) or "role-rookie" not in labels or any(not isinstance(label, str) for label in labels)):
             raise FlyRookieBoundaryError("Fly Rookie identity, role or private URL changed")
-        if self.read(f"/sprites/{self.name}/policy/network") != DENY_ALL:
-            raise FlyRookieBoundaryError("Fly Rookie requires deny-all egress")
+        if self.read(f"/sprites/{self.name}/policy/network") != (DENY_ALL if network is None else network):
+            raise FlyRookieBoundaryError("Fly Rookie requires deny-all egress" if network is None else "Fly Rookie network policy changed")
         connections = self.read("/oauth/connections").get("connections")
         if not isinstance(connections, list):
             raise FlyRookieBoundaryError("Invalid connector inventory")

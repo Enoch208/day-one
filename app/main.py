@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
+import os
 
 from anyio import create_task_group
 from fastapi import FastAPI, Request
@@ -8,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app import guest_trial, watch_delivery, workspace
-from app.api import board, guest, proof, publication, run_control, url_watch, watch
+from app.api import visitor, board, guest, proof, publication, run_control, url_watch, watch
 from app.api.owner import router
 from app.docs_ingestion.fetch import ReviewError
 from app.docs_ingestion.review import MissingReview, SEEDS, StaleReview
@@ -22,15 +23,25 @@ from app.auth import OwnerStore, TooManyRequests, database_path
 async def lifespan(application: FastAPI):
     application.state.owners = OwnerStore(database_path())
     destination = watch_delivery.Destination.configured()
-    if destination is None:
-        yield
-    else:
+    application.state.visitor = None
+    if os.getenv("DAY_ONE_VISITOR_MODE") == "staging":
+        from app.visitor_queue import VisitorQueue
+        from app.visitor_fly import configured
+        configured()
+        application.state.visitor = VisitorQueue(application.state.owners)
+    try:
+        if destination is None:
+            yield
+            return
         async with create_task_group() as tasks:
             tasks.start_soon(watch_delivery.serve, application.state.owners, destination)
             try:
                 yield
             finally:
                 tasks.cancel_scope.cancel()
+    finally:
+        if application.state.visitor:
+            application.state.visitor.close()
 
 
 ROOT = Path(__file__).resolve().parent
@@ -44,6 +55,7 @@ app.include_router(board.router)
 app.include_router(proof.router)
 app.include_router(run_control.router)
 app.include_router(guest.router)
+app.include_router(visitor.router)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 templates = Jinja2Templates(directory=ROOT / "templates")
 
@@ -52,6 +64,8 @@ async def private_cache(request: Request, call_next):
     response = await call_next(request)
     if request.url.path == "/app" or request.url.path.startswith(("/api/", "/app/")):
         response.headers["Cache-Control"] = "no-store"
+    if request.url.path == "/quickstart" or request.url.path.startswith("/quickstart/"):
+        response.headers.update(visitor.HEADERS)
     return response
 
 
@@ -102,7 +116,7 @@ def observatory(request: Request):
         # A no-referrer page sends "Origin: null" with its form POST, which the trusted-origin check rejects.
         headers["Referrer-Policy"] = "same-origin"
     return templates.TemplateResponse(request, "lab.html", {"page": "lab", "targets": TARGETS, "seeds": SEEDS, "statuses": statuses,
-                                                          "evidence": evidence, "trial": trial, "hero": evidence.get("hero") if evidence else None},
+                                                          "evidence": evidence, "trial": trial, "visitor_mode": getattr(request.app.state,"visitor",None) is not None, "hero": evidence.get("hero") if evidence else None},
                                       headers=headers or None)
 
 

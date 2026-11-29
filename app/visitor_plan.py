@@ -1,0 +1,196 @@
+"""Build immutable Python examples from an upstream documentation snapshot."""
+import ast
+import doctest
+import io
+import re
+import zipfile
+from dataclasses import dataclass, replace
+from urllib.parse import urlsplit
+
+from app.docs_ingestion.fetch import ReviewError, canonical_url
+from app.docs_ingestion.review import Candidate, make_plan
+
+# These two projects publish their tutorials on their own canonical hosts.
+OFFICIAL = {"pyyaml.org", "gymnasium.farama.org", "docs.python.org", "github.com", "pypi.org"}
+PACKAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,90}(?:\[[A-Za-z0-9_,.-]+\])?(?:==[A-Za-z0-9.+!-]+)?")
+NO_OUTPUT = "ran without errors, no documented output to compare"
+
+
+def allowed_url(value, library_docs=()):
+    url = canonical_url(value)
+    host = urlsplit(url).hostname
+    if not (host in OFFICIAL or host.endswith(".readthedocs.io") or
+            host.startswith("docs.") and host in library_docs):
+        raise ReviewError("Use an allowlisted official library documentation host")
+    return url
+
+
+@dataclass(frozen=True)
+class Step:
+    source: str
+    interactive: bool
+    expected: str | None
+
+
+@dataclass(frozen=True)
+class Example:
+    steps: tuple[Step, ...]
+    packages: tuple[str, ...]
+    anchors: tuple[int, ...]
+    snapshot: str
+
+    def script(self, count=None):
+        # Use interactive display semantics only for expressions printed by a >>> prompt.
+        parts = []
+        for step in self.steps[:count]:
+            if step.interactive:
+                parts.append(f"exec(compile({step.source!r}, '<quickstart>', 'single'))")
+            else:
+                parts.append(step.source)
+        return "\n".join(parts) + "\n"
+
+    def checks(self):
+        # Replaying a prefix preserves the state of a transcript. A separate
+        # process lets the supervisor compare each output without trusting markers
+        # printed by documentation code or exposing expected values to the guest.
+        return [i for i,step in enumerate(self.steps,1) if step.expected is not None or i == len(self.steps)]
+
+    def verdict(self, code, output, changed=False):
+        if code != 0:
+            return "FAILED"
+        expected = [s.expected for s in self.steps if s.expected is not None]
+        if not expected:
+            return NO_OUTPUT
+        if output != "".join(expected):
+            return "OUTPUT MISMATCH"
+        return "FIXED" if changed else "PASS"
+
+
+def checked_python(source):
+    if len(source) > 16384 or len(source.splitlines()) > 250:
+        raise ReviewError("Python block exceeds the example limit")
+    try:
+        nodes = list(ast.walk(ast.parse(source)))
+    except (SyntaxError, RecursionError, ValueError) as error:
+        raise ReviewError("This block is not a supported Python 3 example") from error
+    if not nodes or len(nodes) > 2000:
+        raise ReviewError("Example is too complex")
+    # Early explanations for common unsupported guides. Isolation is enforced on the Rookie.
+    blocked = {"os", "sys", "subprocess", "socket", "requests", "httpx", "urllib", "ctypes", "multiprocessing",
+               "tkinter", "pygame", "selenium", "boto3", "openai", "anthropic", "webbrowser"}
+    for node in nodes:
+        imports = ([a.name for a in node.names] if isinstance(node, ast.Import)
+                   else [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
+        if any(i.split(".")[0] in blocked for i in imports):
+            raise ReviewError("This example requires a system, network, service or display capability")
+        if isinstance(node, ast.keyword) and node.arg in {"api_key", "token", "password"}:
+            raise ReviewError("This example requires credentials")
+        if isinstance(node, ast.keyword) and node.arg == "render_mode" and getattr(node.value, "value", None) == "human":
+            raise ReviewError("This example requires a display")
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in {"input", "exec", "eval", "__import__"}:
+            raise ReviewError("This example requires interactive input or dynamic code")
+    return nodes
+
+
+def parse_block(text):
+    text = text.strip("\n")
+    install = re.fullmatch(r"(?:\$ )?(?:python(?:3)? -m )?pip(?:3)? install ([^\n]+)", text.strip())
+    if install:
+        names = install[1].split()
+        if not names or len(names) > 8 or not all(PACKAGE.fullmatch(n) for n in names):
+            raise ReviewError("Only named PyPI wheel requirements are supported")
+        return (), tuple(names)
+    if text.lstrip().startswith(">>> "):
+        try:
+            # Some tutorials separate the last prompt and its printed value by a blank line.
+            text = re.sub(r"(?m)^((?:>>> |\.\.\. )[^\n]*)\n\n(?=[^\n> ])", r"\1\n", text)
+            parsed = doctest.DocTestParser().parse(text)
+        except (ValueError, RecursionError) as error:
+            raise ReviewError("Unsupported interactive transcript") from error
+        if any(isinstance(item, str) and item.strip() for item in parsed):
+            raise ReviewError("The transcript contains unpaired text")
+        steps = []
+        for item in parsed:
+            if isinstance(item, str):
+                continue
+            if item.options or item.exc_msg or "<BLANKLINE>" in item.want or "# doctest:" in item.source:
+                raise ReviewError("This transcript requires non-literal output checking")
+            checked_python(item.source)
+            steps.append(Step(item.source, True, item.want or None))
+        if not steps:
+            raise ReviewError("Empty transcript")
+        return tuple(steps), ()
+    nodes = checked_python(text)
+    if all(isinstance(n, (ast.Module, ast.Expr, ast.Constant, ast.Load, ast.Name)) for n in nodes):
+        raise ReviewError("No executable Python example found")
+    return (Step(text, False, None),), ()
+
+
+def inspect(snapshot, docs_hosts=()):
+    for url in snapshot.urls:
+        allowed_url(url, docs_hosts)
+    plan = make_plan(Candidate(url=snapshot.urls[0], goal="Run the selected documented Python example"),
+                     "Compare with documented output", snapshot)
+    return [block["text"] for block in plan["examples"]], plan["source_sha256"]
+
+
+def select(blocks, anchors, digest):
+    if (not anchors or len(anchors) > 12 or any(type(i) is not int or not 1 <= i <= len(blocks) for i in anchors)
+            or sorted(set(anchors)) != list(anchors)):
+        raise ReviewError("Select up to twelve distinct blocks in documentation order")
+    steps, packages = [], []
+    for i in anchors:
+        parsed, requirements = parse_block(blocks[i - 1])
+        steps.extend(parsed)
+        packages.extend(requirements)
+    if not steps or len(steps) > 60 or len(packages) > 12:
+        raise ReviewError("Choose a bounded example containing at least one Python step")
+    return Example(tuple(steps), tuple(dict.fromkeys(packages)), tuple(anchors), digest)
+
+
+def patch(example, proposal):
+    if not isinstance(proposal, dict):
+        raise ReviewError("Invalid repair")
+    if set(proposal) == {"action", "package"} and proposal["action"] == "install":
+        name = proposal["package"]
+        if not isinstance(name, str) or not PACKAGE.fullmatch(name) or name in example.packages:
+            raise ReviewError("Invalid wheel requirement")
+        return replace(example, packages=(*example.packages, name))
+    if set(proposal) != {"action", "step", "line", "text"} or proposal["action"] != "replace_line":
+        raise ReviewError("The model abstained or proposed an unsupported change")
+    step, line, text = (proposal[k] for k in ("step", "line", "text"))
+    if (type(step) is not int or not 1 <= step <= len(example.steps) or type(line) is not int
+            or not isinstance(text, str) or len(text) > 1000 or len(text.splitlines()) != 1 or '\n' in text or '\r' in text):
+        raise ReviewError("Invalid one-line repair")
+    before = example.steps[step - 1]
+    lines = before.source.splitlines()
+    if not 1 <= line <= len(lines) or text == lines[line - 1]:
+        raise ReviewError("Repair did not change a source line")
+    lines[line - 1] = text
+    source = "\n".join(lines) + "\n"
+    nodes = checked_python(source)
+    # Preserve inputs, calls and output operations. A replacement may rename a library method.
+    def shape(program):
+        tree = ast.parse(program)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                if node.func.attr.startswith("_"):
+                    raise ReviewError("Private method edits are unsupported")
+                node.func.attr = "method"
+        return ast.dump(tree)
+    if not nodes or shape(source) != shape(before.source):
+        raise ReviewError("Repair changed the example inputs or its output operation")
+    return replace(example, steps=(*example.steps[:step-1], replace(before, source=source), *example.steps[step:]))
+
+
+def starter(example, requirements, label):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+        bundle.writestr("example.py", example.script())
+        bundle.writestr("requirements.txt", requirements)
+        bundle.writestr("README.md", f"# Your quickstart\n\n{label}\n\nSource snapshot SHA-256: {example.snapshot}\n"
+                        f"\nSelected documentation blocks: {', '.join(map(str, example.anchors))}\n\n"
+                        "Use the same Python version and platform as the receipt. In a new virtual environment run:\n\n"
+                        "```sh\npython -m pip install --only-binary :all: --require-hashes -r requirements.txt\n"
+                        "python example.py\n```\n")
+    return buffer.getvalue()

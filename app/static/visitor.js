@@ -1,0 +1,82 @@
+const byId = id => document.getElementById(id);
+const message = text => { byId('status').textContent = text; };
+let snapshot;
+async function request(path, body) {
+  const response = await fetch('/quickstart/' + path, body === undefined ? {} : {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Request could not be completed.');
+  return data;
+}
+
+byId('inspect').onsubmit = async event => {
+  event.preventDefault();
+  byId('inspect').querySelector('button').disabled = true;
+  byId('blocks').hidden = true;
+  byId('download').hidden = true;
+  byId('receipt').replaceChildren();
+  message('Fetching the documentation…');
+  try {
+    const data = await request('inspect', {url: byId('url').value});
+    snapshot = data.snapshot;
+    const choices = byId('choices');
+    choices.replaceChildren();
+    for (const block of data.blocks) {
+      const details = document.createElement('details');
+      const label = document.createElement('label');
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.value = block.id;
+      check.disabled = Boolean(block.reason);
+      label.append(check, ' Block ' + block.id + (block.install ? ' · install' : block.expected ? ' · documented output' : ''));
+      const summary = document.createElement('summary');
+      summary.textContent = block.text.split('\n')[0].slice(0, 100) || 'View block';
+      const pre = document.createElement('pre');
+      pre.textContent = block.text;
+      details.append(summary, pre);
+      if (block.reason) label.append(' · ' + block.reason);
+      choices.append(label, details);
+    }
+    byId('blocks').hidden = !data.blocks.some(block => !block.reason);
+    message(byId('blocks').hidden ? 'BLOCKED · No supported Python blocks on this page.' : 'Snapshot ready to review.');
+  } catch (error) { message(error.message); }
+  finally { byId('inspect').querySelector('button').disabled = false; }
+};
+
+async function follow(id) {
+  const row = await request('run/' + id);
+  message(row.label + (row.position ? ' · position ' + row.position : '') + (row.reason ? ' · ' + row.reason : ''));
+  if (Object.hasOwn(row, 'position')) {
+    await new Promise(resolve => setTimeout(resolve, 1300));
+    return follow(id);
+  }
+  for (const attempt of row.attempts || []) {
+    const line = document.createElement('p');
+    line.textContent = 'Checkpoint ' + attempt.checkpoint + ' · exit ' + attempt.exit + ' · ' + attempt.label +
+      (attempt.missing_import ? ' · missing ' + attempt.missing_import : '');
+    byId('receipt').append(line);
+  }
+  if (row.download) {
+    byId('download').href = '/quickstart/run/' + id + '/starter.zip';
+    byId('download').hidden = false;
+  }
+}
+
+byId('blocks').onsubmit = async event => {
+  event.preventDefault();
+  const blocks = [...byId('choices').querySelectorAll(':checked')].map(el => Number(el.value));
+  if (!blocks.length) return message('Choose at least one Python example.');
+  const button = byId('blocks').querySelector('button');
+  button.disabled = true;
+  byId('inspect').querySelector('button').disabled = true;
+  try {
+    const run = await request('run', {snapshot, blocks});
+    sessionStorage.setItem('quickstart-receipt', run.id);
+    byId('blocks').hidden = true;
+    await follow(run.id);
+  } catch (error) { message(error.message); }
+  finally { button.disabled = false; byId('inspect').querySelector('button').disabled = false; }
+};
+const last = sessionStorage.getItem('quickstart-receipt');
+if (last) follow(last).catch(error => message(error.message));
