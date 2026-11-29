@@ -2,14 +2,16 @@
 
 **Project name:** Day One
 
-**Description:** Day One tests approved SDK quickstarts on clean Fly Sprites and checks the resulting workspace against an expected outcome. On an owned calculator fixture, it reproduced a missing SDK twice, used Ollama to propose a bounded fix, verified the fix on a clean retry and rebuilt the working setup in a separate Studio.
+**One line:** Give Day One an SDK quickstart and get back a machine where it already works.
 
-**Sprites connectors used:** Ollama for the bounded repair and model comparison. TypeSafe AI for typed judgments on sanitized observations.
+**Description:** Day One is a personal agent that does your first day with a new SDK for you. It runs an approved quickstart on a clean Fly Sprite. If a step is missing, it reproduces the failure on a second clean start, asks Ollama for the smallest fix, proves that fix on a fresh machine, then hands you a separate Studio Sprite where the setup already works.
 
-**Supporting details:** The pinned upstream markdown-it-py quickstart passed on Fly. The owned holdout independently recovered 13 of 14 planted defects across four fixture families. The six-partner board records three live passes and three scoped-access blockers.
+**Sprites connectors used:** Ollama proposes the fix. TypeSafe AI gives typed judgments on what went wrong. Apify, Pinecone and Box each passed a scoped live check through their Fly connectors.
+
+**Supporting details:** The upstream markdown-it-py quickstart passed on Fly. On an owned calculator with a missing setup step, Day One reproduced the failure twice and the Ollama fix returned the expected 42 on a clean run. A frozen held-out set recovered 13 of 14 planted defects. All six partner quickstart goals passed on Fly, and each scoped credential or connector grant was refused after it was withdrawn.
 
 ## Tagged post draft
 
-> I built Day One for @flydotio Hacksgiving. It tries an approved quickstart on a clean Sprite, checks the result, and gives you a separate workspace with the verified setup. In the demo, the upstream Markdown SDK passes and an owned calculator fixture shows what happens when a setup step is missing.
+> I built Day One for @flydotio Hacksgiving: give it an SDK quickstart and get back a machine where it already works. It runs the guide on a clean Sprite, proves any fix on a fresh one, then hands you a separate Sprite with the working setup.
 
 Add the approved code and demo URLs to the post. The form requires an organizer-accessible code link, an accessible demo link and the published tagged post URL. It also asks for the entrant’s name and email. The current GitHub repository is private. The organizer lists the deadline as Sunday, November 29 at 11:59 p.m. Pacific, which is Monday, November 30 at 08:59 WAT. [Event rules](https://fly.io/hacksgiving/) · [Official form](https://docs.google.com/forms/d/e/1FAIpQLSfZ_xearoDOSRXI3VjAbM4BJlObUdxSFO0SDwyZ8G6M2lapRQ/viewform)

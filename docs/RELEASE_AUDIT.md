@@ -10,7 +10,7 @@
 | G4–G5 · Repair and counterfactual | The two original runs reproduced the missing SDK. A real typed model decision produced a bounded insertion, and both the patched run and independent replay passed. [Native repair](FLY_QUALIFICATION.md#verified-native-ollama-repair) |
 | G6 · Studio | Private Fly Studio rebuilt the fixture, verified the output, recorded owner takeover and produced a verified offline starter. [Studio handoff](FLY_QUALIFICATION.md#verified-private-fly-studio-handoff) |
 | G7 · Watch | The signed one-shot wake reached Fly-reported cold Mentor, and the controlled alert was saved once after two attempts. [Watch evidence](FLY_QUALIFICATION.md#verified-fly-watch-wake-and-alert-delivery) |
-| G8 · Partner board | The rehearsed bundle recorded passes for Fly.io, Ollama and TypeSafe. Subsequent Fly checks verified Apify, Pinecone and Box in the live board. [Six-partner board](PARTNER_BOARD.md#live-partner-qualification) |
+| G8 · Partner board | The reviewed bundle records passes for all six partners: Fly.io, Ollama and TypeSafe in the rehearsal, then Apify, Pinecone and Box in later scoped Fly checks. [Six-partner board](PARTNER_BOARD.md#live-partner-qualification) |
 | G9 · Evidence integrity | The sealed holdout regenerated 13 of 14 verified recoveries and zero false certifications across 13 replays. The false-success case was rejected. [Holdout](HELD_OUT_EVALUATION.md) |
 | G10 · Usability | The isolated rehearsal verified a reviewed replay, Observatory, proof and connector pages, local owner claim, badge/card and starter download. A private Fly staging check returned HTTP 200 for the Observatory and evidence routes, and HTTP 401 for owner routes. Public access for organizers remains pending. |
 | G11 · Qualified depth | Both GPT-OSS variants independently recovered the calculator on Fly. Jev returned 15 validated held-out judgments. Signed Apify Watch recorded one review and one alert. Pinecone returned one exact verified source match, and Box returned a byte-for-byte copy of the synthetic receipt. [Models](MODEL_RECEIPTS.md#live-two-model-comparison-on-fly) · [Held-out evidence](HELD_OUT_EVALUATION.md) |
@@ -20,7 +20,7 @@
 The current build serves the reviewed evidence on `/proof`, the machine-readable case ledger on `/proof.json` and connector results on `/connected`. The Observatory shows the same six reviewed outcomes when the bundle is enabled. The bundled copy contains sanitized observations and recorded evidence from the private release history.
 
 ```sh
-proof_sha=87f12eb360faaeee37e371d341bced1a4b962aa580ea4e3b0bd964e40f932847
+proof_sha=3c97b3a72323bf1f7cb02df79132c1367fb17b578875416979b8ac7318561b9f
 uv run --locked python -m scripts.verify_evidence --expect-sha256 "$proof_sha"
 DAY_ONE_PROOF_SHA256="$proof_sha" uv run --locked uvicorn app.main:app --host 127.0.0.1
 ```

@@ -1,7 +1,7 @@
 {
   "format": "day-one-reviewed-evidence-v1",
   "measured_on": "2026-11-29",
-  "evidence_commit": "d17dce0f4cb53807b273e6a3c1f091c24e993426",
+  "evidence_commit": "5818cac632cbfc92c7fd03c57e39d6a1857157f0",
   "calculator": {
     "scope": "Owned calculator fixture",
     "reproductions": 2,
@@ -416,18 +416,18 @@
     },
     {
       "name": "Apify",
-      "detail": "Awaiting scoped sandbox access.",
-      "scope": "Approved plain fetch exercised."
+      "detail": "Dataset-scoped read through a Fly Custom API connector; signed Watch recorded one review and one alert.",
+      "scope": "Scoped Fly grant withdrawn after qualification."
     },
     {
       "name": "Pinecone",
-      "detail": "Awaiting scoped sandbox access.",
-      "scope": "Exact-source memory comparison exercised."
+      "detail": "Exact verified source match at score 1.0 through the native Fly connector.",
+      "scope": "Scoped Fly grant withdrawn after qualification."
     },
     {
       "name": "Box",
-      "detail": "Awaiting scoped sandbox access.",
-      "scope": "Local receipt archive verified."
+      "detail": "Folder-scoped metadata read and a byte-identical download through Fly connectors.",
+      "scope": "Scoped Fly grant withdrawn after qualification."
     }
   ],
   "watch": {
@@ -446,13 +446,13 @@
   ],
   "partners": {
     "apify": {
-      "state": "BLOCKED",
-      "summary": "An approved sandbox dataset and a scoped dataset-read token are required.",
+      "state": "PASS",
+      "summary": "The Apify Python client read the expected synthetic record through a dataset-scoped Fly Custom API connector.",
       "source_sha256": "8401f0679ca09ec708864ee78e6acf7f5722aac4fa96c765b7cbf44864fa0b4d"
     },
     "box": {
-      "state": "BLOCKED",
-      "summary": "An approved sandbox folder and a folder-scoped read credential are required.",
+      "state": "PASS",
+      "summary": "The Box Python SDK read the metadata of the approved sandbox folder, and the synthetic evidence file matched byte for byte after download.",
       "source_sha256": "ba95059c85beaa4a74ac24a1c3044724843dea41c70aca8fae218ed84e77d3c3"
     },
     "fly": {
@@ -466,8 +466,8 @@
       "source_sha256": "2aa3f8da21079c07e9f4359945988b81a285a20739e2168377cdf14fe74e1cc8"
     },
     "pinecone": {
-      "state": "BLOCKED",
-      "summary": "An approved sandbox namespace with a known match and scoped query access is required.",
+      "state": "PASS",
+      "summary": "The Pinecone Python SDK wrote two synthetic memory records and returned the exact verified source match.",
       "source_sha256": "053edaf354b3b8f30683f09bab9f276ad027e7917726fa817429ef49aed8127c"
     },
     "typesafe": {
