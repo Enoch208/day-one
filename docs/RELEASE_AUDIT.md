@@ -1,6 +1,8 @@
 # Day One release rehearsal
 
-**Hero:** the genuine upstream Markdown pass and the explicitly owned calculator repair. The Markdown example passed on Fly Rookie and Studio. A separate recorded calculator experiment reproduced the missing SDK twice, used a bounded Ollama action and verified the patched result. The independently qualified Studio returned 42, recorded the owner claim and exported a starter that reran offline. [Fly evidence](FLY_QUALIFICATION.md)
+The featured third-party repair is the official PyYAML tutorial. It failed twice on clean Fly Sprites, passed twice with the one-line repair and passed again in Studio. [PyYAML receipt](PYYAML_HERO.md)
+
+The original rehearsal used the upstream Markdown pass and the owned calculator repair. The Markdown example passed on Fly Rookie and Studio. A separate recorded calculator experiment reproduced the missing SDK twice, used a bounded Ollama action and verified the patched result. The independently qualified Studio returned 42, recorded the owner claim and exported a starter that reran offline. [Fly evidence](FLY_QUALIFICATION.md)
 
 | Gate | Evidence and scope |
 | --- | --- |
@@ -12,7 +14,7 @@
 | G7 · Watch | The signed one-shot wake reached Fly-reported cold Mentor, and the controlled alert was saved once after two attempts. [Watch evidence](FLY_QUALIFICATION.md#verified-fly-watch-wake-and-alert-delivery) |
 | G8 · Partner board | The reviewed bundle records passes for all six partners: Fly.io, Ollama and TypeSafe in the rehearsal, then Apify, Pinecone and Box in later scoped Fly checks. [Six-partner board](PARTNER_BOARD.md#live-partner-qualification) |
 | G9 · Evidence integrity | The sealed holdout regenerated 13 of 14 verified recoveries and zero false certifications across 13 replays. The false-success case was rejected. [Holdout](HELD_OUT_EVALUATION.md) |
-| G10 · Usability | The isolated rehearsal verified a reviewed replay, Observatory, proof and connector pages, local owner claim, badge/card and starter download. A private Fly staging check returned HTTP 200 for the Observatory and evidence routes, and HTTP 401 for owner routes. Public access for organizers remains pending. |
+| G10 · Usability | The isolated rehearsal verified a reviewed replay, Observatory, proof and connector pages, local owner claim, badge/card and starter download. A private Fly staging check returned HTTP 200 for the Observatory and evidence routes, and HTTP 401 for owner routes. An anonymous check on November 29 also reached the public Observatory, evidence, connector board and original PyYAML starter. The private board returned HTTP 401. |
 | G11 · Qualified depth | Both GPT-OSS variants independently recovered the calculator on Fly. Jev returned 15 validated held-out judgments. Signed Apify Watch recorded one review and one alert. Pinecone returned one exact verified source match, and Box returned a byte-for-byte copy of the synthetic receipt. [Models](MODEL_RECEIPTS.md#live-two-model-comparison-on-fly) · [Held-out evidence](HELD_OUT_EVALUATION.md) |
 
 ## Evidence pages and five-beat demo
@@ -37,4 +39,4 @@ Review the digest before enabling the pages on a host. A missing or different di
 
 The private Fly staging run used runtime build `47ee920`. The Mentor source archive SHA-256 was `050bb7021a72e2d3fe4030895b617b5ef76a347797c098a354bf617f7dd75b4d`. The temporary Sprite was removed after the route checks. Both previously qualified Fly starters were replayed offline during rehearsal.
 
-The [submission draft](SUBMISSION_DRAFT.md) follows the official form fields. Public hosting, a tagged post and the organizer submission remain open.
+The [submission draft](SUBMISSION_DRAFT.md) follows the official form fields. The [public Observatory](https://day-one-bvetf.sprites.app/) is reachable. The tagged post and organizer submission belong to the entrant.

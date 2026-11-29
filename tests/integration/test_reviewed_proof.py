@@ -98,3 +98,35 @@ async def test_visitor_can_repeat_each_sdk_and_run_its_download_offline(tmp_path
         monkeypatch.setattr(proof, "STARTER", tmp_path / "missing.zip")
         (tmp_path / (sdk + "-offline.zip")).write_bytes(b"unreviewed replacement")
         assert (await http.get(path + "/starter.zip")).status_code == 404
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("anyio_backend", ["asyncio"])
+@pytest.mark.parametrize("sdk", ["pyyaml", "markdown"])
+async def test_personal_inputs_run_and_export_the_same_sdk_operation(monkeypatch, tmp_path, sdk):
+    import html
+    import io
+    import subprocess
+    import sys
+    from zipfile import ZipFile
+    from app import quickstart_inputs
+
+    value = "Developer's first *run* 🦋\n<sample>\u0081"
+    output, _ = quickstart_inputs.run(sdk, value)
+    path = f"/proof/quickstarts/{sdk}/input"
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://proof.test") as http:
+        monkeypatch.delenv("DAY_ONE_PROOF_SHA256", raising=False)
+        assert (await http.post(path, data={"value": value, "action": "run"})).status_code == 404
+        monkeypatch.setenv("DAY_ONE_PROOF_SHA256", hashlib.sha256(proof.FILE.read_bytes()).hexdigest())
+        page = await http.post(path, data={"value": value, "action": "run"})
+        assert output in html.unescape(page.text)
+        assert "<sample>" not in page.text and "Your SDK output" in page.text
+        empty = await http.post(path, data={"value": "", "action": "run"})
+        assert "Enter between 1 and 256 characters" in empty.text
+        archive = await http.post(path, data={"value": value, "action": "download"})
+        with ZipFile(io.BytesIO(archive.content)) as bundle:
+            bundle.extractall(tmp_path)
+        replay = subprocess.check_output([sys.executable, "-S", "my_example.py"], cwd=tmp_path, env={}, text=True)
+        assert replay == (output + "\n" if sdk == "pyyaml" else output)
+        assert (await http.post(path, data={"value": "x"*5000, "action": "run"})).status_code == 413
+        assert (await http.post(path, json={"value": value})).status_code == 415

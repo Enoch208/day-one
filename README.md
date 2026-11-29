@@ -8,7 +8,7 @@ Day One runs an approved quickstart on a clean Fly Sprite. If a step fails, it r
 
 **A real finding.** The first example in the official [PyYAML tutorial](https://pyyaml.org/wiki/PyYAMLDocumentation) fails on PyYAML 6 with `TypeError: load() missing 1 required positional argument: 'Loader'`. Day One reproduced it twice on clean Fly Sprites. Ollama proposed changing `yaml.load` to `yaml.safe_load`, two fresh Sprites printed the documented output, and a Studio Sprite replayed the starter. [Details](docs/PYYAML_HERO.md)
 
-The live site's **Try it now** button runs the owned calculator demo in your own trial session: approve the plan, watch it fail, verify the fix and claim the Studio. It cannot run arbitrary URLs, call a model or publish anything. The local workspace lets an owner review a plan, run an approved calculator guide, verify a repair and take over the resulting local Studio. The Observatory serves reviewed public replays.
+On a build with the reviewed evidence enabled, choose **See the PyYAML repair** on the homepage. Replay the example, try your own list and download the working program. Follow **Try the Markdown first run** to repeat the same steps with a second SDK. Both downloads run offline with Python 3.12. The calculator trial lets a visitor approve a controlled plan, observe the failure, verify the repair and claim a Studio in a trial session.
 
 [Release audit and evidence rehearsal](docs/RELEASE_AUDIT.md) · [Held-out Fly evaluation](docs/HELD_OUT_EVALUATION.md)
 

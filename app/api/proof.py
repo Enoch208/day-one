@@ -6,12 +6,13 @@ import os
 import zipfile
 from pathlib import Path
 from typing import Literal
+from urllib.parse import parse_qs
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from app import markdown_quickstart
+from app import markdown_quickstart, quickstart_inputs
 
 router = APIRouter()
 templates = Jinja2Templates(directory=Path(__file__).resolve().parents[1] / "templates")
@@ -101,13 +102,17 @@ def require_sdk(sdk, evidence):
 @router.get("/proof/quickstarts/{sdk}/starter.zip")
 def offline_starter(sdk: SDK):
     require_sdk(sdk, require_proof())
+    return download(offline_bytes(sdk), f"{sdk}-offline.zip")
+
+
+def offline_bytes(sdk):
     try:
         data = (STARTER.parent / f"{sdk}-offline.zip").read_bytes()
     except OSError:
         data = b""
     if hashlib.sha256(data).hexdigest() != OFFLINE_DIGESTS[sdk]:
         raise HTTPException(404, "Offline starter unavailable", headers=HEADERS)
-    return download(data, f"{sdk}-offline.zip")
+    return data
 
 
 @router.get("/proof/quickstarts/{sdk}", response_class=HTMLResponse)
@@ -135,8 +140,12 @@ def replay_quickstart(request: Request, sdk: SDK, run: bool = False):
         result = {"output": receipt.get("actual_html") or receipt.get("reason"),
                   "passed": receipt["status"] == "PASS" and
                   receipt["output_sha256"] == evidence["markdown"]["output_sha256"]}
+    return replay_page(request, sdk, evidence, result=result, baseline=baseline)
+
+
+def replay_page(request, sdk, evidence, **context):
     return templates.TemplateResponse(request, "quickstart_replay.html", {
-        "sdk": sdk, "evidence": evidence, "result": result, "baseline": baseline,
+        "sdk": sdk, "evidence": evidence, **context,
         "markdown_example": markdown_quickstart.INPUT, "markdown_output": markdown_quickstart.EXPECTED,
     }, headers=HEADERS)
 
@@ -161,3 +170,30 @@ def markdown_profile_check():
 def wrong_result_regression():
     require_proof()
     return reviewed_report("python-wrong-result-regression.json", "8b7306cd7f1d8de7e22fc3e2d6bb0f950069fd4157b7168f4809029904d506c9")
+
+
+@router.post("/proof/quickstarts/{sdk}/input", response_class=HTMLResponse)
+async def personal_example(request: Request, sdk: SDK):
+    evidence = require_proof()
+    require_sdk(sdk, evidence)
+    if request.headers.get("content-type", "").partition(";")[0] != "application/x-www-form-urlencoded":
+        raise HTTPException(415, "Expected an example form", headers=HEADERS)
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > 4096:
+            raise HTTPException(413, "Example too long", headers=HEADERS)
+        data.extend(chunk)
+    try:
+        fields = parse_qs(data.decode("ascii"), keep_blank_values=True, max_num_fields=2, errors="strict", strict_parsing=True)
+    except (UnicodeError, ValueError):
+        raise HTTPException(422, "Invalid example form", headers=HEADERS) from None
+    values, actions = fields.get("value", []), fields.get("action", [])
+    if len(values) != 1 or actions not in (["run"], ["download"]):
+        raise HTTPException(422, "Supply one input and action", headers=HEADERS)
+    value = values[0].replace("\r\n", "\n")
+    if not value.strip() or len(value) > 256 or "\0" in value:
+        return replay_page(request, sdk, evidence, value=value[:256], input_error="Enter between 1 and 256 characters.")
+    output, program = quickstart_inputs.run(sdk, value)
+    if actions == ["download"]:
+        return download(quickstart_inputs.export(offline_bytes(sdk), program), f"{sdk}-my-example.zip")
+    return replay_page(request, sdk, evidence, value=value, personal_output=output)

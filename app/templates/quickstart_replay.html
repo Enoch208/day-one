@@ -9,7 +9,7 @@
   <p class="eyebrow">{{ hero.package ~ " " ~ hero.version if repair else evidence.markdown.dependency }}</p>
   <h1>{{ title }}<em>.</em></h1>
   <p class="lede">{% if repair %}The official tutorial missed a required argument. Day One reproduced the error twice, verified a one-line fix, and rebuilt the working example in a separate Studio.{% else %}The upstream Markdown example worked on the first try. Rookie rendered the documented HTML and Studio independently reproduced it.{% endif %}</p>
-  <div class="actions"><a class="button" href="?run=true#replay">Replay the example</a><a class="text-button" href="#starter">Get the offline starter ↓</a></div>
+  <div class="actions"><a class="button" href="/proof/quickstarts/{{ sdk }}?run=true#replay">Replay the example</a><a class="text-button" href="#starter">Get the offline starter ↓</a></div>
 </section>
 <div class="tool-content quickstart-replay">
   <section class="evidence-section">
@@ -33,11 +33,25 @@
     <p role="status">This replay <strong>{{ 'passed' if result.passed else 'did not match the recorded result' }}</strong>.</p>
     {% if baseline %}<p>Original call</p><pre>{{ baseline }}</pre>{% endif %}
     <p>{{ 'Repaired call' if repair else 'Rendered HTML' }}</p><pre>{{ result.output }}</pre>
-    <a class="plain" href="?run=true#replay">Run again →</a>
+    <a class="plain" href="/proof/quickstarts/{{ sdk }}?run=true#replay">Run again →</a>
     {% else %}
     <p>Run the pinned SDK against the recorded example and compare its output with the original result.</p>
-    <a class="button" href="?run=true#replay">Run the check</a>
+    <a class="button" href="/proof/quickstarts/{{ sdk }}?run=true#replay">Run the check</a>
     {% endif %}
+  </section>
+  <section class="evidence-section" id="your-input">
+    <h2>Try your own input.</h2>
+    <form class="form" method="post" action="/proof/quickstarts/{{ sdk }}/input#your-input">
+      <label for="sdk-value">{{ 'List items, one per line' if repair else 'Markdown text' }}</label>
+      <textarea id="sdk-value" name="value" maxlength="256" required>{{ value if value is defined else ('First run\nMy next run' if repair else 'My **first** run') }}</textarea>
+      {% if input_error %}<p role="alert">{{ input_error }}</p>{% endif %}
+      <div class="actions">
+        <button class="button" name="action" value="run">Run my input</button>
+        <button class="text-button" name="action" value="download">Download my example</button>
+      </div>
+    </form>
+    {% if personal_output is defined %}<p role="status">Your SDK output</p><pre>{{ personal_output }}</pre>{% endif %}
+    <p>Your download includes the SDK and <code>my_example.py</code>. Extract it and run <code>python3 -S my_example.py</code> to repeat or edit your example offline.</p>
   </section>
   <section class="evidence-section" id="starter">
     <h2>Take the example with you.</h2>
