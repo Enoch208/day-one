@@ -40,6 +40,16 @@ class ConnectorConfigError(ValueError):
     pass
 
 
+def request_body(model, evidence):
+    return {
+        "model": model, "stream": False, "temperature": 0, "max_tokens": 512,
+        "messages": [
+            {"role": "system", "content": SYSTEM},
+            {"role": "user", "content": json.dumps(evidence, sort_keys=True)},
+        ],
+    }
+
+
 @dataclass(frozen=True)
 class OllamaRepair:
     connection_id: str
@@ -59,13 +69,7 @@ class OllamaRepair:
         return cls(connection, model)
 
     def propose(self, evidence: dict) -> dict:
-        body = {
-            "model": self.model, "stream": False, "temperature": 0, "max_tokens": 512,
-            "messages": [
-                {"role": "system", "content": SYSTEM},
-                {"role": "user", "content": json.dumps(evidence, sort_keys=True)},
-            ],
-        }
+        body = request_body(self.model, evidence)
         limits = {"model_calls": 1, "request_timeout_seconds": 30, "connect_timeout_seconds": 5,
                   "stream_deadline_seconds": 45, "max_reply_bytes": 65536}
         receipt = {

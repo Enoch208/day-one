@@ -17,7 +17,7 @@ RELEASE_FILES = (
     "app/api/board.py", "app/api/owner.py", "app/api/publication.py", "app/api/run_control.py", "app/api/watch.py",
     "app/connectors/ollama.py", "app/docs_ingestion/fetch.py", "app/docs_ingestion/review.py", "app/handoff/studio.py",
     "app/orchestrator/fixture.py", "app/orchestrator/requests.py", "app/orchestrator/rookies.py",
-    "app/verifier/experiment.py", "app/verifier/judgment.py", "app/verifier/judgment_jev.py",
+    "app/verifier/audit.py", "app/verifier/experiment.py", "app/verifier/judgment.py", "app/verifier/judgment_jev.py",
     "app/verifier/packet.py", "app/verifier/replay.py",
     "app/static/owner.js", "app/static/site.css", "app/static/site.js",
     "app/templates/base.html", "app/templates/lab.html", "app/templates/replay.html",

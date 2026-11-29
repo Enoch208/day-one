@@ -48,6 +48,14 @@ def observe(plan, before_step=None):
     }
 
 
+def repair_evidence(plan):
+    return {
+        "target": "owned-calculator", "steps": plan["steps"], "failed_step": "calculate",
+        "observed": "The fixture SDK module could not be imported on two independent runs.",
+        "approved_operations": {"install-sdk": "Install the bundled fixture SDK", "calculate": "Run the SDK example"},
+    }
+
+
 def compare(plan: dict, connector: OllamaRepair | None = None, before_dispatch=None, reservation=None) -> dict:
     def run_arm(arm_plan):
         return observe(arm_plan, reservation.check if reservation else None)
@@ -80,11 +88,7 @@ def compare(plan: dict, connector: OllamaRepair | None = None, before_dispatch=N
     source = "owned-calculator-rule-v1"
     decision = {"action": "insert_before", "anchor": "calculate", "step": "install-sdk"}
     if connector is not None:
-        evidence = {
-            "target": "owned-calculator", "steps": plan["steps"], "failed_step": "calculate",
-            "observed": "The fixture SDK module could not be imported on two independent runs.",
-            "approved_operations": {"install-sdk": "Install the bundled fixture SDK", "calculate": "Run the SDK example"},
-        }
+        evidence = repair_evidence(plan)
         if before_dispatch is not None:
             before_dispatch()
         call = connector.propose(evidence)

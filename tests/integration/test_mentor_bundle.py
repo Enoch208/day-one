@@ -96,6 +96,8 @@ def install_release(archive, release, env):
     check = subprocess.run([python, "-c", check_code], cwd=release, env=env, check=True,
                            text=True, capture_output=True, timeout=10)
     assert Path(check.stdout.strip()).resolve() == release / "app/main.py"
+    subprocess.run([python, "-m", "app.qualify_connector", "--help"], cwd=release, env=env, check=True,
+                   capture_output=True, text=True, timeout=10)
     return python
 
 

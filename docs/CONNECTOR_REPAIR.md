@@ -4,19 +4,27 @@ Run this check from a checkout on the authorized Mentor Sprite once its Fly orga
 
 ## Prepare the service
 
+Before provisioning Mentor, check the selected organization from the operator checkout.
+
+```sh
+uv run --locked python scripts/connector_readiness.py --org "$FLY_ORG"
+```
+
+The command reads Fly's connector inventory and reports the number of Ollama connections. Exit 0 means one is configured. Exit 1 means none or several were found. Exit 2 indicates that the inventory could not be read. With several connections, identify the intended one in the dashboard. Inference access is tested on the authorized Mentor. [Fly connector inventory](https://docs.fly.io/sprites/api/connectors/list-connectors)
+
 1. In Fly's Sprites dashboard, add an Ollama connection. Store the provider key with Fly, grant access to the intended Mentor Sprite, and check reachability there. Copy the connection ID and select a model available to that Ollama account. The gateway authenticates the originating Sprite. [Ollama connector setup](https://ollama.com/blog/fly-io-sprites)
 2. In the checkout on Mentor, run `uv sync --locked`. Export `DAY_ONE_OLLAMA_CONNECTION_ID` and `DAY_ONE_OLLAMA_MODEL` in the shell starting the API. The application reads these environment variables from the service process. The qualification client uses an owner credential.
 3. Create a local Day One owner with `uv run python -m app.auth qualification` if needed. Save the generated credential privately. Start the API with `uv run uvicorn app.main:app --host 127.0.0.1 --port 8000`.
 
 ## Run and inspect
 
-From a second terminal on Mentor, run the command below. It prompts for the Day One owner credential, previews the controlled incomplete guide, approves that exact revision, executes the baseline, and requests a native repair. The command prints the request ID and experiment receipt as JSON. Redirect stdout to a private file if desired.
+From a second terminal on Mentor, use the same database as the API (`DAY_ONE_DB` or `--db PATH`). The command prompts for the Day One owner credential, previews the controlled incomplete guide, approves that exact revision, checks the baseline and requests a native repair if needed. Its JSON result includes the request ID and qualification verdict. Redirect stdout to a private file if desired.
 
 ```sh
 uv run --locked python -m app.qualify_connector --request-key ollama-qualification-1
 ```
 
-A successful check exits with status 0. Inspect the connector model, HTTP status, input digest, typed decision and timing. The A and A-prime arms should show the same import failure on separate runs. The X and B arms should have distinct IDs and the same patched revision, and B must pass the original output check. An abstention, denied gateway call, timeout or invalid reply leaves the experiment unresolved or inconclusive. The endpoint preserves that outcome.
+A successful check exits with status 0 after matching the returned native receipt against the stored dispatch, reservations, frozen input and typed patch, then independently replaying the repair packet. A and A-prime must reproduce the missing SDK. X and B must pass the original output check. The command prints an inconclusive qualification when required evidence is absent. Inspect the experiment receipt for an abstention, denied call or invalid reply.
 
 Repeat the command with the same key to retrieve the saved result. If the worker stopped after reserving the model call, inspect the request before authorizing a fresh key. Another key permits another call. Use a new request when switching between the fixture rule and the native connector.
 
