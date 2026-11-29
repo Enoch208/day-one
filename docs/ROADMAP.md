@@ -4,7 +4,7 @@ The owner dashboard drives the approved local request, independent repair check,
 
 ## Progress map
 
-**29 November 2026 · 11 of 14 implementation tickets demonstrated (79%) · 1 qualified live Studio handoff.** Each Appendix A.1 ticket carries one point when its stated acceptance check passes. Partial work earns zero points. Tickets differ in size, so this percentage measures demonstrated scope. Remaining effort and competition results are separate measures.
+**29 November 2026 · 12 of 14 implementation tickets demonstrated (86%) · 1 qualified live Studio handoff.** Each Appendix A.1 ticket carries one point when its stated acceptance check passes. Partial work earns zero points. Tickets differ in size, so this percentage measures demonstrated scope. Remaining effort and competition results are separate measures.
 
 | Tickets | Progress | What the evidence shows |
 | --- | --- | --- |
@@ -19,7 +19,8 @@ The owner dashboard drives the approved local request, independent repair check,
 | T08 · Studio handoff | 1/1 | A private Fly Studio rebuilt the verified calculator repair. The authenticated owner claimed it, reopened the same workspace after a controller restart, and downloaded a starter that replayed to 42. A competing owner was blocked until release, and the next generation preserved the prior owner’s file. [Live Studio evidence](FLY_QUALIFICATION.md#verified-private-fly-studio-handoff) |
 | T10 · Nightly Watch, source changes and alert delivery | 1/1 | An external signed wake scheduled one passing Fly baseline during the WAT window. A later signed wake reached Mentor when Fly reported it cold and returned the same request from a fresh service process. Four controlled change wakes held a new host for approval and opened one alert. The receiver saved it once across two delivery attempts. [Live Watch evidence](FLY_QUALIFICATION.md#verified-fly-watch-wake-and-alert-delivery) |
 | T11 · Six partner goals | 1/1 | Fly.io, Ollama and TypeSafe passed their eligible goals. The revoked Fly token returned 401, and the two withdrawn connector grants returned 403. Apify, Box and Pinecone remain blocked on scoped sandbox access. [Partner board](PARTNER_BOARD.md#live-partner-qualification) |
-| T12–T14 · Comparisons, evaluation and submission | 0/3 | The development suite regenerated one clean pass, one independently replayed repair and two local Studio smoke passes. A read-only audit verified the claimed Studio and exported starter. Local model-receipt comparison, dated cards and badges are available. Live model/profile comparisons, held-out evaluation, provider evidence and submission remain open. |
+| T12 · Two models, profiles and memory | 1/1 | GPT-OSS 20B and 120B both recovered the same calculator on independently restored Fly Stock workspaces. The separate 20B memory trial passed with memory off and abstained with a verified hint. The pinned Bare rootfs cleared ten inner and outer reset checks and stopped at missing Python. Stock stays the default. [Model comparison](MODEL_RECEIPTS.md#live-two-model-comparison-on-fly) · [Profile contrast](FLY_QUALIFICATION.md#bare-and-stock-profile-contrast) |
+| T13–T14 · Evaluation and submission | 0/2 | The development suite regenerated one clean pass, one independently replayed repair and two local Studio smoke passes. A read-only audit verified the claimed Studio and exported starter. Held-out evaluation, provider evidence and submission remain open. |
 
 Evidence for T05 is in the [fixture integration tests](../tests/integration/test_fixture_requests.py) and the [passing CI run](https://github.com/Enoch208/day-one/actions/runs/46198275437). Update the count when an acceptance check passes.
 

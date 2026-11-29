@@ -111,7 +111,7 @@ Access to the saved Ollama connector was limited to the uniquely labeled Mentor 
 
 The controller retired the first Rookie before provisioning a replacement. It built a new, private instance from the checksum-pinned CPython archive and a fresh checkpoint, then rechecked deny-all network policy and connector exclusion. The old-generation canary was absent from the replacement, and the Mentor and Studio files matched their original canaries. Both restricted calculator runs returned `42`. Initial bootstrap plus verified run took 63.5 and 60.7 seconds. With a checkpoint in place, restore and dispatch took 15.3 and 16.1 seconds. The 20 earlier marker restores supply G2’s reset evidence. The four disposable instances across the two generations were removed by the end of the check.
 
-The platform profile is `stock-sprite-v1` with a pinned interpreter for the calculator. The supported capacity is one active Rookie alongside Mentor and Studio. The recorded G3 outcome authorizes the fixed, credential-free T0 fixture within the measured boundaries. T1 and T2 external execution remain `BLOCKED` pending per-target effect and credential scope and the applicable execution-tier controls. Bare remains a separate profile qualification.
+The platform profile is `stock-sprite-v1` with a pinned interpreter for the calculator. The supported capacity is one active Rookie alongside Mentor and Studio. The recorded G3 outcome authorizes the fixed, credential-free T0 fixture within the measured boundaries. T1 and T2 external execution remain `BLOCKED` pending per-target effect and credential scope and the applicable execution-tier controls. The fixed Bare profile contrast and its limits are recorded below.
 
 ## Verified Fly Watch wake and alert delivery
 
@@ -127,3 +127,17 @@ The qualification used a one-shot external scheduler, an operator-invoked worker
 ## Verified partner goals and scoped access
 
 Three fixed partner goals passed on 29 November 2026. The Sprites SDK returned the expected calculation, the Ollama completion matched the expected JSON, and the TypeSafe SDK returned the expected typed judgment. The revoked Fly test key returned HTTP 401. Both model gateways returned HTTP 403 after grant withdrawal. The six-row record includes all three access blockers. [Partner board](PARTNER_BOARD.md#live-partner-qualification)
+
+
+## Bare and Stock profile contrast
+
+On 29 November 2026, the same frozen calculator example and omitted setup step ran in fresh workspaces on one disposable Fly Rookie. Both profiles used the x86-64 Fly kernel `6.12.119-fly` and a deny-all external network policy. The example SHA-256 was `43962f4c4b29d6253c89f44233b7ebf2f1aab31f1758ffb2359ab592f26fbb1c`.
+
+| Profile | Runtime and tools | First blocked step |
+| --- | --- | --- |
+| `stock-sprite-v1` | Ubuntu 26.04, dash, apt 3.2.1 and preinstalled Python 3.13.17 | The calculation started and exited 1 because `day_one_calc` was missing. The separate model comparison pinned Python 3.12.13 for both trials. |
+| `bare-linux-v1` | Alpine 3.24.3 minirootfs with BusyBox 1.37.0, apk-tools 3.0.8 and the CA bundle | The same command exited 127 because the rootfs had no Python. |
+
+The Alpine archive matched the publisher’s SHA-256 `f8e1cafba9b1b283b5d30d06f9885c8d2bc161ffe9083ade8e2e157813a53407`. The guest used unprivileged user, mount, PID and network namespaces. The tested rootfs rejected writes, the inner network contained only loopback, and the control socket was absent from the mounted filesystem. The workspace was recreated from the pinned inputs in each round. Ten Fly checkpoint restores cleared both a canary written inside the workspace and a canary written outside it. Restore and verification took 3.667–4.977 seconds. [Alpine release and checksum](https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/)
+
+Stock remains the default. The Bare result covers the fixed profile probe and filesystem reset. Running a Python goal there requires an explicitly provisioned interpreter. General Bare dispatch needs separate runner and isolation qualification. Both temporary Sprites were removed, and the original connector policy was restored. [Live model comparison](MODEL_RECEIPTS.md#live-two-model-comparison-on-fly)

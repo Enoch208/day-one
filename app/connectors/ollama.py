@@ -28,6 +28,8 @@ class Stop(Action):
 
 
 DECISION = TypeAdapter(Annotated[Insert | Stop, Field(discriminator="action")])
+COMPLETION_LIMITS = {"model_calls": 1, "request_timeout_seconds": 30, "connect_timeout_seconds": 5,
+                     "stream_deadline_seconds": 45, "max_reply_bytes": 65536}
 SYSTEM = (
     "Review a failed quickstart for an owned calculator fixture. Only the listed operations "
     "are permitted. Propose one insertion immediately before the failing step, or abstain. "
@@ -69,14 +71,17 @@ class OllamaRepair:
         return cls(connection, model)
 
     def propose(self, evidence: dict) -> dict:
-        body = request_body(self.model, evidence)
-        limits = {"model_calls": 1, "request_timeout_seconds": 30, "connect_timeout_seconds": 5,
-                  "stream_deadline_seconds": 45, "max_reply_bytes": 65536}
+        return self.complete(request_body(self.model, evidence), "repair_after_reproduction")
+
+    def complete(self, body, lane):
+        if body["model"] != self.model:
+            raise ConnectorConfigError("Completion does not match the selected model")
+        limits = dict(COMPLETION_LIMITS)
         receipt = {
             "comparison_controls": {
-                "lane": "repair_after_reproduction", "messages_sha256": revision(body["messages"]),
+                "lane": lane, "messages_sha256": revision(body["messages"]),
                 "action_schema_sha256": revision(DECISION.json_schema()),
-                "parameters": {key: body[key] for key in ("stream", "temperature", "max_tokens")}, "limits": limits,
+                "parameters": {key: body[key] for key in ("stream", "temperature", "max_tokens", "seed", "reasoning_effort") if key in body}, "limits": limits,
             },
             "provider": "fly-ollama", "model": self.model, "started_at": datetime.now(UTC).isoformat(),
             "input_sha256": hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest(),
@@ -100,6 +105,10 @@ class OllamaRepair:
             served = envelope.get("model")
             if isinstance(served, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,127}", served):
                 receipt["served_model"] = served
+            usage = envelope.get("usage")
+            if isinstance(usage, dict):
+                receipt["usage"] = {key: usage[key] for key in ("prompt_tokens", "completion_tokens", "total_tokens")
+                                    if type(usage.get(key)) is int and usage[key] >= 0}
             choice = envelope["choices"][0]
             if choice["finish_reason"] != "stop":
                 raise ValueError("Invalid completion")
