@@ -1,28 +1,60 @@
 {% extends "base.html" %}
 {% block title %}Prepare a technology{% endblock %}
 {% block body %}
-<section class="page-title compact"><a class="plain" href="/app">← Workspace</a><h1>Prepare a <em>technology.</em></h1><p class="lede">{% if identity %}Review the plan before approving a request.{% else %}Save a draft in this browser, then sign in to review the plan.{% endif %}</p></section>
-{% if identity %}
-{% if guest %}<p class="trial-note">Public trial. This runs the owned calculator inside this Sprite, so nothing you do here reaches a model, a partner or the internet. The separate Rookie and Studio Sprite runs are recorded on <a href="/proof">Verified evidence</a>.</p>{% endif %}
-<form id="preflight" class="panel form" {% if seed %}data-target="{{ seed.id }}"{% endif %} method="post" action="/api/preflight">
-<label for="guide">Source</label><select name="guide" id="guide">
-{% if guest %}<option value="incomplete" selected>Owned calculator · missing setup step</option><option value="complete">Owned calculator · complete guide</option>{% else %}
-{% if seed %}<option value="seed">{{ seed.name }} · official quickstart</option>{% endif %}<option value="url">Documentation URL</option><option value="complete">Owned calculator · complete guide</option>
-<option value="incomplete">Owned calculator · missing setup step</option>{% endif %}</select>
-{% if seed %}<div id="seed-details"><p>{{ seed.goal }}</p><p>{{ seed.url }}</p></div>{% endif %}
-<div class="form" id="url-fields"><label for="source">Quickstart URL</label><input id="source" name="source" type="url" required>
-<label for="goal">What should work?</label><textarea id="goal" name="goal" required maxlength="512"></textarea></div>
-<button class="button">Preview plan</button></form>
-<section id="review" class="panel" hidden><h2>Approval plan</h2><pre id="review-plan"></pre>
-<button id="approve-request" class="button" type="button">Approve and queue</button></section>
-<p role="status" id="action-status"></p>
-<script defer src="/static/owner.js"></script>
-{% else %}
-<form id="request-form" class="form panel" method="post" action="/app/requests/new">
-<label for="source">Quickstart URL</label><input id="source" type="url" required placeholder="https://docs.example.com/quickstart">
-<label for="goal">What should work?</label><textarea id="goal" required maxlength="1000" placeholder="Start a local server and verify its first response."></textarea>
-<label for="profile">Runtime profile</label><select id="profile"><option value="stock-sprite-v1">Stock Sprite</option></select><p class="hint">Bare Linux becomes available after runtime qualification.</p>
-<label class="check"><input type="checkbox" id="watch"> Request a Watch for documentation changes</label>
-<button class="button" type="submit">Save local draft <span aria-hidden="true">→</span></button><p id="form-status" role="status"></p></form>
-{% endif %}
+<section class="page-title">
+  <a class="plain back-link" href="/app">← Workspace</a>
+  <h1>Prepare a technology<em>.</em></h1>
+  <p class="lede">{% if identity %}Review the plan before approving a request.{% else %}Save a draft in this browser, then sign in to review the plan.{% endif %}</p>
+</section>
+<div class="tool-content form-layout">
+  {% if identity %}
+  {% if guest %}<p class="trial-note">Public trial. This runs the owned calculator inside this Sprite, so nothing you do here reaches a model, a partner or the internet. The separate Rookie and Studio Sprite runs are recorded on <a href="/proof">Verified evidence</a>.</p>{% endif %}
+  <form id="preflight" class="panel form" {% if seed %}data-target="{{ seed.id }}"{% endif %} method="post" action="/api/preflight">
+    <label for="guide">Source</label>
+    <select name="guide" id="guide">
+      {% if guest %}
+      <option value="incomplete" selected>Owned calculator · missing setup step</option>
+      <option value="complete">Owned calculator · complete guide</option>
+      {% else %}
+      {% if seed %}<option value="seed">{{ seed.name }} · official quickstart</option>{% endif %}
+      <option value="url">Documentation URL</option>
+      <option value="complete">Owned calculator · complete guide</option>
+      <option value="incomplete">Owned calculator · missing setup step</option>
+      {% endif %}
+    </select>
+    {% if seed %}<div id="seed-details"><p>{{ seed.goal }}</p><p>{{ seed.url }}</p></div>{% endif %}
+    <div id="url-fields">
+      <label for="source">Quickstart URL</label>
+      <input id="source" name="source" type="url" required>
+      <label for="goal">What should work?</label>
+      <textarea id="goal" name="goal" required maxlength="512"></textarea>
+    </div>
+    <button class="button">Preview plan</button>
+  </form>
+  <section id="review" class="panel" hidden>
+    <h2>Approval plan</h2>
+    <dl class="plan-summary" id="review-summary"></dl>
+    <details class="plan-details">
+      <summary>Full plan</summary>
+      <pre id="review-plan"></pre>
+    </details>
+    <button id="approve-request" class="button" type="button">Approve and queue</button>
+  </section>
+  <p role="status" id="action-status"></p>
+  <script type="module" src="/static/owner.js"></script>
+  {% else %}
+  <form id="request-form" class="form panel" {% if seed %}data-target="{{ seed.id }}"{% endif %} method="post" action="/app/requests/new">
+    <label for="source">Quickstart URL</label>
+    <input id="source" type="url" required placeholder="https://docs.example.com/quickstart"{% if seed %} value="{{ seed.url }}"{% endif %}>
+    <label for="goal">What should work?</label>
+    <textarea id="goal" required maxlength="1000" placeholder="Start a local server and verify its first response.">{% if seed %}{{ seed.goal }}{% endif %}</textarea>
+    <label for="profile">Runtime profile</label>
+    <select id="profile"><option value="stock-sprite-v1">Stock Sprite</option></select>
+    <p class="hint">Bare Linux becomes available after runtime qualification.</p>
+    <label class="check"><input type="checkbox" id="watch"> Request a Watch for documentation changes</label>
+    <button class="button" type="submit">Save local draft <span aria-hidden="true">→</span></button>
+    <p id="form-status" role="status"></p>
+  </form>
+  {% endif %}
+</div>
 {% endblock %}

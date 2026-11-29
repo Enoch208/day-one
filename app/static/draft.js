@@ -1,0 +1,1 @@
+var e=`day-one.request-draft.v1`;function t(){try{let t=JSON.parse(localStorage.getItem(e));if(t&&typeof t.goal==`string`&&typeof t.source==`string`)return t}catch{}return null}export{e as n,t};

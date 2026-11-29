@@ -1,55 +1,115 @@
 {% extends "base.html" %}
-{% set names = {"incomplete": "Calculator quickstart, missing a setup step", "complete": "Calculator quickstart, complete guide"} %}
-{% set title = names.get(report.guide, report.guide) %}
-{% block title %}{{ title }} · Request{% endblock %}
+{% block title %}{{ "Calculator quickstart" if fixture else "Quickstart run" }}{% endblock %}
 {% block body %}
-<section class="page-title compact"><a href="/app">← Workspace</a><h1>{{ title }}</h1><p class="status">{{ "Cancellation requested" if report.cancel_requested and report.state == "RUNNING" else report.state }}</p></section>
-<div id="request" data-key="{{ report.request_key }}" data-revision="{{ report.revision }}" data-state="{{ report.state }}" data-cursor="{{ report.events[-1].seq if report.events else 0 }}" data-watch-base="{{ watch_base }}">
-<section class="panel"><h2>Run history</h2><ol id="history">{% for event in report.events %}<li><strong>{{ event.kind }}</strong>
-{% if event.payload.step %} · {{ event.payload.step }}{% endif %}{% if event.payload.reason %} · {{ event.payload.reason }}{% endif %}{% if event.payload.diagnostic %} · <code>{{ event.payload.diagnostic }}</code>{% elif event.payload.stdout %} · printed <code>{{ event.payload.stdout|trim }}</code>{% endif %}{% if event.kind == 'finished' and event.payload.oracle %} · {{ "matched" if event.payload.matched else "did not match" }} the expected output <code>{{ event.payload.oracle.stdout|trim }}</code>{% endif %} <time>{{ event.occurred_at }}</time></li>{% endfor %}</ol>
-<a class="plain" href="/api/requests/{{ report.request_key }}">Open private evidence</a>
-{% if fixture and report.state in ['QUEUED', 'RUNNING'] %}<button class="button" data-action="run">Run approved fixture</button> <button class="text-button" data-action="cancel" {% if report.cancel_requested %}disabled{% endif %}>Cancel baseline</button>{% endif %}
+<section class="page-title">
+  <a class="plain back-link" href="/app">← Workspace</a>
+  <h1>{{ "Calculator quickstart" if fixture else "Quickstart run" }}<em>.</em></h1>
+  {% if fixture %}
+  <p class="lede">Owned fixture · {{ "Missing setup step" if report.guide == "incomplete" else "Complete guide" }}</p>
+  {% else %}
+  {% if report.plan.goal %}<p class="lede">{{ report.plan.goal }}</p>{% endif %}
+  {% if report.plan.source_url %}<p class="run-source">{{ report.plan.source_url }}</p>{% endif %}
+  {% endif %}
+  <p class="status" data-result="{{ report.state|lower }}">{{ "Cancellation requested" if report.cancel_requested and report.state == "RUNNING" else "Baseline " ~ (report.state|lower) }}</p>
 </section>
-{% if guest %}<p class="trial-note">Public trial. This runs the owned calculator inside this Sprite, so nothing you do here reaches a model, a partner or the internet. The separate Rookie and Studio Sprite runs are recorded on <a href="/proof">Verified evidence</a>.</p>{% else %}
-<section class="panel"><h2>{{ "Watch this guide" if fixture else "Watch this source" }}</h2>
-{% if not fixture %}<p>Check the approved documentation URL for revisions. Changes return to the owner for review.</p>{% endif %}
-{% if subscription and subscription.enabled %}<a href="{{ watch_base }}/{{ subscription.id }}">Checks and alerts</a>
-{% if not fixture %}<a href="{{ watch_base }}/{{ subscription.id }}/review">Latest source review</a>{% endif %}
-<button class="text-button" data-action="pause-watch" data-watch="{{ subscription.id }}">Pause Watch</button>
-{% else %}<button class="text-button" data-action="watch">Enable Watch for this approved revision</button>{% endif %}</section>
-{% endif %}
-{% if fixture and report.state in ['PASSED','FAILED'] %}
-<section class="panel"><h2>Verification</h2>
-{% if proof %}{% set labels = {"A": "Original guide on a clean start", "A-prime": "Same guide on a second clean start",
+<div class="tool-content" id="request" data-key="{{ report.request_key }}" data-revision="{{ report.revision }}" data-state="{{ report.state }}" data-cursor="{{ report.events[-1].seq if report.events else 0 }}" data-watch-base="{{ watch_base }}">
+  <div class="run-layout">
+    <section class="panel" aria-labelledby="history-title">
+      <div class="section-head">
+        <h2 id="history-title">Run history</h2>
+        <a class="plain" href="/api/requests/{{ report.request_key }}">Open private evidence <span aria-hidden="true">→</span></a>
+      </div>
+      <ol class="timeline" id="history" role="list">
+        {% for event in report.events %}
+        <li>
+          <strong>{{ event.kind }}</strong>
+          {% if event.payload.step %}<span> · {{ event.payload.step }}</span>{% endif %}
+          {% if event.payload.reason %}<span> · {{ event.payload.reason }}</span>{% endif %}
+          {% if event.payload.diagnostic %} · <code>{{ event.payload.diagnostic }}</code>{% elif event.payload.stdout %} · printed <code>{{ event.payload.stdout|trim }}</code>{% endif %}{% if event.kind == 'finished' and event.payload.oracle %} · {{ "matched" if event.payload.matched else "did not match" }} the expected output <code>{{ event.payload.oracle.stdout|trim }}</code>{% endif %}
+          <time datetime="{{ event.occurred_at }}">{{ event.occurred_at }}</time>
+        </li>
+        {% endfor %}
+      </ol>
+      {% if fixture and report.state in ['QUEUED', 'RUNNING'] %}
+      <div class="actions">
+        <button class="button" type="button" data-action="run">Run approved fixture</button>
+        <button class="text-button" type="button" data-action="cancel" {% if report.cancel_requested %}disabled{% endif %}>Cancel baseline</button>
+      </div>
+      {% endif %}
+    </section>
+    <div class="panel-stack">
+      {% if fixture and report.state in ['PASSED', 'FAILED'] %}
+      <section class="panel">
+        <h2>Verification</h2>
+        {% if proof %}{% set labels = {"A": "Original guide on a clean start", "A-prime": "Same guide on a second clean start",
 "X": "Proposed fix: " ~ (proof.proposal.change if proof.proposal else "patched guide"), "B": "Fixed guide on a fresh start, checked independently"} %}
 <p class="verdict"><strong>{{ "Fix verified" if proof.verdict == "VERIFIED_REPAIR" else proof.verdict|replace("_", " ")|capitalize }}</strong> <span class="code">{{ proof.verdict }}</span></p>
 <ol class="arms">{% for name in ["A","A-prime","X","B"] if name in proof.arms %}{% set arm = proof.arms[name] %}{% set last = arm.steps[-1] if arm.steps else {} %}
 <li><span class="arm">{{ "A′" if name == "A-prime" else name }}</span> <span>{{ labels[name] }}</span> <strong class="status">{{ arm.status }}</strong>{% if last.diagnostic %} <code>{{ last.diagnostic }}</code>{% elif last.stdout %} printed <code>{{ last.stdout|trim }}</code>{% endif %}</li>{% endfor %}</ol>
 {% if proof.proposal and proof.proposal.diff %}<pre class="diff">{{ proof.proposal.diff }}</pre>{% endif %}
 {% if guest %}<p class="trial-note">In this trial an owned rule proposes the fix. In the recorded Fly run, Ollama proposed the same step and a fresh Sprite returned 42.</p>{% endif %}
-{% if proof.verdict == 'VERIFIED_REPAIR' %}<a href="/api/requests/{{ report.request_key }}/repair-packet">Private repair packet</a>{% endif %} <a href="/api/requests/{{ report.request_key }}/judgment">Private assessment</a>
-{% else %}<button class="button" data-action="experiment">Verify with the owned fixture rule</button>{% endif %}
-</section>
-{% if report.state == 'PASSED' or (proof and proof.verdict == 'VERIFIED_REPAIR') %}
-<section class="panel"><h2>Studio</h2>
-{% if handoff %}
-<p>{{ handoff.state }} · generation {{ handoff.generation }}</p>
-{% if handoff.receipt.studio %}<p>Private Fly Sprite {{ handoff.receipt.studio.name }}</p>{% endif %}
-{% if handoff.receipt.work_absorbed %}{% set work = handoff.receipt.work_absorbed %}
-<p>{{ work.successful_setup_actions }} successful setup action{{ "" if work.successful_setup_actions == 1 else "s" }} · {{ work.resolved_interventions|length }} resolved intervention{{ "" if work.resolved_interventions|length == 1 else "s" }} · {{ work.verified_dead_ends|length }} verified dead end{{ "" if work.verified_dead_ends|length == 1 else "s" }}</p>{% endif %}
-<a class="plain" href="/api/handoffs/{{ report.request_key }}/starter">Download verified starter</a>
-{% if handoff.state == 'READY' %}<button class="button" data-action="claim" data-generation="{{ handoff.generation }}">Claim workspace</button>
-{% elif handoff.state == 'OWNED' %}<button class="text-button" data-action="claim" data-generation="{{ handoff.generation }}">Show workspace path</button>
-<label><input type="checkbox" id="release-confirm"> I have saved my work and approve release.</label>
-<button class="text-button" data-action="release" data-generation="{{ handoff.generation }}">Release Studio</button>{% endif %}
-{% else %}<button class="button" data-action="handoff">Prepare Studio</button>
-<a class="plain" href="/api/requests/{{ report.request_key }}/starter">Download starter from verified run</a>{% endif %}</section>
-{% endif %}
-{% if not guest %}<section class="panel"><h2>Public replay</h2><button class="text-button" data-action="preview">Review public fields</button>
-<div id="publication" hidden><pre id="public-fields"></pre>
-<button class="button" id="publish">Approve this public replay</button>
-<p id="public-link"></p><button class="text-button" id="revoke" hidden>Revoke public access</button></div></section>{% endif %}
-{% endif %}
-<p id="action-status" role="status"></p></div>
-<script defer src="/static/owner.js"></script>
+        <div class="actions">
+          {% if proof.verdict == 'VERIFIED_REPAIR' %}<a class="plain" href="/api/requests/{{ report.request_key }}/repair-packet">Private repair packet</a>{% endif %}
+          <a class="plain" href="/api/requests/{{ report.request_key }}/judgment">Private assessment</a>
+        </div>
+        {% else %}<button class="button" type="button" data-action="experiment">Verify with the owned fixture rule</button>{% endif %}
+      </section>
+      {% if report.state == 'PASSED' or (proof and proof.verdict == 'VERIFIED_REPAIR') %}
+      <section class="panel">
+        <h2>Studio</h2>
+        {% if handoff %}
+        <p><span class="status" data-result="{{ handoff.state|lower }}">{{ handoff.state }}</span> · generation {{ handoff.generation }}</p>
+        {% if handoff.receipt.studio %}<p>Private Fly Sprite {{ handoff.receipt.studio.name }}</p>{% endif %}
+        {% if handoff.receipt.work_absorbed %}
+        {% set work = handoff.receipt.work_absorbed %}
+        <p>{{ work.successful_setup_actions }} successful setup action{{ "" if work.successful_setup_actions == 1 else "s" }} · {{ work.resolved_interventions|length }} resolved intervention{{ "" if work.resolved_interventions|length == 1 else "s" }} · {{ work.verified_dead_ends|length }} verified dead end{{ "" if work.verified_dead_ends|length == 1 else "s" }}</p>
+        {% endif %}
+        <div class="actions">
+          {% if handoff.state == 'READY' %}<button class="button" type="button" data-action="claim" data-generation="{{ handoff.generation }}">Claim workspace</button>
+          {% elif handoff.state == 'OWNED' %}<button class="text-button" type="button" data-action="claim" data-generation="{{ handoff.generation }}">Show workspace path</button>{% endif %}
+          <a class="plain" href="/api/handoffs/{{ report.request_key }}/starter">Download verified starter</a>
+        </div>
+        {% if handoff.state == 'OWNED' %}
+        <label class="check"><input type="checkbox" id="release-confirm"> I have saved my work and approve release.</label>
+        <button class="text-button" type="button" data-action="release" data-generation="{{ handoff.generation }}">Release Studio</button>
+        {% endif %}
+        {% else %}
+        <div class="actions">
+          <button class="button" type="button" data-action="handoff">Prepare Studio</button>
+          <a class="plain" href="/api/requests/{{ report.request_key }}/starter">Download starter from verified run</a>
+        </div>
+        {% endif %}
+      </section>
+      {% endif %}
+      {% endif %}
+      {% if guest %}<p class="trial-note">Public trial. This runs the owned calculator inside this Sprite, so nothing you do here reaches a model, a partner or the internet. The separate Rookie and Studio Sprite runs are recorded on <a href="/proof">Verified evidence</a>.</p>{% else %}
+      <section class="panel">
+        <h2>{{ "Watch this guide" if fixture else "Watch this source" }}</h2>
+        {% if not fixture %}<p class="muted">Check the approved documentation URL for revisions. Changes return to the owner for review.</p>{% endif %}
+        {% if subscription and subscription.enabled %}
+        <div class="actions">
+          <a class="plain" href="{{ watch_base }}/{{ subscription.id }}">Checks and alerts</a>
+          {% if not fixture %}<a class="plain" href="{{ watch_base }}/{{ subscription.id }}/review">Latest source review</a>{% endif %}
+          <button class="text-button" type="button" data-action="pause-watch" data-watch="{{ subscription.id }}">Pause Watch</button>
+        </div>
+        {% else %}<button class="text-button" type="button" data-action="watch">Enable Watch for this approved revision</button>{% endif %}
+      </section>
+      {% endif %}
+      {% if not guest and fixture and report.state in ['PASSED', 'FAILED'] %}
+      <section class="panel">
+        <h2>Public replay</h2>
+        <button class="text-button" type="button" data-action="preview">Review public fields</button>
+        <div id="publication" hidden>
+          <pre id="public-fields"></pre>
+          <button class="button" type="button" id="publish">Approve this public replay</button>
+          <p id="public-link"></p>
+          <button class="text-button" type="button" id="revoke" hidden>Revoke public access</button>
+        </div>
+      </section>
+      {% endif %}
+    </div>
+  </div>
+  <p id="action-status" role="status"></p>
+</div>
+<script type="module" src="/static/owner.js"></script>
 {% endblock %}

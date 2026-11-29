@@ -17,6 +17,6 @@ The local workspace at `/app` serves the person preparing an SDK. **Prepare a te
 
 ## Visual and interaction rules
 
-Use the existing warm paper background, dark ink and forest-green action color in `app/static/site.css`. Use display typography for the product promise, sans serif for decisions and monospace for technical identifiers. Keep one primary action per screen. Expose status in text and pair evidence with the claim it supports.
+Use white panels on fine dotted gutters, square controls, and a twelve-column desktop grid. Set the desktop hero headline at 7.6% of its container width, capped at 104px, and the mobile headline at 56px. Use locally served DM Sans for headings and body text, and Geist Mono for technical labels. Keep one primary action per screen. Expose status in text and pair evidence with the claim it supports.
 
 Review desktop and narrow mobile layouts, keyboard navigation, visible focus, form errors, and restoration of saved drafts. Keep empty, pending, blocked, failed and verified states understandable without color. Enable takeover only once the backend records a successful independent Studio check.

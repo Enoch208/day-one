@@ -1,0 +1,50 @@
+<section class="sheet run-stories" id="run-stories" aria-labelledby="stories-title">
+  <h2 id="stories-title">From the first failure<br>to a working setup.</h2>
+  <p class="stories-lede">Follow one quickstart through a clean baseline, a repair trial and an independent Studio rebuild.</p>
+  <div class="stories-rail"><span class="overline">Run walkthrough</span>
+    <nav aria-label="Run walkthrough">{% for key, name in [('baseline','Baseline'),('repair','Repair trial'),('handoff','Studio handoff')] %}<a href="#story-{{ key }}">{{ name }}</a>{% endfor %}</nav>
+  </div>
+  <div class="story-panels">
+  {% for key, name, symbol, caption, title, note in [
+    ('baseline','Clean baseline','A',"Rookie starts on a clean machine with only the documented instructions.","What happens on the first try?","Capture the source, pin the environment and record the first command that misses its goal."),
+    ('repair','Repair trial','A′ → B',"Repeat the failure, change one instruction and try again from the same starting point.","Does the fix hold up?","The repaired plan gets a fresh run. Its output has to match the goal the owner approved."),
+    ('handoff','Studio handoff','Studio',"A separate machine rebuilds the verified setup for the owner.","Can you take it with you?","Studio replays the frozen instructions and checks the result before handing over the workspace and starter.")
+  ] %}
+    <article class="story-panel story-{{ key }}" id="story-{{ key }}" aria-label="{{ name }}">
+      <div class="story-specimen"><h3>{{ name }}</h3><div class="specimen-mark" aria-hidden="true">{{ symbol }}</div><p>{{ caption }}</p></div>
+      <div class="story-result">
+        <div class="story-byline">{% if evidence %}<span>Owned calculator fixture</span><a href="/proof">Read evidence ▸</a>{% else %}<span>Workflow example</span>{% endif %}</div>
+        <div class="story-body"><h3>{{ title }}</h3><p>{{ note }}</p>
+          {% if evidence %}<dl>
+            {% if key == 'baseline' %}<div><dt>Failure reproductions</dt><dd>{{ evidence.calculator.reproductions }}</dd></div><div><dt>Expected output</dt><dd>{{ evidence.calculator.expected }}</dd></div>
+            {% elif key == 'repair' %}<div><dt>Verified output</dt><dd>{{ evidence.calculator.verified_output }}</dd></div><div><dt>Run profile</dt><dd>Stock</dd></div>
+            {% else %}<div><dt>Studio output</dt><dd>{{ evidence.calculator.studio_output }}</dd></div><div><dt>Measured on</dt><dd class="story-date">{{ evidence.measured_on }}</dd></div>{% endif %}
+          </dl>{% endif %}
+        </div>
+      </div>
+    </article>
+  {% endfor %}
+  </div>
+</section>
+<section class="sheet run-library" id="library" aria-labelledby="library-title">
+  <span class="overline">{{ 'Evidence library' if evidence else 'Official quickstarts' }}</span>
+  <h2 id="library-title">{{ 'Inside the run records.' if evidence else 'Choose a first operation.' }}</h2>
+  <div class="library-grid">
+  {% if evidence %}
+    {% set articles = [
+      ('/proof#holdout', 'Evaluation', 'Replay', 'What the held-out trials recovered', 'Compare clean passes, planted defects and independent replays.'),
+      ('/proof#runtime', 'Runtime profiles', 'Stock / Bare', 'What changes on a clean machine?', 'Inspect the runtime and reset checks behind each result.'),
+      ('/connected', 'Qualification', 'Connectors', 'Which connections were verified?', 'Read each provider’s recorded scope and access conditions.')
+    ] %}
+  {% else %}
+    {% set articles = [
+      ('/app/requests/new?target=fly', 'Compute', 'Fly.io', 'Start from the Fly.io guide', 'Review the official source and choose a goal.'),
+      ('/app/requests/new?target=ollama', 'Models', 'Ollama', 'Try a model quickstart', 'Prepare a first request from the Ollama guide.'),
+      ('/app/requests/new?target=box', 'Content', 'Box', 'Prepare a Box quickstart', 'Review the operation and access it needs.')
+    ] %}
+  {% endif %}
+  {% for url, category, wordmark, title, description in articles %}
+    <a href="{{ url }}" class="library-entry"><div class="library-art library-art-{{ loop.index }}"><strong>{{ wordmark }}</strong></div><small>{{ category }}</small><h3>{{ title }}</h3><p>{{ description }}</p></a>
+  {% endfor %}
+  </div>
+</section>

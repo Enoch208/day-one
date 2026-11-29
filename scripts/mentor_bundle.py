@@ -29,6 +29,11 @@ RELEASE_FILES = (
     "targets/owned_fixtures/calculator/example.py",
 )
 URL_WATCH_FILES = ("app/url_watch.py", "app/api/url_watch.py")
+OBSERVATORY_FILES = (
+    "app/static/observatory.css", "app/templates/run_stories.html", "app/static/draft.js", "app/static/lenis-LICENSE.txt", "app/static/day-one.svg", "app/static/technologies.svg",
+    "app/static/fonts/dm-sans-latin.woff2", "app/static/fonts/dm-sans-OFL.txt",
+    "app/static/fonts/geist-mono-latin.woff2", "app/static/fonts/geist-mono-OFL.txt",
+)
 
 
 def git(repo, *args):
@@ -41,7 +46,7 @@ def digest(data):
 
 def archive(repo):
     commit = git(repo, "rev-parse", "--verify", "HEAD^{commit}").decode().strip()
-    allowlist = RELEASE_FILES + URL_WATCH_FILES
+    allowlist = RELEASE_FILES + URL_WATCH_FILES + OBSERVATORY_FILES
     tree = git(repo, "ls-tree", "-r", "-z", commit, "--", *allowlist)
     files = {}
     for entry in tree.split(b"\0"):
@@ -53,8 +58,11 @@ def archive(repo):
         if name not in allowlist or kind != b"blob" or mode not in {b"100644", b"100755"}:
             raise ValueError(f"Expected an allowlisted regular release file: {name}")
         files[name] = git(repo, "cat-file", "blob", blob.decode())
-    required = allowlist if any(name in files for name in URL_WATCH_FILES) else RELEASE_FILES
-    missing = set(required) - files.keys()
+    required = set(RELEASE_FILES)
+    for group in (URL_WATCH_FILES, OBSERVATORY_FILES):
+        if any(name in files for name in group):
+            required.update(group)
+    missing = required - files.keys()
     if missing:
         raise ValueError("Missing committed release files: " + ", ".join(sorted(missing)))
     lock = tomllib.loads(files["uv.lock"].decode())

@@ -1,24 +1,58 @@
 {% extends "base.html" %}
 {% block title %}Workspace{% endblock %}
 {% block body %}
-<section class="page-title compact"><h1>Your <em>workspace.</em></h1></section>
-{% if identity %}
-{% if guest %}<p class="trial-note">Public trial. This runs the owned calculator inside this Sprite, so nothing you do here reaches a model, a partner or the internet. The separate Rookie and Studio Sprite runs are recorded on <a href="/proof">Verified evidence</a>.</p>{% endif %}
-<section class="panel"><div class="section-head"><h2>Preparation queue</h2><a class="button" href="/app/requests/new">Prepare a technology</a></div>
-{% if requests %}<ul class="request-list">{% for item in requests %}
-<li><a href="/app/requests/{{ item.request_id }}">{{ item.guide }}</a> <span class="status">{{ item.studio or item.state }}</span> <time>{{ item.updated }}</time></li>
-{% endfor %}</ul>{% else %}<p>No requests yet.</p>{% endif %}
-{% if next_page %}<a href="/app?before={{ next_page }}">Older requests</a>{% endif %}
+<section class="page-title">
+  <h1>Your workspace<em>.</em></h1>
+  {% if not identity %}<p class="lede">Sign in to review and approve quickstart runs.</p>{% endif %}
 </section>
-<p><a class="plain" href="/app/targets">Six-target evidence board</a></p>
-<p>Signed in as {{ identity }}. <button type="button" class="text-button" id="sign-out">Sign out</button></p>
-{% else %}
-<section class="workspace-grid"><form class="panel form" id="sign-in" method="post" action="/api/session"><h2>Owner sign-in</h2>
-<label for="credential">Owner credential</label><input id="credential" type="password" required autocomplete="current-password">
-<button class="button" type="submit">Sign in</button></form>
-<div class="panel"><h2>Request draft</h2><div id="draft-summary">You have no saved draft in this browser.</div>
-<p id="draft-actions" hidden><a class="plain" href="/app/requests/new">Edit draft</a> <button class="text-button" id="discard">Discard draft</button></p><p role="status" id="workspace-status"></p></div></section>
-{% endif %}
-<p role="status" id="action-status"></p>
-<script defer src="/static/owner.js"></script>
+<div class="tool-content">
+  {% if identity %}
+  {% if guest %}<p class="trial-note">Public trial. This runs the owned calculator inside this Sprite, so nothing you do here reaches a model, a partner or the internet. The separate Rookie and Studio Sprite runs are recorded on <a href="/proof">Verified evidence</a>.</p>{% endif %}
+  <section class="panel" aria-labelledby="queue-title">
+    <div class="section-head">
+      <h2 id="queue-title">Preparation queue</h2>
+      <a class="button" href="/app/requests/new">Prepare a technology <span aria-hidden="true">→</span></a>
+    </div>
+    {% if requests %}
+    <ul class="request-list" role="list">
+      {% for item in requests %}
+      <li>
+        <a href="/app/requests/{{ item.request_id }}">{{ item.guide }}</a>
+        <span class="status" data-result="{{ (item.studio or item.state)|lower }}">{{ item.studio or item.state }}</span>
+        {% if item.updated %}<time datetime="{{ item.updated }}">{{ item.updated }}</time>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted">No requests yet.</p>{% endif %}
+    {% if next_page %}<a class="plain" href="/app?before={{ next_page }}">Older requests <span aria-hidden="true">→</span></a>{% endif %}
+  </section>
+  <div class="owner-strip">
+    <div class="actions">
+      <span class="muted">Signed in as {{ identity }}</span>
+      <a class="plain" href="/app/targets">Six-target evidence board <span aria-hidden="true">→</span></a>
+      <button type="button" class="text-button" id="sign-out">Sign out</button>
+    </div>
+  </div>
+  {% else %}
+  <div class="workspace-grid">
+    <form class="panel form" id="sign-in" method="post" action="/api/session">
+      <h2>Owner sign-in</h2>
+      <label for="credential">Owner credential</label>
+      <input id="credential" type="password" required autocomplete="current-password">
+      <button class="button" type="submit">Sign in <span aria-hidden="true">→</span></button>
+    </form>
+    <section class="panel" aria-labelledby="draft-title">
+      <h2 id="draft-title">Request draft</h2>
+      <div id="draft-summary">You have no saved draft in this browser.</div>
+      <p class="actions" id="draft-actions" hidden>
+        <a class="plain" href="/app/requests/new">Edit draft <span aria-hidden="true">→</span></a>
+        <button class="text-button" type="button" id="discard">Discard draft</button>
+      </p>
+      <p role="status" id="workspace-status"></p>
+    </section>
+  </div>
+  {% endif %}
+  <p role="status" id="action-status"></p>
+</div>
+<script type="module" src="/static/owner.js"></script>
 {% endblock %}

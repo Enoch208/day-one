@@ -1,31 +1,35 @@
 {% extends "base.html" %}
 {% block title %}Calculator replay{% endblock %}
 {% block body %}
-<section class="hero">
+<section class="page-title">
   <p class="eyebrow">Owner-approved replay · {{ report.measured_date }}</p>
-  <h1>{{ report.target }}</h1>
-  <p>{{ report.goal }} Tested with the {{ report.guide|lower }} on {{ report.profile }}.</p>
+  <h1>{{ report.target }}<em>.</em></h1>
+  <p class="lede">{{ report.goal }} Tested with the {{ report.guide|lower }} on {{ report.profile }}.</p>
+  <div class="actions">
+    <a class="text-button" href="/r/{{ request.path_params.slug }}/badge.svg">Download badge</a>
+    <a class="text-button" href="/r/{{ request.path_params.slug }}/card.svg">View share card</a>
+  </div>
 </section>
-<section aria-labelledby="baseline">
-  <h2 id="baseline">Baseline · {{ report.baseline.status }}</h2>
-  <p>{{ report.baseline.observation }}</p>
-  <ol>
-    {% for step in report.baseline.steps %}
-    <li>{{ step.action }} · {{ step.exit }} exit code</li>
-    {% endfor %}
-  </ol>
-</section>
-{% if report.experiment %}
-<section aria-labelledby="experiment">
-  <h2 id="experiment">Experiment · {{ report.experiment.verdict|replace('_', ' ')|lower }}</h2>
-  {% if report.experiment.proposal_source %}<p>Repair proposed by {{ report.experiment.proposal_source }}.</p>{% endif %}
-  <ol>
-    {% for arm in report.experiment.arms %}
-    <li><strong>{{ arm.name }} · {{ arm.status }}</strong> {{ arm.observation }}</li>
-    {% endfor %}
-  </ol>
-</section>
-{% endif %}
-<p class="actions"><a class="plain" href="/r/{{ request.path_params.slug }}/badge.svg">Download badge</a>
-<a class="plain" href="/r/{{ request.path_params.slug }}/card.svg">View share card</a></p>
+<div class="tool-content">
+  <section class="evidence-section" aria-labelledby="baseline">
+    <h2 id="baseline">Baseline · {{ report.baseline.status }}</h2>
+    <p>{{ report.baseline.observation }}</p>
+    <ol class="replay-steps">
+      {% for step in report.baseline.steps %}
+      <li>{{ step.action }} · {{ step.exit }} exit code</li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% if report.experiment %}
+  <section class="evidence-section" aria-labelledby="experiment">
+    <h2 id="experiment">Experiment · {{ report.experiment.verdict|replace('_', ' ')|lower }}</h2>
+    {% if report.experiment.proposal_source %}<p>Repair proposed by {{ report.experiment.proposal_source }}.</p>{% endif %}
+    <ol class="replay-steps">
+      {% for arm in report.experiment.arms %}
+      <li><strong>{{ arm.name }} · {{ arm.status }}</strong> {{ arm.observation }}</li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+</div>
 {% endblock %}

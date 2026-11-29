@@ -77,6 +77,22 @@ def test_release_only_reads_allowlisted_regular_commit_blobs(tmp_path):
     _, with_watch = mentor_bundle.archive(repo)
     with tarfile.open(fileobj=io.BytesIO(with_watch)) as bundle:
         assert {watch_service, watch_router} <= set(bundle.getnames())
+    stylesheet, *assets = mentor_bundle.OBSERVATORY_FILES
+    shutil.copyfile(ROOT / stylesheet, repo / stylesheet)
+    git(repo, "add", stylesheet)
+    git(repo, "commit", "-qm", "Partial Observatory")
+    with pytest.raises(ValueError, match="Missing committed release files"):
+        mentor_bundle.archive(repo)
+    for name in assets:
+        dest = repo / name
+        dest.parent.mkdir(exist_ok=True, parents=True)
+        shutil.copyfile(ROOT / name, dest)
+    git(repo, "add", *assets)
+    git(repo, "commit", "-qm", "Complete Observatory")
+    _, with_observatory = mentor_bundle.archive(repo)
+    with tarfile.open(fileobj=io.BytesIO(with_observatory)) as bundle:
+        for name in mentor_bundle.OBSERVATORY_FILES:
+            assert bundle.extractfile(name).read() == (ROOT / name).read_bytes()
     (repo / "app/main.py").unlink()
     (repo / "app/main.py").symlink_to(repo / ".env")
     git(repo, "add", "app/main.py")

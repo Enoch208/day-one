@@ -1,38 +1,83 @@
 {% extends "base.html" %}
-{% block title %}Observatory{% endblock %}
+{% block title %}First Run Observatory{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="/static/observatory.css">{% endblock %}
+{% block body_class %}observatory-page{% endblock %}
 {% block body %}
-<section class="hero">
-  <div><p class="eyebrow"><span class="cross" aria-hidden="true">✳</span> First Run Observatory</p>
-  <h1>Start where<br><em>it works.</em></h1>
-  <p class="lede">Give Day One an SDK quickstart and a goal. Follow its first run from a clean machine to a workspace you can take over.</p>
-  <div class="actions">{% if trial %}<form method="post" action="/try" class="inline-form"><button class="button" type="submit">Try it now, no sign-in <span aria-hidden="true">→</span></button></form>{% else %}<a class="button" href="/app/requests/new">Prepare a technology <span aria-hidden="true">↗</span></a>{% endif %}<a class="plain" href="#registry">Explore targets <span aria-hidden="true">↓</span></a>{% if statuses %}<a class="plain" href="/proof">Verified evidence</a>{% endif %}</div></div>
-  <section class="machine" aria-labelledby="machine-title">
-    <div class="machine-head"><span id="machine-title">System topology</span></div>
-    <div class="machine-body">
-      <div class="assembly" aria-hidden="true"><div class="axis"></div>
-      <div class="plate plate-bottom" data-plate="Studio"></div><div class="plate plate-mid" data-plate="Rookie"></div><div class="plate plate-top selected" data-plate="Mentor"></div></div>
-      <div class="selector" aria-label="Inspect a machine">
-      {% for name in ['Mentor','Rookie','Studio'] %}<button data-role="{{ name }}" aria-pressed="{{ 'true' if loop.first else 'false' }}"><i></i>{{ name }}</button>{% endfor %}
-      </div>
+<section class="sheet hero" aria-labelledby="hero-title">
+  <h1 id="hero-title"><span>Your first SDK run</span> <span>starts on Day One</span></h1>
+  <div class="hero-grid">
+    <div class="scene hero-scene" role="group" aria-label="Explore the machine illustration">
+      <canvas data-scene="overview" aria-hidden="true"></canvas>
+      <span class="scene-tooltip" aria-hidden="true" hidden></span>
     </div>
-    <div class="readout" aria-live="polite"><span aria-hidden="true">›</span> <span id="role-description">Mentor remembers your goals and approved plans.</span></div>
-  </section>
+    <div class="hero-intro">
+      <p>Day One tests your SDK quickstart on a clean machine and rebuilds the verified setup in a workspace you can take over.</p>
+      <div class="cta-pair">{% if trial %}<form method="post" action="/try" class="inline-form"><button type="submit" class="button raised-link"><span class="raised-face"><span>Try it now, no sign-in</span><span class="moving-chevron" aria-hidden="true"></span></span></button></form>{% else %}{{ raised_link("/app/requests/new", "Start a first run", "button") }}{% endif %}{{ raised_link("/proof" if evidence else "#registry", "Verified evidence" if evidence else "Explore quickstarts", "button secondary") }}</div>
+    </div>
+    <div class="hero-controls" data-stage-control="overview">
+      <div class="stage-switch" role="group" aria-label="Preview a machine">
+        {% for stage in ['Mentor','Rookie','Studio'] %}<button type="button" data-stage="{{ loop.index0 }}" aria-label="{{ stage }}" aria-pressed="{{ 'true' if loop.first else 'false' }}"><span class="pixel pixel-{{ loop.index0 }}"></span><span class="machine-tip" aria-hidden="true">{{ stage }}</span></button>{% endfor %}
+        <button type="button" data-playback aria-label="Pause machine preview" aria-pressed="false"><span aria-hidden="true"></span></button>
+        <span class="stage-progress" aria-hidden="true"></span>
+      </div>
+      <div class="readout" aria-live="polite"><small>Workflow preview</small><strong data-name>Mentor</strong><p data-copy>Turn a quickstart and a goal into a plan you can approve.</p></div>
+    </div>
+    <div class="tech-tiles" aria-label="Quickstart technologies">
+      {% for id, name, category, initials in targets %}
+      <a class="tech-tile tile-{{ id }} raised-link" href="#target-{{ id }}" data-open-target="target-{{ id }}">
+        <span class="raised-face">{% if id in ['box','fly','ollama'] %}<svg class="vendor-icon" aria-hidden="true"><use href="/static/technologies.svg#{{ 'flydotio' if id == 'fly' else id }}"></use></svg>{% endif %}<span{% if id == 'box' %} class="sr-only"{% endif %}>{{ name }}</span></span>
+      </a>{% endfor %}
+    </div>
+  </div>
+</section>
+<section class="sheet statement" aria-label="What Day One does">
+  {% set statement = "Start where it works. Give Day One the docs and the result you want. Follow the first run, inspect the evidence, and pick up where the verified setup leaves off." %}
+  <div class="reading-track"><p><span class="sr-only">{{ statement }}</span><span aria-hidden="true">{{ statement }}</span></p></div>
+</section>
+<section class="sheet workflow" id="workflow" aria-labelledby="workflow-title">
+  <span class="overline">Workflow</span>
+  <h2 id="workflow-title">Built for the first run.</h2>
+  <div class="workflow-scene" data-stage-control="workflow">
+    <div class="scene" aria-hidden="true"><canvas data-scene="workflow"></canvas></div>
+    <div class="workflow-switch" role="group" aria-label="Explore the workflow">
+      {% for stage in ['Mentor','Rookie','Studio','Evidence','Watch'] %}<button data-stage="{{ loop.index0 }}" type="button" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ stage }}<span class="pixel pixel-{{ loop.index0 }}"></span></button>{% endfor %}
+    </div>
+    <div class="workflow-detail" aria-live="polite">
+      <div class="workflow-role"><span class="role-symbol" aria-hidden="true"></span><strong data-name>Mentor</strong></div>
+      <p data-copy>Turn a quickstart and a goal into a plan you can approve.</p>
+      <div class="workflow-example"><small>Example task</small><h3 data-example>Review a quickstart</h3></div>
+      <strong class="workflow-caption" data-title>Review the plan.</strong>
+      <p data-detail>Mentor records the source, the expected result, and the permissions for each step before queuing the run.</p>
+      {{ raised_link("/app/requests/new", "Prepare a quickstart", "button") }}
+    </div>
+  </div>
 </section>
 {% if hero %}
-<section class="finding" aria-labelledby="finding-title">
+<section class="sheet finding" aria-labelledby="finding-title">
   <h2 id="finding-title">The {{ hero.package }} tutorial fails as written. Day One proved the fix.</h2>
   <p>On a clean Fly Sprite, the first example in the official {{ hero.package }} tutorial failed twice on {{ hero.package }} {{ hero.version }} with <code>{{ hero.diagnostic }}</code>. {{ hero.model }} proposed one changed line, and two fresh Sprites printed the documented output.</p>
   <p class="actions"><a class="plain" href="/proof#hero">See the evidence</a><a class="plain" href="/proof/pyyaml-starter.zip">Download the verified starter</a></p>
 </section>
 {% endif %}
-<section id="registry">
-  <div class="section-head"><div><p class="eyebrow">Public evidence</p><h2>Quickstart registry</h2></div><span class="meta">6 targets</span></div>
-  <p class="intro">Inspect a target to see what evidence is available for its first run.</p>
-  <div class="registry">
-  {% for id, name, category, initials in targets %}
-  {% set result = statuses.get(id) %}
-  <details class="target"><summary><span class="target-name"><span class="monogram" aria-hidden="true">{{ initials }}</span>{{ name }}</span><span class="category">{{ category }}</span><span class="status">{{ result.state|capitalize if result else "Not run" }}</span><span class="plus" aria-hidden="true"></span></summary>
-  <div class="details">{% if result %}{{ result.summary }}{% else %}The tested profile, timing and replay will appear after review.{% endif %}</div></details>
-  {% endfor %}</div>
+{% include "run_stories.html" %}
+<section class="sheet registry-section" id="registry" aria-labelledby="registry-title">
+  <span class="overline">First Run Observatory</span>
+  <h2 id="registry-title">Quickstart registry.</h2>
+  <p class="lede">Explore the official guides{% if evidence %} and reviewed results{% endif %} for six technologies.</p>
+  <div class="table-heading" aria-hidden="true"><span>Technology</span><span>Category</span><span>Result</span></div>
+  <div class="registry">{% for id, name, category, initials in targets %}{% set result = statuses.get(id) %}
+    <details class="target" id="target-{{ id }}">
+      <summary><span class="target-name">{{ name }}</span><span class="category">{{ category }}</span><span class="status" data-result="{{ result.state|lower if result else 'pending' }}">{{ result.state|capitalize if result else 'Awaiting evidence' }}</span><span class="plus" aria-hidden="true"></span></summary>
+      <div class="details">{% if result %}<p>{{ result.summary }}</p>{% endif %}<a class="plain" href="/app/requests/new?target={{ id }}">Prepare quickstart →</a></div>
+    </details>{% endfor %}</div>
+</section>
+<section class="sheet closing" aria-labelledby="closing-title">
+  <span class="overline light">Get started</span>
+  <h2 id="closing-title">Ready for your<br>first run?</h2>
+  <div class="cta-pair">{{ raised_link("/app/requests/new", "Start a first run", "button") }}{{ raised_link("/app", "Open workspace", "button secondary") }}</div>
+  <div class="folds" aria-hidden="true"><canvas></canvas>{% for i in range(18) %}<i style="--fold:{{ i }}"></i>{% endfor %}</div>
+  {% if evidence %}
+  {% set recovery = evidence.heldout.metrics.verified_recovery %}{% set errors = evidence.heldout.metrics.false_certification %}
+  <dl class="metric-list"><div><dt>Reviewed partner passes</dt><dd>{{ statuses.values()|selectattr('state','equalto','PASS')|list|length }} / {{ targets|length }}</dd></div><div><dt>Verified holdout recoveries</dt><dd>{{ recovery.numerator }} / {{ recovery.denominator }}</dd></div><div><dt>False certifications in replay</dt><dd>{{ errors.numerator }} / {{ errors.denominator }}</dd></div></dl>{% endif %}
 </section>
 {% endblock %}

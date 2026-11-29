@@ -23,6 +23,8 @@ uv run uvicorn app.main:app --reload
 
 Open the [Observatory](http://127.0.0.1:8000/) or [local workspace](http://127.0.0.1:8000/app). Run `uv run pytest` to check the service.
 
+Vite builds the browser interactions in `frontend/`. To edit them, run `npm ci` and `npm run dev` alongside Uvicorn. The watcher writes the bundle that FastAPI serves. Run `npm run build` for a one-time build. Templates and styles are served directly.
+
 ## Run the local fixture
 
 Preview the owned calculator guide, inspect its steps and expected output, and copy the revision printed by the first command.

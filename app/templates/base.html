@@ -3,18 +3,54 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f8f8f2">
+  <meta name="theme-color" content="#ffffff">
   <title>{% block title %}{% endblock %} · Day One</title>
+  <link rel="icon" href="/static/day-one.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/site.css">
-  <script defer src="/static/site.js"></script>
+  {% block page_styles %}{% endblock %}
+  <script type="module" src="/static/site.js"></script>
 </head>
-<body>
+{% macro raised_link(href, label, classes, arrow=true) -%}
+<a href="{{ href }}" class="{{ classes }} raised-link"><span class="raised-face"><span>{{ label }}</span>{% if arrow %}<span class="moving-chevron" aria-hidden="true"></span>{% endif %}</span></a>
+{%- endmacro %}
+<body class="{% block body_class %}workspace-page{% endblock %}">
 <a class="skip" href="#main">Skip to content</a>
-<header><div class="bar wrap">
-  <a class="brand" href="/" aria-label="Day One home"><span class="mark" aria-hidden="true"></span>Day One</a>
-  <nav aria-label="Primary"><a href="/" {% if page == 'lab' %}aria-current="page"{% endif %}>Observatory</a>
-  <a href="/app" {% if page != 'lab' %}aria-current="page"{% endif %}>Workspace</a></nav>
-</div></header>
+<header class="masthead">
+  <div class="nav-surface">
+    <a class="brand" href="/" aria-label="Day One home"><span class="brand-mark" aria-hidden="true"></span>day one</a>
+    <details class="menu">
+      <summary aria-label="Navigation menu"><span></span></summary>
+      <nav aria-label="Primary">
+        <a href="/">Observatory</a>
+        <a href="/#workflow">Workflow</a>
+        <a href="/#run-stories">Run walkthrough</a>
+        <a href="/#registry">Quickstarts</a>
+        {% if evidence %}<a href="/proof">Verified evidence</a>{% endif %}
+        {{ raised_link("/app", "Workspace", "nav-login", false) }}
+        {{ raised_link("/app/requests/new", "Get started", "nav-start", false) }}
+      </nav>
+    </details>
+    <nav class="nav-desktop" aria-label="Primary">
+      <a href="/">Observatory</a>
+      <a href="/#workflow">Workflow</a>
+        <a href="/#run-stories">Run walkthrough</a>
+      <a href="/#registry">Quickstarts</a>
+      {% if evidence %}<a href="/proof">Verified evidence</a>{% endif %}
+      {{ raised_link("/app", "Workspace", "nav-login", false) }}
+      {{ raised_link("/app/requests/new", "Get started", "nav-start", false) }}
+    </nav>
+  </div>
+</header>
 <main id="main" class="wrap">{% block body %}{% endblock %}</main>
-<footer><div class="wrap foot"><span>Day One</span><span>First Run Observatory</span></div></footer>
-</body></html>
+<footer class="site-footer">
+  <div class="foot-links">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>day one</a>
+    <div><strong>Observatory</strong><a href="/#workflow">How it works</a><a href="/#registry">Quickstart registry</a></div>
+    <div><strong>Workspace</strong><a href="/app">Open workspace</a><a href="/app/requests/new">Prepare a technology</a></div>
+  </div>
+  <div class="footer-wordmark" aria-hidden="true">day one</div>
+  <div class="foot-note"><span>Day One</span><span>First Run Observatory</span></div>
+</footer>
+</body>
+</html>
