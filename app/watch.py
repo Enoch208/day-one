@@ -172,8 +172,9 @@ def status(store, owner, watch_id):
             "SELECT receipt FROM watch_wakes WHERE watch_id=? ORDER BY rowid DESC LIMIT 30", (watch_id,),
         )
         alerts = db.execute(
-            """SELECT id,kind,evidence,resolved_by FROM watch_outbox WHERE watch_id=?
-               ORDER BY id DESC LIMIT 30""", (watch_id,),
+            """SELECT a.id,a.kind,a.evidence,a.resolved_by,d.delivered_at FROM watch_outbox a
+               LEFT JOIN watch_deliveries d ON d.collection='watch' AND d.alert_id=a.id
+               WHERE a.watch_id=? ORDER BY a.id DESC LIMIT 30""", (watch_id,),
         )
         runs = db.execute(
             """SELECT w.request_id,w.revision,w.day,r.state FROM watch_runs w

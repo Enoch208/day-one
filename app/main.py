@@ -1,12 +1,13 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from anyio import create_task_group
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import workspace
+from app import watch_delivery, workspace
 from app.api import board, publication, run_control, url_watch, watch
 from app.api.owner import router
 from app.docs_ingestion.fetch import ReviewError
@@ -20,7 +21,16 @@ from app.auth import OwnerStore, TooManyRequests, database_path
 @asynccontextmanager
 async def lifespan(application: FastAPI):
     application.state.owners = OwnerStore(database_path())
-    yield
+    destination = watch_delivery.Destination.configured()
+    if destination is None:
+        yield
+    else:
+        async with create_task_group() as tasks:
+            tasks.start_soon(watch_delivery.serve, application.state.owners, destination)
+            try:
+                yield
+            finally:
+                tasks.cancel_scope.cancel()
 
 
 ROOT = Path(__file__).resolve().parent

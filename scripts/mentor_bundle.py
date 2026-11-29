@@ -29,6 +29,7 @@ RELEASE_FILES = (
     "targets/owned_fixtures/calculator/example.py",
 )
 URL_WATCH_FILES = ("app/url_watch.py", "app/api/url_watch.py")
+WATCH_DELIVERY_FILES = ("app/watch_delivery.py",)
 
 
 def git(repo, *args):
@@ -41,7 +42,7 @@ def digest(data):
 
 def archive(repo):
     commit = git(repo, "rev-parse", "--verify", "HEAD^{commit}").decode().strip()
-    allowlist = RELEASE_FILES + URL_WATCH_FILES
+    allowlist = RELEASE_FILES + URL_WATCH_FILES + WATCH_DELIVERY_FILES
     tree = git(repo, "ls-tree", "-r", "-z", commit, "--", *allowlist)
     files = {}
     for entry in tree.split(b"\0"):
@@ -53,7 +54,10 @@ def archive(repo):
         if name not in allowlist or kind != b"blob" or mode not in {b"100644", b"100755"}:
             raise ValueError(f"Expected an allowlisted regular release file: {name}")
         files[name] = git(repo, "cat-file", "blob", blob.decode())
-    required = allowlist if any(name in files for name in URL_WATCH_FILES) else RELEASE_FILES
+    required = RELEASE_FILES
+    for group in (URL_WATCH_FILES, WATCH_DELIVERY_FILES):
+        if any(name in files for name in group):
+            required += group
     missing = set(required) - files.keys()
     if missing:
         raise ValueError("Missing committed release files: " + ", ".join(sorted(missing)))
