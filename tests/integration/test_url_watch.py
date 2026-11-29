@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 import httpx
 import pytest
 
-from app import url_watch, watch, watch_wake
+from app import url_watch, watch, watch_delivery, watch_wake
 from app.auth import OwnerStore
 from app.docs_ingestion import fetch, review
 from app.main import app
@@ -84,6 +84,12 @@ async def test_cosmetic_refresh_and_material_change_preserve_narrow_policy(enrol
     status = url_watch.status(store, "builder", key)
     alert, = status["alerts"]
     assert alert["kind"] == "source_changed" and alert["review_id"] == 2
+    stamp = int(now[0].timestamp())
+    delivery = watch_delivery.claim(store, "builder", stamp)
+    assert (delivery.collection, delivery.watch_id, delivery.alert_id) == ("url-watch", key, alert["id"])
+    watch_delivery.settle(store, delivery, True, stamp)
+    assert url_watch.status(store, "builder", key)["alerts"][0]["delivered_at"] == stamp
+    assert watch_delivery.claim(store, "builder", stamp) is None
     assert set(alert["changes"]) >= {"examples", "credential_names_mentioned", "candidate_package_hosts", "referenced_hosts"}
     with pytest.raises(watch.WatchConflict):
         url_watch.subscribe(store, "builder", digest)

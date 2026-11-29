@@ -265,3 +265,52 @@ def test_operator_sender_signs_each_wake_for_the_configured_origin(monkeypatch):
         monkeypatch.setenv("DAY_ONE_ORIGIN", origin)
         with pytest.raises(ValueError):
             watch_wake.mentor_origin()
+
+
+@pytest.mark.anyio
+async def test_alert_retry_survives_restart_with_one_receiver_record(setup, monkeypatch):
+    from app import watch_delivery
+
+    store, target, clock = setup
+    path = fixture.FIXTURE / "complete.json"
+    source = json.loads(path.read_text())
+    source["requires"] = {"hosts": ["example.invalid"]}
+    path.write_text(json.dumps(source))
+    for _ in range(4):
+        assert trigger(store, target, clock[0], "source_change")["state"] == "AWAITING_APPROVAL"
+    now = [int(clock[0].timestamp())]
+    monkeypatch.setattr(watch_delivery, "time", lambda: now[0])
+    owner = "owner"
+    token = "delivery-token-for-this-fixture-only"
+    destination = watch_delivery.Destination(owner, httpx.URL("https://receiver.example/watch"), token)
+    captured = {}
+    attempts = []
+
+    async def receiver(request):
+        assert request.headers["Authorization"] == "Bearer " + token
+        payload = json.loads(request.content)
+        key = request.headers["Idempotency-Key"]
+        assert payload == {"delivery_id": key, "collection": "watch", "watch_id": target,
+                           "kind": "approval", "alert_id": 1}
+        assert captured.setdefault(key, payload) == payload
+        attempts.append(key)
+        if len(attempts) == 1:
+            return httpx.Response(204)
+        return httpx.Response(204, headers={watch_delivery.ACK_HEADER: key})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(receiver)) as client:
+        assert watch_delivery.claim(store, "different-owner", now[0]) is None
+        interrupted = watch_delivery.claim(store, owner, now[0])
+        reopened = OwnerStore(store.path)
+        assert not await watch_delivery.dispatch(reopened, destination, client)
+        now[0] += watch_delivery.LEASE_SECONDS
+        assert await watch_delivery.dispatch(reopened, destination, client)
+        watch_delivery.settle(store, interrupted, True, now[0])
+        assert watch.status(store, owner, target)["outbox"][0]["delivered_at"] is None
+        assert not await watch_delivery.dispatch(store, destination, client)
+        now[0] += 10
+        assert await watch_delivery.dispatch(store, destination, client)
+        assert not await watch_delivery.dispatch(reopened, destination, client)
+    assert attempts == [interrupted.key, interrupted.key]
+    assert len(captured) == 1
+    assert watch.status(reopened, owner, target)["outbox"][0]["delivered_at"] == now[0]

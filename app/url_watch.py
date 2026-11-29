@@ -114,7 +114,7 @@ def status(store, owner, key, *, review_only=False):
                WHERE w.watch_id=? ORDER BY w.rowid DESC LIMIT 30""", (int(rookies.now().timestamp()) - FETCH_LEASE, key),
         )
         alerts = db.execute(
-            """SELECT a.kind,a.review_id,a.changes,a.generation,d.delivered_at FROM url_watch_alerts a
+            """SELECT a.id,a.kind,a.review_id,a.changes,a.generation,d.delivered_at FROM url_watch_alerts a
                LEFT JOIN watch_deliveries d ON d.collection='url-watch' AND d.alert_id=a.id
                WHERE a.watch_id=? ORDER BY a.id DESC LIMIT 30""",
             (key,),

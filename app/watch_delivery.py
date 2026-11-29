@@ -1,10 +1,10 @@
 import logging
 import os
 import sqlite3
-import time
 import uuid
 from contextlib import closing
 from dataclasses import dataclass, field
+from time import time
 
 import anyio
 import httpx
@@ -70,7 +70,7 @@ def claim(store, owner, now):
         row = db.execute(
             """WITH alerts AS (
                    SELECT 'watch' AS collection,a.id AS alert_id,a.watch_id,a.kind FROM watch_outbox a
-                   JOIN watch_targets t ON t.id=a.watch_id WHERE t.owner=? AND a.resolved_by IS NULL
+                   JOIN watch_targets t ON t.id=a.watch_id WHERE t.owner=? AND t.enabled=1 AND a.resolved_by IS NULL
                    UNION ALL
                    SELECT 'url-watch',a.id,a.watch_id,a.kind FROM url_watch_alerts a
                    JOIN url_watches t ON t.id=a.watch_id JOIN url_reviews r ON r.sequence=a.review_id
@@ -107,7 +107,7 @@ def settle(store, delivery, acknowledged, now):
 
 
 async def dispatch(store, destination, client):
-    delivery = await run_in_threadpool(claim, store, destination.owner, int(time.time()))
+    delivery = await run_in_threadpool(claim, store, destination.owner, int(time()))
     if delivery is None:
         return False
     payload = {"delivery_id": delivery.key, "collection": delivery.collection, "watch_id": delivery.watch_id,
@@ -120,7 +120,7 @@ async def dispatch(store, destination, client):
                 acknowledged = response.is_success and response.headers.get(ACK_HEADER) == delivery.key
     except (httpx.HTTPError, TimeoutError):
         pass
-    await run_in_threadpool(settle, store, delivery, acknowledged, int(time.time()))
+    await run_in_threadpool(settle, store, delivery, acknowledged, int(time()))
     return True
 
 

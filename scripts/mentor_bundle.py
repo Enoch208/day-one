@@ -13,7 +13,7 @@ RELEASE_FILES = (
     ".python-version", "pyproject.toml", "uv.lock",
     "app/__init__.py", "app/auth.py", "app/board.py", "app/fixture_cli.py", "app/main.py",
     "app/markdown_quickstart.py", "app/publication.py", "app/publication_art.py", "app/qualify_connector.py", "app/qualify_jev.py",
-    "app/watch.py", "app/watch_wake.py", "app/workspace.py",
+    "app/watch.py", "app/watch_delivery.py", "app/watch_wake.py", "app/workspace.py",
     "app/api/board.py", "app/api/owner.py", "app/api/publication.py", "app/api/run_control.py", "app/api/watch.py",
     "app/connectors/ollama.py", "app/docs_ingestion/fetch.py", "app/docs_ingestion/review.py", "app/handoff/studio.py",
     "app/handoff/fly_studio.py", "app/handoff/fly_studio_guest.py",
@@ -29,7 +29,6 @@ RELEASE_FILES = (
     "targets/owned_fixtures/calculator/example.py",
 )
 URL_WATCH_FILES = ("app/url_watch.py", "app/api/url_watch.py")
-WATCH_DELIVERY_FILES = ("app/watch_delivery.py",)
 
 
 def git(repo, *args):
@@ -42,7 +41,7 @@ def digest(data):
 
 def archive(repo):
     commit = git(repo, "rev-parse", "--verify", "HEAD^{commit}").decode().strip()
-    allowlist = RELEASE_FILES + URL_WATCH_FILES + WATCH_DELIVERY_FILES
+    allowlist = RELEASE_FILES + URL_WATCH_FILES
     tree = git(repo, "ls-tree", "-r", "-z", commit, "--", *allowlist)
     files = {}
     for entry in tree.split(b"\0"):
@@ -54,10 +53,7 @@ def archive(repo):
         if name not in allowlist or kind != b"blob" or mode not in {b"100644", b"100755"}:
             raise ValueError(f"Expected an allowlisted regular release file: {name}")
         files[name] = git(repo, "cat-file", "blob", blob.decode())
-    required = RELEASE_FILES
-    for group in (URL_WATCH_FILES, WATCH_DELIVERY_FILES):
-        if any(name in files for name in group):
-            required += group
+    required = allowlist if any(name in files for name in URL_WATCH_FILES) else RELEASE_FILES
     missing = set(required) - files.keys()
     if missing:
         raise ValueError("Missing committed release files: " + ", ".join(sorted(missing)))
