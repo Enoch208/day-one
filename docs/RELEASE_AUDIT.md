@@ -12,7 +12,7 @@
 | G7 · Watch | The signed one-shot wake reached Fly-reported cold Mentor, and the controlled alert was saved once after two attempts. [Watch evidence](FLY_QUALIFICATION.md#verified-fly-watch-wake-and-alert-delivery) |
 | G8 · Partner board | Fly.io, Ollama and TypeSafe passed eligible goals. Apify, Box and Pinecone await scoped sandbox access. [Six-partner board](PARTNER_BOARD.md#live-partner-qualification) |
 | G9 · Evidence integrity | The sealed holdout regenerated 13 of 14 verified recoveries and zero false certifications across 13 replays. The false-success case was rejected. [Holdout](HELD_OUT_EVALUATION.md) |
-| G10 · Usability | The isolated rehearsal verified a reviewed replay, Observatory, proof and connector pages, local owner claim, badge/card and starter download. Public access for organizers remains pending. |
+| G10 · Usability | The isolated rehearsal verified a reviewed replay, Observatory, proof and connector pages, local owner claim, badge/card and starter download. A private Fly staging check returned HTTP 200 for the Observatory and evidence routes, and HTTP 401 for owner routes. Public access for organizers remains pending. |
 | G11 · Qualified depth | Both GPT-OSS variants independently recovered the calculator on Fly. Jev returned 15 validated held-out judgments. Three provider receipts remain open. [Models](MODEL_RECEIPTS.md#live-two-model-comparison-on-fly) · [Calibration](HELD_OUT_EVALUATION.md#jev-calibration) |
 
 ## Evidence pages and five-beat demo
@@ -20,7 +20,7 @@
 The current build serves the reviewed evidence on `/proof`, the machine-readable case ledger on `/proof.json` and connector results on `/connected`. The Observatory shows the same six reviewed outcomes when the bundle is enabled. The bundled copy contains sanitized observations and recorded evidence from the private release history.
 
 ```sh
-proof_sha=$(shasum -a 256 targets/release_evidence.json | cut -d' ' -f1)
+proof_sha=87f12eb360faaeee37e371d341bced1a4b962aa580ea4e3b0bd964e40f932847
 uv run --locked python -m scripts.verify_evidence --expect-sha256 "$proof_sha"
 DAY_ONE_PROOF_SHA256="$proof_sha" uv run --locked uvicorn app.main:app --host 127.0.0.1
 ```
@@ -34,5 +34,7 @@ Review the digest before enabling the pages on a host. A missing or different di
 | 00:25–00:45 | Owned calculator, two reproduced failures, typed insertion and clean pass |
 | 00:45–01:05 | Verified Studio claim and offline starter result |
 | 01:05–01:30 | Six-partner board and held-out evidence page |
+
+The private Fly staging run used runtime build `47ee920`. The Mentor source archive SHA-256 was `050bb7021a72e2d3fe4030895b617b5ef76a347797c098a354bf617f7dd75b4d`. The temporary Sprite was removed after the route checks. Both previously qualified Fly starters were replayed offline during rehearsal.
 
 The [submission draft](SUBMISSION_DRAFT.md) follows the official form fields. Public hosting, a tagged post and the organizer submission remain open.
