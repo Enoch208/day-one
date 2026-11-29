@@ -36,6 +36,8 @@
       {% endfor %}
     </dl>
     <p>Four owned fixture families. One Python command exited successfully but printed 21 instead of the expected 42. Day One caught the mismatch and left the cause unresolved. All 13 certified repairs passed independent replay.</p>
+    <p>In a later local regression check, removing the optional <code>legacy</code> argument restored 42. The change also produced the expected outputs for six other inputs in two independent passes.</p>
+    <a class="plain" href="/proof/python-wrong-result-regression.json">Inspect the follow-up regression →</a>
   </section>
   <section class="evidence-section" aria-labelledby="runtime">
     <h2 id="runtime">Models, profiles and Watch</h2>

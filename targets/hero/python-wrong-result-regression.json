@@ -1,0 +1,82 @@
+{
+  "case": "python-wrong-result",
+  "scope": "local retrospective regression",
+  "suite_sha256": "3eb0582549d05154a8142a555fca56754b13a9e5f82303ce78670cab130a83d4",
+  "original_stdout": "21\n",
+  "expected_stdout": "42\n",
+  "corrected_stdout": "42\n",
+  "recovered": true,
+  "development_probes": [
+    [
+      21,
+      "42\n"
+    ],
+    [
+      5,
+      "10\n"
+    ]
+  ],
+  "verification_probes": [
+    [
+      -9,
+      "-18\n"
+    ],
+    [
+      0,
+      "0\n"
+    ],
+    [
+      1,
+      "2\n"
+    ],
+    [
+      13,
+      "26\n"
+    ],
+    [
+      32,
+      "64\n"
+    ],
+    [
+      101,
+      "202\n"
+    ]
+  ],
+  "diagnosis": {
+    "baseline": {
+      "tested": 2,
+      "output_sha256": "7aa7273ec792cc820f62e4119eac2fac2f027369f536347745c80eadde371528",
+      "mismatches": [
+        21,
+        5
+      ]
+    },
+    "status": "VERIFIED_REPAIR",
+    "candidates": {
+      "omit legacy": {
+        "tested": 2,
+        "output_sha256": "8196485960a4053025888d3216cb8a5445b6877ea61b6df608fa6559d5a450fb",
+        "mismatches": []
+      }
+    },
+    "repeat": {
+      "tested": 2,
+      "output_sha256": "7aa7273ec792cc820f62e4119eac2fac2f027369f536347745c80eadde371528",
+      "mismatches": [
+        21,
+        5
+      ]
+    },
+    "selected_edit": "omit legacy",
+    "verification": {
+      "tested": 6,
+      "output_sha256": "477130b8f0e24ef9b48f545a1b013112fa0704cb4a9d8b3f8551720127535133",
+      "mismatches": []
+    },
+    "replay": {
+      "tested": 6,
+      "output_sha256": "477130b8f0e24ef9b48f545a1b013112fa0704cb4a9d8b3f8551720127535133",
+      "mismatches": []
+    }
+  }
+}

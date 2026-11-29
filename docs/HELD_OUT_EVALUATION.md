@@ -70,3 +70,9 @@ This evaluates controlled configuration errors on one real SDK. The three faults
 curl -fsS https://spec.commonmark.org/0.31.2/spec.json -o /tmp/commonmark-0.31.2.json
 uv run --locked python -m app.verifier.output_repair --spec /tmp/commonmark-0.31.2.json
 ```
+
+## Retesting the original missed case
+
+The local follow-up reproduced the exit-zero, output-21 mismatch in the frozen Python case. A bounded command edit removed the optional `legacy` argument, with the program, SDK and input file held fixed. The selection checks used 21 and 5. Fresh workspaces verified six additional inputs (−9, 0, 1, 13, 32 and 101) and repeated the results independently. The original case subsequently returned its required 42. This is a retrospective regression check informed by the published miss. [Recorded witnesses](../targets/hero/python-wrong-result-regression.json)
+
+Run `uv run --locked python -m app.verifier.wrong_result_regression` to reproduce the local record. The original sealed evaluation still measures 13/14.

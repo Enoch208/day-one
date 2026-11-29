@@ -88,6 +88,6 @@
   <div class="folds" aria-hidden="true"><canvas></canvas>{% for i in range(18) %}<i style="--fold:{{ i }}"></i>{% endfor %}</div>
   {% if evidence %}
   {% set recovery = evidence.heldout.metrics.verified_recovery %}{% set errors = evidence.heldout.metrics.false_certification %}
-  <dl class="metric-list"><div><dt>Reviewed partner passes</dt><dd>{{ statuses.values()|selectattr('state','equalto','PASS')|list|length }} / {{ targets|length }}</dd></div><div><dt>Verified holdout recoveries</dt><dd>{{ recovery.numerator }} / {{ recovery.denominator }}</dd></div><div><dt>False certifications in replay</dt><dd>{{ errors.numerator }} / {{ errors.denominator }}</dd></div></dl>{% endif %}
+  <dl class="metric-list"><div><dt>Reviewed partner passes</dt><dd>{{ statuses.values()|selectattr('state','equalto','PASS')|list|length }} / {{ targets|length }}</dd></div><div><dt><a href="/proof#holdout">Verified holdout recoveries</a></dt><dd>{{ recovery.numerator }} / {{ recovery.denominator }}</dd></div><div><dt>False certifications in replay</dt><dd>{{ errors.numerator }} / {{ errors.denominator }}</dd></div></dl>{% endif %}
 </section>
 {% endblock %}

@@ -41,34 +41,37 @@ def witness(disabled, examples):
 
 
 def diagnose(disabled, checks, independent):
+    candidates = {rule: [item for item in disabled if item != rule] for rule in RULES}
+    return verify_candidates(disabled, candidates, checks, independent, witness, "proposed_rule")
+
+
+def verify_candidates(baseline, candidates, checks, independent, observe, proposal_field):
+    """Compare only reviewed alternatives. Both fresh verification arms must agree."""
     if not checks or not independent:
         raise ValueError("Both selection and verification require examples")
-    original = witness(disabled, checks)
+    original = observe(baseline, checks)
     record = {"baseline": original, "status": "ABSTAIN", "candidates": {}}
     if not original["mismatches"]:
-        independent_run = witness(disabled, independent)
+        independent_run = observe(baseline, independent)
         record.update(verification=independent_run,
                       status="CLEAN" if not independent_run["mismatches"] else "ABSTAIN")
         return record
-    repeat = record["repeat"] = witness(disabled, checks)
+    repeat = record["repeat"] = observe(baseline, checks)
     if original != repeat:
         return record
     matched = []
-    # The same three possible edits are tried in every scenario. Only outputs
-    # select an edit. The selector receives no upstream expected HTML.
-    for rule in RULES:
-        proposal = [item for item in disabled if item != rule]
-        evidence = record["candidates"][rule] = witness(proposal, checks)
+    for rule, proposal in candidates.items():
+        evidence = record["candidates"][rule] = observe(proposal, checks)
         if not evidence["mismatches"]:
             matched.append((rule, proposal))
     if len(matched) != 1:
         return record
     rule, proposal = matched[0]
-    record["proposed_rule"] = rule
-    verification = record["verification"] = witness(proposal, independent)
+    record[proposal_field] = rule
+    verification = record["verification"] = observe(proposal, independent)
     if verification["mismatches"]:
         return record
-    replay = record["replay"] = witness(proposal, independent)
+    replay = record["replay"] = observe(proposal, independent)
     if verification == replay:
         record["status"] = "VERIFIED_REPAIR"
     return record

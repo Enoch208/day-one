@@ -141,13 +141,23 @@ def replay_quickstart(request: Request, sdk: SDK, run: bool = False):
     }, headers=HEADERS)
 
 
+def reviewed_report(name, digest):
+    try:
+        report = (STARTER.parent / name).read_bytes()
+    except OSError:
+        report = b""
+    if hashlib.sha256(report).hexdigest() != digest:
+        raise HTTPException(404, "Evaluation unavailable", headers=HEADERS)
+    return Response(report, media_type="application/json", headers=HEADERS)
+
+
 @router.get("/proof/markdown-profile-check.json")
 def markdown_profile_check():
     require_sdk("markdown", require_proof())
-    try:
-        report = (STARTER.parent / "markdown-profile-check.json").read_bytes()
-    except OSError:
-        report = b""
-    if hashlib.sha256(report).hexdigest() != "a93e8381fe1a256790d8cf1498df2ecc1acfbafda38b0179451ca1fcfa2765f7":
-        raise HTTPException(404, "Evaluation unavailable", headers=HEADERS)
-    return Response(report, media_type="application/json", headers=HEADERS)
+    return reviewed_report("markdown-profile-check.json", "a93e8381fe1a256790d8cf1498df2ecc1acfbafda38b0179451ca1fcfa2765f7")
+
+
+@router.get("/proof/python-wrong-result-regression.json")
+def wrong_result_regression():
+    require_proof()
+    return reviewed_report("python-wrong-result-regression.json", "8b7306cd7f1d8de7e22fc3e2d6bb0f950069fd4157b7168f4809029904d506c9")
