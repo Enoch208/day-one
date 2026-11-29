@@ -41,7 +41,7 @@ python3 -I -S ./markdown-starter-replay/run.py
 
 ## Open gates
 
-Jev judgment, restricted worker dispatch, isolation qualification and live Studio claim remain open. The live native repair below covers the owned calculator. [Ollama setup and qualification](CONNECTOR_REPAIR.md)
+Restricted worker dispatch, isolation qualification and live Studio claim remain open. The live native checks below cover the owned calculator. [Connector setup and qualification](CONNECTOR_REPAIR.md)
 
 ## Ollama gateway reachability
 
@@ -58,3 +58,19 @@ After $5 in one-time Ollama credits posted, release `b3241c6` ran on a private M
 The frozen repair packet has SHA-256 `1e44408614f6e73070cb8190311840577dfd3dcdf0b16daeb24e206b563164ac`. The operator’s loopback export client did not forward the secure session cookie on its download request. The private controller reconstructed the packet from the saved native receipt, matched the recorded digest, and rebuilt a starter ZIP that independently returned `42`. The reconstructed ZIP has SHA-256 `9cc115ee19bf6689f8b63795f81262237db541e3659e0f8570f1ec8a375fac7c`.
 
 The funded check ran from 01:58:52 to 01:59:27 WAT. The temporary Mentor was removed and the original deny-all connector policy was restored. The final organization inventory showed zero Sprites. Estimated full-capacity Fly usage for this check was less than $0.01 before tax, separate from the prepaid Ollama credit. [Fly Sprites pricing](https://fly.io/sprites/#pricing)
+
+## Verified live Jev judgment
+
+On 29 November 2026, release `689c284` ran on a temporary private Linux Mentor. The funded TypeSafeAI connector allowed only the Mentor’s unique label and the exact paths `/v1/models` and `/v1/systemone`. The catalog returned HTTP 200. One `jev-1.14.0` inference returned HTTP 200 in 338 ms and reported 698 input tokens and 180 output tokens. [Fly Jev connector](https://fly.io/sprites/jev/)
+
+| Question | Validated answer |
+| --- | --- |
+| Fault | `ENVIRONMENT_MISMATCH` with 0.51 class probability and 0.45 provider confidence |
+| Newcomer | 0.79 probability of yes |
+| Severity | 3.72 of 5 with 0.38 provider confidence |
+| Success | 0.53 probability of yes |
+| Human step | 0.07 probability of yes |
+
+The policy abstained on attribution and kept `ORACLE_PASS` from the verified calculator proof. The owner API’s repeated POST and GET returned the same judgment, and a service restart returned the byte-identical qualification receipt for the same request key. The CLI verified the stored receipt and proof digests before reporting `VERIFIED_FLY_JEV_JUDGMENT`. The final qualification SHA-256 is `bfc84bf96320b2e8919845340343b570fd1f8b4bc7c6d69cb19b40fc8c83a258`. This single sampled fixture qualifies the typed adapter. Held-out calibration remains pending.
+
+The run took about 29 seconds, from 02:16:03 to 02:16:32 WAT. The temporary Mentor was removed, the connector returned to deny-all, and the final organization inventory showed zero Sprites.

@@ -4,7 +4,7 @@ The owner dashboard drives the approved local request, independent repair check,
 
 ## Progress map
 
-**29 November 2026 · 5 of 14 implementation tickets demonstrated (36%) · 0 live Studio handoffs.** Each Appendix A.1 ticket carries one point when its stated acceptance check passes. Partial work earns zero points. Tickets differ in size, so this percentage measures demonstrated scope. Remaining effort and competition results are separate measures.
+**29 November 2026 · 6 of 14 implementation tickets demonstrated (43%) · 0 live Studio handoffs.** Each Appendix A.1 ticket carries one point when its stated acceptance check passes. Partial work earns zero points. Tickets differ in size, so this percentage measures demonstrated scope. Remaining effort and competition results are separate measures.
 
 | Tickets | Progress | What the evidence shows |
 | --- | --- | --- |
@@ -14,7 +14,8 @@ The owner dashboard drives the approved local request, independent repair check,
 | T01, T04 · Fly platform and runner | 0/2 | Fly accepted all three private roles. On Mentor, an approved request survived a forced service exit and the calculator returned 42 in one attempt. Rookie passed 20 marker restores. The instrumented series retained the same boot ID across all ten restores. Restricted worker dispatch and full isolation qualification are pending. [Live qualification](FLY_QUALIFICATION.md) |
 | T07 · Reproducible repair packet | 1/1 | A and A′ reproduced the missing SDK, X and B passed, and a separate process replayed the patch from its checksum-bound private packet. [Packet tests](../tests/integration/test_repair_packet.py) |
 | T09 · Owner dashboard and reviewed replay | 1/1 | Browser-tested sign-in, plan approval, baseline execution, repair, Studio claim, publication preview, approval and revocation on a disposable local server. Separate tests verify isolation across owners, cancellation and a public projection that excludes private evidence. [Workspace tests](../tests/integration/test_workspace.py) and [publication tests](../tests/integration/test_publications.py) |
-| T06, T08 · Native repair and Studio handoff | 0/2 | A private Mentor verified a real Ollama repair on the owned calculator. The separate Jev qualification and a live owner claim on Studio remain open. Rookie and Studio independently rendered the pinned Markdown guide, and calculator owners can export verified starters while Studio is occupied. [Live qualification](FLY_QUALIFICATION.md#verified-native-ollama-repair) |
+| T06 · Native repair and typed Jev judgments | 1/1 | A private Mentor verified a real Ollama repair and a separate live Jev response with all five typed answers. The policy withheld fault attribution and kept the deterministic pass. The Jev receipt survived a service restart. [Native repair](FLY_QUALIFICATION.md#verified-native-ollama-repair) · [Live Jev judgment](FLY_QUALIFICATION.md#verified-live-jev-judgment) |
+| T08 · Studio handoff | 0/1 | Rookie and Studio independently rendered the pinned Markdown guide, and calculator owners can export verified starters while Studio is occupied. The live owner claim remains open. [Live Studio evidence](FLY_QUALIFICATION.md) |
 | T10, T11 · Watch and six partner goals | 0/2 | Signed wakes coalesce local checks, apply the WAT window and record confirmed incidents. A separate source-only wake retrieved the approved public Ollama quickstart and matched its preflight hash. Changed documents return to owner review. Six private board rows distinguish source inspection, approval and a blocked request. A scheduled cold wake on Fly, external alert delivery and partner goal executions remain open. [Watch](WATCH.md) and [partner board](PARTNER_BOARD.md) |
 | T12–T14 · Comparisons, evaluation and submission | 0/3 | The development suite regenerated one clean pass, one independently replayed repair and two local Studio smoke passes. A read-only audit verified the claimed Studio and exported starter. Local model-receipt comparison, dated cards and badges are available. Live model/profile comparisons, held-out evaluation, provider evidence and submission remain open. |
 
@@ -43,7 +44,7 @@ Implemented through the [local fixture CLI](../README.md#run-the-local-fixture).
 
 **Ollama qualification checklist finished (6/6).** Local checks cover (1) gateway request shape and secret-free input, (2) typed patch or abstention, (3) independent X/B verification, (4) durable one-call reservation and replay, and (5) the operator command through the owner API. The funded Mentor run cleared the sixth check through a real gateway response and an independently verified B receipt. [Native repair evidence](FLY_QUALIFICATION.md#verified-native-ollama-repair)
 
-Jev qualification is the remaining acceptance check for T06. The operator command passed tests for all five typed questions, the deterministic oracle and receipt reuse across restart. TypeSafe requires a funded account to create an API key. The approved credit purchase was declined, so the Fly connector is still pending. The next Studio milestone is a live owner claim after an independent rebuild. [Jev qualification](CONNECTOR_REPAIR.md#qualify-jev-through-fly)
+The funded TypeSafeAI connection verified all five typed questions on a private Mentor. The assessment used the frozen calculator proof, and the CLI recovered the same receipt after restart. The next Studio milestone is a live owner claim after an independent rebuild. [Live Jev judgment](FLY_QUALIFICATION.md#verified-live-jev-judgment)
 
 ## First live demonstration
 

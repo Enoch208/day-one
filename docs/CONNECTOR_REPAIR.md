@@ -45,3 +45,5 @@ uv run --locked python -m app.qualify_jev --request-key jev-qualification-1 --al
 ```
 
 The optional `--db` path must refer to the service database. `VERIFIED_FLY_JEV_JUDGMENT` marks a successful typed receipt. If the credential or service is unavailable, the local rule remains unscored and the qualification records `INCONCLUSIVE`. HTTP 402 requires funding before retrying under a fresh request key. [TypeSafe payment status](https://help.typesafe.ai/articles/5505198974-what-s-a-402-error-and-how-can-i-add-more-credits)
+
+The 29 November check accepted five typed answers and recovered the same judgment after a Mentor restart. [Live Jev evidence](FLY_QUALIFICATION.md#verified-live-jev-judgment)
