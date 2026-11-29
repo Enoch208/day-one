@@ -59,18 +59,18 @@ async def nightly(store,body,signature):
     return {"watch_id":"catalog","kind":body.kind,"event_id":body.event_id,"checks":results}
 
 
-def classify(receipt,rookie,connection,mentor):
+def classify(receipt,rookie,connection,mentor, *, deadline=None):
     """Send an operator-approved public rehearsal's failure metadata to the typed classifier."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",connection):
         raise ValueError("Invalid Jev connection")
     failures=[{key:arm.get(key) for key in ("label","exit","error","missing_import")}
-              for arm in receipt.get("attempts",[]) if arm.get("label") not in {"PASS","FIXED"}]
+              for arm in receipt.get("attempts",[]) if arm.get("label") in {"FAILED","OUTPUT MISMATCH","BLOCKED"}]
     if not failures:
         return None
     question={"fault":jev.QUESTIONS["fault"]}
     body={"state":{"attempts":failures,"final_label":receipt["label"],"system":"Linux","network":"PyPI wheels only"},
           "questions":question,"model":jev.MODEL}
-    until=time.time()+25
+    until=min(time.time()+25,deadline if deadline is not None else float("inf"))
     with visitor_fly.grant(rookie,connection,mentor,until,endpoint="/v1/systemone"):
         raw=visitor_fly.call(rookie,["exec","-o",rookie.org,"-s",mentor,"--stdin","--no-port-forward","--",
                  "curl","--silent","--fail","--noproxy","*","--max-time","15","--max-filesize","32768",

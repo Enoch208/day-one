@@ -27,6 +27,7 @@ byId('inspect').onsubmit = async event => {
   byId('blocks').hidden = true;
   byId('download').hidden = true;
   byId('receipt').replaceChildren();
+  byId('timeline').replaceChildren();
   message('Fetching the documentation…');
   try {
     const data = await request('inspect', {url: byId('url').value});
@@ -66,6 +67,12 @@ byId('inspect').onsubmit = async event => {
 async function follow(id) {
   const row = await request('run/' + id);
   message(row.label + (row.position ? ' · position ' + row.position : '') + (row.reason ? ' · ' + row.reason : ''));
+  const timeline = byId('timeline');
+  timeline.replaceChildren(...(row.events || []).map(event => {
+    const li = document.createElement('li');
+    li.append(event.seconds.toFixed(1) + ' s · ' + event.stage);
+    return li;
+  }));
   if (Object.hasOwn(row, 'position')) {
     await new Promise(resolve => setTimeout(resolve, 1300));
     return follow(id);
@@ -75,6 +82,18 @@ async function follow(id) {
     line.textContent = 'Restored ' + attempt.checkpoint + ' in ' + (attempt.restore_ms/1000).toFixed(1) + ' s' + (Number.isInteger(attempt.exit) ? ' · exit ' + attempt.exit : '') + ' · ' + attempt.label +
       (attempt.missing_import ? ' · missing ' + attempt.missing_import : '') + (attempt.repair ? ' → ' + attempt.repair : '');
     byId('receipt').append(line);
+  }
+  if (row.jev) {
+    const judgment = document.createElement('p');
+    judgment.textContent = 'Jev assessment · ' + row.jev.category;
+    byId('receipt').append(judgment);
+  }
+  if (row.matched_output) {
+    const heading = document.createElement('h3');
+    heading.textContent = 'Output matched the documentation';
+    const output = document.createElement('pre');
+    output.textContent = row.matched_output;
+    byId('receipt').append(heading, output);
   }
   if (row.download) {
     byId('download').href = '/quickstart/run/' + id + '/starter.zip';

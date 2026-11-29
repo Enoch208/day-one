@@ -256,7 +256,20 @@ def execute(example, update, *, rookie=None, deadline=None, reserved_dollars=0):
     until = min(time.time()+90, deadline if deadline is not None else float("inf"))
     token = fly_rookie.CONTROL_DEADLINE.set(time.monotonic()+max(0,until-time.time()))
     try:
-        return execute_arms(rookie, example, update, until, reserved_dollars)
+        receipt,archive = execute_arms(rookie, example, update, until, reserved_dollars)
+        connection=os.getenv("DAY_ONE_VISITOR_JEV","")
+        if connection and until-time.time()>12 and any(arm["label"] in {"FAILED","BLOCKED","OUTPUT MISMATCH"} for arm in receipt["attempts"]):
+            from app import visitor_catalog
+            reviewed=json.loads(visitor_catalog.CATALOG.read_text())
+            if any(row["snapshot"]==example.snapshot and row["blocks"]==list(example.anchors) for row in reviewed):
+                update("Classifying the observed failure with Jev")
+                mentor=os.getenv("DAY_ONE_VISITOR_MODEL_SPRITE","")
+                try:
+                    receipt["jev"]=visitor_catalog.classify(receipt,rookie,connection,mentor,deadline=until)
+                except (ValueError,OSError,KeyError):
+                    # A classifier cannot overturn the independent observed result.
+                    receipt["jev"]={"category":"Unassessed"}
+        return receipt,archive
     finally:
         fly_rookie.CONTROL_DEADLINE.reset(token)
 
@@ -280,16 +293,25 @@ def execute_arms(rookie, example, update, until, reserved_dollars):
         label = current.verdict(result["exit"], result["stdout"], changed=bool(attempt))
         if label in {"PASS","FIXED"} and not result["matched"]:
             label = "OUTPUT MISMATCH"
-        receipt["attempts"].append({"checkpoint": rookie.checkpoint, "restore_ms":result.get("restore_ms"), "exit": result["exit"], "label": label,
+        diagnostic = result["error"]
+        if result["missing"]:
+            diagnostic += " · missing " + result["missing"]
+        if result.get("parameter"):
+            diagnostic += " · missing argument " + result["parameter"]
+        receipt["attempts"].append({"diagnostic":diagnostic,"checkpoint": rookie.checkpoint, "restore_ms":result.get("restore_ms"), "exit": result["exit"], "label": label,
                                     "output_sha256": hashlib.sha256(result["stdout"].encode()).hexdigest(),
                                     "error": result["error"], "missing_import": result["missing"],
                                     "program_sha256": hashlib.sha256(current.script().encode()).hexdigest()})
         if label in {"FIXED", "PASS", NO_OUTPUT}:
+            if label in {"PASS","FIXED"}:
+                # Only a literal already present in the reviewed public page can
+                # be returned here. Match every byte before exposing a preview.
+                receipt["matched_output"] = "".join(s.expected or "" for s in current.steps)[:1200]
             archive = starter(current, result["requirements"], label)
             break
         if attempt == 2 or not result["error"] and label != "OUTPUT MISMATCH":
             break
-        update(f'First run failed · {result["error"] or label} · checking a repair' if not attempt else "Repair did not pass · checking a second proposal")
+        update(f'First run failed · {diagnostic or label} · checking a repair' if not attempt else "Repair did not pass · checking a second proposal")
         choice = propose(rookie, current, result, until)
         if choice.get("action") == "stop":
             break

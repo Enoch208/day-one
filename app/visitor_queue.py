@@ -41,6 +41,8 @@ class VisitorQueue:
         self.downloads = {}
         self.active = None
         self.stage = ""
+        self.events = []
+        self.started = 0.0
         self.closing = False
         self.guard = store.path.with_suffix(".visitor-service.lock").open("a")
         try:
@@ -109,7 +111,7 @@ class VisitorQueue:
             if row[0]:
                 return {**json.loads(row[0]), "download": (session,token) in self.downloads}
             if self.active == token:
-                return {"label":self.stage,"position":0}
+                return {"label":self.stage,"position":0,"events":self.events.copy()}
             position = next((i for i,(key,*_) in enumerate(self.pending,1) if key==token), None)
             return {"label":"Queued","position":position}
 
@@ -122,6 +124,7 @@ class VisitorQueue:
     def status(self, label):
         with self.lock:
             self.stage = label
+            self.events.append({"seconds":round(time.monotonic()-self.started,1),"stage":label})
 
     def work(self):
         while True:
@@ -134,6 +137,8 @@ class VisitorQueue:
                     continue
                 token,session,example = self.pending.popleft()
                 self.active, self.stage = token, "Waiting for the Rookie"
+                self.events=[]
+                self.started=time.monotonic()
             archive = None
             try:
                 with self.store.lock_worker():
@@ -149,6 +154,7 @@ class VisitorQueue:
             except Exception:
                 result = {"label":"INCONCLUSIVE","reason":"Run deadline or worker qualification could not be confirmed"}
             with self.lock:
+                result["events"]=self.events.copy()
                 if archive:
                     self.downloads[(session,token)] = (time.monotonic()+TTL,archive)
                 with closing(self.store.connect()) as db,db:

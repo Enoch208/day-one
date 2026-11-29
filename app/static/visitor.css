@@ -7,3 +7,6 @@
 .visitor-workspace #status[data-tone="success"] { color: #155830; background: #d5f5d9; }
 .visitor-workspace #receipt p { padding-block: .65rem; border-bottom: 1px solid #dce2d9; }
 .visitor-workspace #download { margin-block: 1rem; }
+.visitor-workspace #timeline:not(:empty) { max-width: 54rem; margin-block: 1rem 2rem; padding-inline-start: 1.5rem; }
+.visitor-workspace #timeline li { padding-block: .45rem; font-variant-numeric: tabular-nums; }
+.visitor-workspace #receipt pre { padding: 1rem; background: #edf7eb; }
