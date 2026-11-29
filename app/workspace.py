@@ -10,6 +10,7 @@ from fastapi.templating import Jinja2Templates
 
 from app import board, guest_trial, url_watch, watch
 from app.api.owner import COOKIE, DB, OwnedRequest, Owner
+from app.reviewed_evidence import matches_pyyaml_example
 from app.api.watch import call
 from app.docs_ingestion.review import SEEDS
 from app.orchestrator.fixture import GUIDES
@@ -68,6 +69,7 @@ def detail(request: Request, key: OwnedRequest, identity: Owner, db: DB):
         handoff = conn.execute("SELECT state,generation,receipt FROM local_handoffs WHERE request_id=?", (key,)).fetchone()
     return templates.TemplateResponse(request, "run.html", {
         "page": "workspace", "report": report, "fixture": fixture, "guest": guest_trial.is_guest(identity), "watch_base": "/api/watch" if fixture else "/api/url-watch",
+        "pyyaml_match": not fixture and matches_pyyaml_example(report["plan"]),
         "proof": json.loads(result["receipt"]) if result else None, "subscription": subscription,
         "handoff": {**dict(handoff), "receipt": json.loads(handoff["receipt"])} if handoff else None,
     })
@@ -85,4 +87,5 @@ def watch_activity(request: Request, kind: Literal["source", "fixture"], watch_i
     ))
     return templates.TemplateResponse(request, "watch_activity.html", {
         "history": history, "source": source, "current": current, "pending": pending,
+        "pyyaml_match": source and matches_pyyaml_example(current["plan"]),
     }, headers={"Cache-Control": "private, no-store"})

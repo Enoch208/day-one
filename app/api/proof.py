@@ -1,8 +1,6 @@
 import ast
 import hashlib
 import io
-import json
-import os
 import zipfile
 from pathlib import Path
 from typing import Literal
@@ -14,25 +12,11 @@ from fastapi.templating import Jinja2Templates
 
 from app import markdown_quickstart, quickstart_inputs
 
+from app.reviewed_evidence import FILE, PYYAML_STARTER_SHA256, reviewed
+
 router = APIRouter()
 templates = Jinja2Templates(directory=Path(__file__).resolve().parents[1] / "templates")
-FILE = Path(__file__).resolve().parents[2] / "targets/release_evidence.json"
 HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
-
-
-def reviewed():
-    expected = os.getenv("DAY_ONE_PROOF_SHA256")
-    if not expected:
-        return None
-    try:
-        raw = FILE.read_bytes()
-    except OSError:
-        return None
-    digest = hashlib.sha256(raw).hexdigest()
-    if digest != expected:
-        return None
-    data = json.loads(raw)
-    return {**data, "artifact_sha256": digest}
 
 
 def require_proof():
@@ -92,7 +76,7 @@ OFFLINE_DIGESTS = {
 def require_sdk(sdk, evidence):
     if sdk == "pyyaml":
         hero = evidence.get("hero", {})
-        if hero.get("starter_sha256") == "4ddee15da4ca0f016fe384a064387022d9c75f20744673ff90dc7abcd09b73f5":
+        if hero.get("starter_sha256") == PYYAML_STARTER_SHA256:
             return
     elif evidence.get("markdown", {}).get("dependency") == "markdown-it-py " + markdown_quickstart.REVIEWED_VERSION:
         return

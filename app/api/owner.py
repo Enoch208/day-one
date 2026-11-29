@@ -10,6 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from app import guest_trial
+from app.reviewed_evidence import matches_pyyaml_example
 from app.auth import SESSION_SECONDS, OwnerStore
 from app.docs_ingestion import fetch as documents, review
 from app.handoff import studio
@@ -106,7 +107,10 @@ async def preflight(body: Guide | review.Candidate, identity: Owner, db: DB):
         sequence = await run_in_threadpool(review.current_sequence, db, identity, source)
         snapshot = await documents.fetch(source, body.redirect_hosts)
         plan = await run_in_threadpool(review.make_plan, body, goal, snapshot)
-        return await run_in_threadpool(review.record, db, identity, plan, snapshot, sequence)
+        saved = await run_in_threadpool(review.record, db, identity, plan, snapshot, sequence)
+        if await run_in_threadpool(matches_pyyaml_example, plan):
+            saved["reviewed_example"] = "pyyaml"
+        return saved
     plan = preview(body.guide)
     return {"revision": revision(plan), "plan": plan}
 

@@ -35,6 +35,7 @@
     <p id="action-status" role="status"></p><script type="module" src="/static/owner.js"></script>
     {% endif %}
   </section>
+  {% if pyyaml_match %}{% include "matched_example.html" %}{% endif %}
   {% else %}
   <section class="evidence-section"><h2>Recorded runs</h2>
     <ul class="request-list">{% for run in history.runs %}<li><a href="/app/requests/{{ run.request_id }}">{{ run.day }} · {{ run.state|lower }} →</a></li>{% else %}<li>No runs recorded.</li>{% endfor %}</ul>

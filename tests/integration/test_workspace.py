@@ -58,3 +58,61 @@ async def test_workspace_controls_private_receipts_and_cached_pages(tmp_path, mo
         assert "Download verified starter" in (await first.get(path)).text
         assert (await first.delete("/api/session")).status_code == 204
         assert key not in (await first.get("/app")).text and (await first.get(path)).status_code == 401
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("anyio_backend", ["asyncio"])
+async def test_owner_can_follow_a_matching_snapshot_to_the_reviewed_example(tmp_path, monkeypatch):
+    import hashlib
+    import json
+
+    from app import reviewed_evidence as proof
+    from app.docs_ingestion import fetch
+
+    origin = "https://workspace.test"
+    monkeypatch.setenv("DAY_ONE_DB", str(tmp_path / "requests.db"))
+    monkeypatch.setenv("DAY_ONE_ORIGIN", origin)
+    evidence = json.loads(proof.FILE.read_bytes())
+    source = evidence["hero"]["source"]
+    url = source["url"]
+    body = b"<pre>yaml.load(document)</pre>"
+    source["sha256"] = hashlib.sha256(body).hexdigest()
+    manifest = tmp_path / "reviewed.json"
+    manifest.write_text(json.dumps(evidence))
+    monkeypatch.setattr(proof, "FILE", manifest)
+    monkeypatch.setenv("DAY_ONE_PROOF_SHA256", hashlib.sha256(manifest.read_bytes()).hexdigest())
+
+    async def snapshot(url, redirect_hosts):
+        return fetch.Snapshot((url,), "text/html", body)
+
+    monkeypatch.setattr(fetch, "fetch", snapshot)
+    async with app.router.lifespan_context(app), httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url=origin, headers={"Origin": origin},
+    ) as client:
+        token = app.state.owners.create_owner("owner")
+        await client.post("/api/session", headers={"Authorization": "Bearer " + token})
+        goal = "My separate goal has no qualified runner"
+        draft = (await client.post("/api/preflight", json={"url": url, "goal": goal})).json()
+        assert draft["reviewed_example"] == "pyyaml" and "reviewed_example" not in draft["plan"]
+        for mismatch in ({"final_url": url + "/"}, {"media_type": "text/plain"}, {"profile": "bare"}):
+            assert not proof.matches_pyyaml_example({**draft["plan"], **mismatch})
+        approval = (await client.post("/api/approvals", json={
+            "revision": draft["revision"], "review_id": draft["review_id"],
+        })).json()
+        revision = {"revision": approval["revision"]}
+        job = (await client.post("/api/requests", json={**revision, "idempotency_key": "sdk"})).json()
+        request_path = "/app/requests/" + job["request_id"]
+        page = (await client.get(request_path)).text
+        assert "Baseline blocked" in page and goal in page and "Replay the tutorial example" in page
+        assert "/proof/quickstarts/pyyaml/starter.zip" in page
+        watch = (await client.post("/api/url-watch", json=revision)).json()
+        watch_path = "/app/watches/source/" + watch["watch_id"]
+        assert "Replay the tutorial example" in (await client.get(watch_path)).text
+        mirror = (await client.post("/api/preflight", json={"url": "https://example.com/copy", "goal": goal})).json()
+        assert "reviewed_example" not in mirror
+        body += b"<!-- revised -->"
+        changed = (await client.post("/api/preflight", json={"url": url, "goal": goal})).json()
+        assert "reviewed_example" not in changed
+        monkeypatch.delenv("DAY_ONE_PROOF_SHA256")
+        for path in (request_path, watch_path):
+            assert "Replay the tutorial example" not in (await client.get(path)).text

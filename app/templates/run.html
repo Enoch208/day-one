@@ -38,6 +38,7 @@
       {% endif %}
     </section>
     <div class="panel-stack">
+      {% if pyyaml_match %}{% include "matched_example.html" %}{% endif %}
       {% if fixture and report.state in ['PASSED', 'FAILED'] %}
       <section class="panel">
         <h2>Verification</h2>

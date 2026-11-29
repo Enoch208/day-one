@@ -113,6 +113,9 @@ if (preflightForm) {
       key: crypto.randomUUID(),
     };
     renderPlan(result.plan);
+    find("#reviewed-example").hidden = result.reviewed_example !== "pyyaml";
+    find("#approve-request").textContent = result.plan.assessment?.execution === "BLOCKED"
+      ? "Approve and save request" : "Approve and queue";
     review.hidden = false;
   });
   onAction(find("#approve-request"), "click", async () => {

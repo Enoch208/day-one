@@ -11,7 +11,7 @@ from pathlib import Path
 
 RELEASE_FILES = (
     ".python-version", "pyproject.toml", "uv.lock",
-    "app/__init__.py", "app/auth.py", "app/board.py", "app/fixture_cli.py", "app/main.py",
+    "app/__init__.py", "app/reviewed_evidence.py", "app/auth.py", "app/board.py", "app/fixture_cli.py", "app/main.py",
     "app/markdown_quickstart.py", "app/publication.py", "app/publication_art.py", "app/qualify_connector.py", "app/qualify_jev.py",
     "app/guest_trial.py", "app/watch.py", "app/watch_delivery.py", "app/watch_wake.py", "app/workspace.py",
     "app/api/board.py", "app/api/guest.py", "app/api/proof.py", "app/api/owner.py", "app/api/publication.py", "app/api/run_control.py", "app/api/watch.py",
@@ -30,7 +30,7 @@ RELEASE_FILES = (
 )
 URL_WATCH_FILES = ("app/url_watch.py", "app/api/url_watch.py")
 OBSERVATORY_FILES = (
-    "app/static/observatory.css", "app/quickstart_inputs.py", "app/templates/quickstart_replay.html", "app/templates/watch_activity.html",
+    "app/static/observatory.css", "app/quickstart_inputs.py", "app/templates/quickstart_replay.html", "app/templates/matched_example.html", "app/templates/watch_activity.html",
     "targets/hero/pyyaml-watch.json", "targets/hero/python-wrong-result-regression.json", "targets/hero/markdown-profile-check.json", "targets/hero/markdown-conformance.json", "targets/hero/markdown-offline.zip", "targets/hero/pyyaml-offline.zip", "app/templates/run_stories.html", "app/static/draft.js", "app/static/lenis-LICENSE.txt", "app/static/day-one.svg", "app/static/technologies.svg",
     "app/static/fonts/dm-sans-latin.woff2", "app/static/fonts/dm-sans-OFL.txt",
     "app/static/fonts/geist-mono-latin.woff2", "app/static/fonts/geist-mono-OFL.txt",
