@@ -148,3 +148,17 @@ def test_model_grant_reconciles_ambiguous_revocation_and_preserves_other_grants(
     visitor_fly.clear_grant(lambda: state.copy(), policy, [])
     with pytest.raises(RuntimeError, match="cleanup"):
         visitor_fly.clear_grant(lambda: {"sprite_name_prefix":"other"}, policy, [])
+
+
+def test_fly_control_read_retries_transient_cli_failure_and_validates_reply(monkeypatch):
+    from app.orchestrator import fly_rookie
+    rookie = fly_rookie.FlyRookie("org", "rookie", "id", "python", "v1", "digest")
+    attempts = []
+    def read(args):
+        attempts.append(args)
+        if len(attempts) == 1:
+            raise fly_rookie.FlyRookieBoundaryError("Transport unavailable")
+        return '{"status":"available"}'
+    monkeypatch.setattr(fly_rookie, "command", read)
+    assert rookie.read("/usage") == {"status": "available"}
+    assert len(attempts) == 2 and attempts[0] == attempts[1]

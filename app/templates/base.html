@@ -28,7 +28,7 @@
         <a href="/#registry">Quickstarts</a>
         {% if evidence %}<a href="/proof">Verified evidence</a>{% endif %}
         {{ raised_link("/app", "Workspace", "nav-login", false) }}
-        {{ raised_link("/app/requests/new", "Get started", "nav-start", false) }}
+        {{ raised_link("/quickstart" if request.app.state.visitor else "/app/requests/new", "Get started", "nav-start", false) }}
       </nav>
     </details>
     <nav class="nav-desktop" aria-label="Primary">
@@ -38,7 +38,7 @@
       <a href="/#registry">Quickstarts</a>
       {% if evidence %}<a href="/proof">Verified evidence</a>{% endif %}
       {{ raised_link("/app", "Workspace", "nav-login", false) }}
-      {{ raised_link("/app/requests/new", "Get started", "nav-start", false) }}
+      {{ raised_link("/quickstart" if request.app.state.visitor else "/app/requests/new", "Get started", "nav-start", false) }}
     </nav>
   </div>
 </header>

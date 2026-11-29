@@ -11,10 +11,15 @@
       <span class="scene-tooltip" aria-hidden="true" hidden></span>
     </div>
     <div class="hero-intro">
-      <p>Day One tests your SDK quickstart on a clean machine and rebuilds the verified setup in a workspace you can take over.</p>
+      {% if visitor_mode %}<p>Paste a Python quickstart. Day One runs the example on a clean Fly Sprite, tests a repair if it fails, and packages the working code for you.</p>
+      {% else %}<p>Day One tests your SDK quickstart on a clean machine and rebuilds the verified setup in a workspace you can take over.</p>{% endif %}
       <div class="cta-pair">
-        {% if hero %}{{ raised_link("/proof/quickstarts/pyyaml", "See the PyYAML repair", "button") }}{% endif %}
-        {% if visitor_mode %}{{ raised_link("/quickstart", "Try your quickstart", "button") }}{% elif trial %}<form method="post" action="/try" class="inline-form"><button type="submit" class="button{% if hero %} secondary{% endif %} raised-link"><span class="raised-face"><span>Try the calculator</span><span class="moving-chevron" aria-hidden="true"></span></span></button></form>{% else %}{{ raised_link("/app/requests/new", "Start a first run", "button secondary" if hero else "button") }}{% endif %}
+        {% if visitor_mode %}{{ raised_link("/quickstart", "Try your quickstart", "button") }}{% endif %}
+        {% if hero %}{{ raised_link("/proof/quickstarts/pyyaml", "See the PyYAML repair", "button secondary" if visitor_mode else "button") }}{% endif %}
+        {% if not visitor_mode %}
+          {% if trial %}<form method="post" action="/try" class="inline-form"><button type="submit" class="button{% if hero %} secondary{% endif %} raised-link"><span class="raised-face"><span>Try the calculator</span><span class="moving-chevron" aria-hidden="true"></span></span></button></form>
+          {% else %}{{ raised_link("/app/requests/new", "Start a first run", "button secondary" if hero else "button") }}{% endif %}
+        {% endif %}
         {% if not hero %}{{ raised_link("/proof" if evidence else "#registry", "Verified evidence" if evidence else "Explore quickstarts", "button secondary") }}{% endif %}
       </div>
     </div>
@@ -52,7 +57,7 @@
       <div class="workflow-example"><small>Example task</small><h3 data-example>Review a quickstart</h3></div>
       <strong class="workflow-caption" data-title>Review the plan.</strong>
       <p data-detail>Mentor records the source, the expected result, and the permissions for each step before queuing the run.</p>
-      {{ raised_link("/app/requests/new", "Prepare a quickstart", "button") }}
+      {{ raised_link("/quickstart" if visitor_mode else "/app/requests/new", "Prepare a quickstart", "button") }}
     </div>
   </div>
 </section>

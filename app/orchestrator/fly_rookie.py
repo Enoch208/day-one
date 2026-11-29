@@ -47,8 +47,17 @@ class FlyRookie:
     baseline_sha256: str
 
     def read(self, path):
+        args = ["api", "-o", self.org, path, "--", "--silent", "--fail", "--max-time", "8"]
         try:
-            result = json.loads(command(["api", "-o", self.org, path, "--", "--silent", "--fail", "--max-time", "10"]))
+            raw = command(args)
+        except FlyRookieBoundaryError:
+            # A read can be retried without repeating a restore, model call or grant change.
+            deadline = CONTROL_DEADLINE.get()
+            if deadline is not None and deadline - time.monotonic() < 1:
+                raise
+            raw = command(args)
+        try:
+            result = json.loads(raw)
             if not isinstance(result, dict):
                 raise ValueError
             return result
